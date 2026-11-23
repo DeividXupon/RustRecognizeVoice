@@ -1,0 +1,12 @@
+{
+  "enabled": false,
+  "model": "opencode/glm-5.3-flash",
+  "credentials_file": null,
+  "session_directory": "data/opencode-research",
+  "prefer_free": true,
+  "free_attempt_seconds": 18,
+  "fallback_reserve_seconds": 30,
+  "timeout_seconds": 120,
+  "startup_timeout_seconds": 25,
+  "max_steps": 6
+}

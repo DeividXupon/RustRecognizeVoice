@@ -1,0 +1,16 @@
+# Dependências para ONNX. Instale openwakeword separadamente com --no-deps:
+# o pacote 0.6.0 exige TFLite no Linux, embora não seja usado neste projeto.
+# Bibliotecas nativas: PortAudio e libspeexdsp1 (scripts/setup-audio-wsl.sh no WSL).
+numpy==1.26.4
+onnxruntime==1.23.2
+scipy==1.15.3
+scikit-learn==1.7.2
+requests==2.34.2
+tqdm==4.67.1
+sounddevice==0.5.3
+soxr==1.0.0
+google-cloud-speech==2.41.0
+httpx==0.28.1
+websockets==15.0.1
+google-auth==2.62.2
+transformers==4.57.6

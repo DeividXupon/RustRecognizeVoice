@@ -1,0 +1,14 @@
+Xupon native Windows audio host
+
+AEC3 uses Sonora 0.3.0, a Rust port of the WebRTC audio processing module.
+Source: https://github.com/dignifiedquire/sonora
+Upstream describes its baseline as WebRTC M145 plus selected M156 fixes.
+This project verifies its own delayed-echo / double-talk and 48 kHz fixtures;
+that does not establish complete parity with upstream WebRTC or acoustic
+performance on every device. See licenses/Sonora-BSD-3-Clause.txt.
+
+Windows bindings: microsoft/windows-rs 0.62.2 (MIT OR Apache-2.0).
+Source: https://github.com/microsoft/windows-rs
+All Rust dependencies and registry checksums are pinned in Cargo.lock.
+The setup script pins Rust 1.100.0 and MinGW packages by SHA-256, downloads
+from the Ubuntu archive, and extracts them locally without sudo.

@@ -1,0 +1,218 @@
+import asyncio
+import base64
+from contextlib import asynccontextmanager
+import json
+from pathlib import Path
+import tempfile
+import threading
+import unittest
+from types import SimpleNamespace
+from unittest.mock import AsyncMock, Mock, patch
+
+from answers import AnswerError
+from opencode_play_tv import OpenCodePlayTV
+from play_tv import PlayTVError, load_config, run_job, save_json, windows_action, fingerprint, read_skill
+from test_research_routing import backend, connection, event, tool_call
+import test_pipeline as pipeline_fixtures
+
+
+class PlayRoutingTests(unittest.IsolatedAsyncioTestCase):
+    def play(self, **fields):
+        return SimpleNamespace(execute=AsyncMock(return_value=dict(status="already_running", message="Jogo preservado.", **fields)), aclose=AsyncMock())
+
+    async def test_play_uses_only_game_enum_and_context_not_research_or_history(self):
+        research, play = backend(), self.play()
+        call = {"functionCall": {"name": "play_tv", "args": {"jogo": "majora", "destino": "tv"}, "id": "call-1"}, "thoughtSignature": "signature"}
+        async with connection([event([call]), event([{"text": "O jogo já está aberto."}])], research) as (api, requests, _):
+            api.play_tv = play
+            result = [x async for x in api.stream("Abre esse na TV.", [{"role": "user", "text": "Quero Majora. Informação privada."}], conversation_id="a"*32)]
+        play.execute.assert_awaited_once_with("majora", destination="tv", conversation_id="a"*32)
+        research.search.assert_not_awaited()
+        self.assertEqual(result[0]["tool"], "play_tv")
+        self.assertEqual(result[1]["phase"], "done")
+        self.assertEqual(requests[1]["contents"][-2]["parts"], [call])
+        response = requests[1]["contents"][-1]["parts"][0]["functionResponse"]
+        self.assertEqual(response["id"], "call-1")
+        self.assertEqual(response["response"]["status"], "already_running")
+        self.assertEqual(requests[1]["toolConfig"]["functionCallingConfig"]["mode"], "NONE")
+
+    async def test_direct_or_ambiguous_answers_execute_nothing(self):
+        for text in ("Qual Zelda você quer abrir?", "Moonlight é um cliente de streaming."):
+            research, play = backend(), self.play()
+            async with connection([event([{"text": text}])], research) as (api, requests, _):
+                api.play_tv = play
+                self.assertEqual([x async for x in api.stream("Pedido")], [text])
+            research.search.assert_not_awaited()
+            play.execute.assert_not_awaited()
+            self.assertEqual(len(requests), 1)
+
+    async def test_web_route_cannot_execute_play(self):
+        research, play = backend(), self.play()
+        async with connection([event([tool_call("Novidades Zelda")]), event([{"text": "Notícias."}])], research) as (api, _, _):
+            api.play_tv = play
+            result = [x async for x in api.stream("Pesquisa novidades Zelda")]
+        play.execute.assert_not_awaited()
+        research.search.assert_awaited_once()
+        self.assertNotIn("play_tv", str(result))
+
+    async def test_invalid_or_multiple_actions_never_run(self):
+        for args in ({"jogo": "zelda"}, {"jogo": "majora", "comando": "anything"}, {"jogo": []}):
+            research, play = backend(), self.play()
+            async with connection([event([{"functionCall": {"name": "play_tv", "args": args}}])], research) as (api, _, _):
+                api.play_tv = play
+                with self.assertRaises(AnswerError):
+                    _ = [x async for x in api.stream("Pedido")]
+            play.execute.assert_not_awaited()
+        play = self.play()
+        calls = [{"functionCall": {"name": "play_tv", "args": {"jogo": "majora", "destino": "tv"}}}, tool_call()]
+        async with connection([event(calls)], backend()) as (api, _, _):
+            api.play_tv = play
+            with self.assertRaises(AnswerError):
+                _ = [x async for x in api.stream("Pedido")]
+        play.execute.assert_not_awaited()
+
+    async def test_failure_reports_action_error_without_research_fallback(self):
+        play = self.play()
+        play.execute.side_effect = PlayTVError("Outro jogo está aberto.")
+        call = {"functionCall": {"name": "play_tv", "args": {"jogo": "majora", "destino": "tv"}}}
+        async with connection([event([call]), event([{"text": "Salve e feche o jogo atual primeiro."}])], backend()) as (api, _, _):
+            api.play_tv = play
+            result = [x async for x in api.stream("Pedido")]
+        self.assertEqual(result[1]["phase"], "error")
+        self.assertEqual(result[1]["tool"], "play_tv")
+        self.assertIn("jogo atual", result[-1])
+
+    async def test_play_available_with_research_disabled(self):
+        play = self.play()
+        call = {"functionCall": {"name": "play_tv", "args": {"jogo": "majora", "destino": "tv"}}}
+        async with connection([event([call]), event([{"text": "Pronto."}])], None) as (api, requests, _):
+            api.play_tv = play
+            _ = [x async for x in api.stream("Pedido")]
+        self.assertEqual([d["name"] for d in requests[0]["tools"][0]["functionDeclarations"]], ["play_tv", "responder_ao_usuario"])
+
+
+class PlayBridgeTests(unittest.TestCase):
+    def setUp(self):
+        self.folder = tempfile.TemporaryDirectory()
+        self.addCleanup(self.folder.cleanup)
+        self.path = Path(self.folder.name) / "job.json"
+        config = load_config()
+        skill = Path(self.folder.name) / "SKILL.md"
+        skill.write_text("---\nname: play-tv\n---\nUse Zelda64Recompiled para Majora; preserve os saves.\n")
+        config.update(enabled=True, skill_file=str(skill))
+        save_json(self.path, dict(state="pending", game="majora", config=config, mode="launch", destination="tv", fingerprint=fingerprint(config, read_skill(config))))
+
+    def test_duplicate_command_launches_once_and_returns_same_evidence(self):
+        with patch("play_tv.windows_action", return_value={"status": "started", "game": "majora"}) as run:
+            first = run_job(self.path)
+            self.assertEqual(first, run_job(self.path))
+            run.assert_called_once()
+        self.assertEqual(self.path.stat().st_mode & 0o777, 0o600)
+
+    def test_project64_is_blocked_before_any_windows_process_even_with_old_config(self):
+        config = load_config()
+        config["games"]["majora"]["executable"] = r"C:\Program Files (x86)\Project64 3.0\Project64.exe"
+        with patch("play_tv.subprocess.run") as run, self.assertRaises(PlayTVError):
+            windows_action(config, "majora", destination="tv")
+        run.assert_not_called()
+
+    def test_legacy_job_without_version_cannot_execute(self):
+        job = json.loads(self.path.read_text())
+        job.pop("fingerprint")
+        save_json(self.path, job)
+        with patch("play_tv.windows_action") as run:
+            self.assertEqual(run_job(self.path)["status"], "error")
+        run.assert_not_called()
+
+    def test_skill_edit_after_request_cancels_pending_launch(self):
+        skill = self.path.parent / "SKILL.md"
+        skill.write_text("---\nname: play-tv\n---\nVersão antiga")
+        job = json.loads(self.path.read_text())
+        job["config"]["skill_file"] = str(skill)
+        job["fingerprint"] = fingerprint(job["config"], read_skill(job["config"]))
+        save_json(self.path, job)
+        skill.write_text("---\nname: play-tv\n---\nNão abra nenhum jogo agora.")
+        with patch("play_tv.windows_action") as run:
+            result = run_job(self.path)
+        self.assertEqual(result["status"], "error")
+        self.assertIn("mudou", result["message"])
+        run.assert_not_called()
+
+    def test_destination_required_and_pc_is_forwarded_without_assuming_tv(self):
+        with patch("play_tv.subprocess.run") as run, self.assertRaises(PlayTVError):
+            windows_action(load_config(), "majora")
+        run.assert_not_called()
+        with patch("play_tv.shutil.which", return_value="powershell.exe"), patch("play_tv.subprocess.run") as run:
+            run.return_value = SimpleNamespace(returncode=0, stdout=b'{"game":"majora","status":"started"}')
+            windows_action(load_config(), "majora", destination="pc")
+        script = base64.b64decode(run.call_args.args[0][-1]).decode("utf-16-le")
+        self.assertIn("$c.destination -eq 'tv' -and !$sun.Count", script)
+
+    def test_majora_config_uses_recompiled_working_directory_without_old_rom(self):
+        game = load_config()["games"]["majora"]
+        self.assertTrue(game["executable"].endswith("Zelda64Recompiled.exe"))
+        self.assertEqual(game["working_directory"], game["executable"].rsplit("\\", 1)[0])
+        self.assertEqual(game["arguments"], [])
+        self.assertNotIn("Project64", json.dumps(game))
+
+    def test_cancelled_or_incomplete_job_is_not_repeated(self):
+        for state in ("cancelled", "running"):
+            save_json(self.path, dict(state=state, game="majora"))
+            with patch("play_tv.windows_action") as run:
+                self.assertEqual(run_job(self.path)["status"], "error")
+                run.assert_not_called()
+
+    def test_timeout_is_recorded_and_never_retries(self):
+        with patch("play_tv.windows_action", side_effect=PlayTVError("Confira o PC.")) as run:
+            self.assertEqual(run_job(self.path)["status"], "error")
+            self.assertEqual(run_job(self.path)["status"], "error")
+            run.assert_called_once()
+
+    def test_pending_job_cancelled_before_helper_starts(self):
+        OpenCodePlayTV._cancel_pending(self.path)
+        with patch("play_tv.windows_action") as run:
+            self.assertEqual(run_job(self.path)["status"], "error")
+            run.assert_not_called()
+
+    def test_windows_receives_data_without_shell_interpolation_and_check_mode(self):
+        with patch("play_tv.shutil.which", return_value="powershell.exe"), patch("play_tv.subprocess.run") as run:
+            run.return_value = SimpleNamespace(returncode=0, stdout=b'{"game":"majora","status":"checked"}')
+            result = windows_action(load_config(), "majora", "check")
+        self.assertEqual(result["status"], "checked")
+        self.assertNotIn("shell", run.call_args.kwargs)
+        script = base64.b64decode(run.call_args.args[0][-1]).decode("utf-16-le")
+        self.assertIn("XuponPlayTV", script)
+        self.assertNotIn("Stop-Process", script)
+
+
+class PlayAudioTests(unittest.TestCase):
+    def test_play_does_not_trigger_research_presets_or_found_sound(self):
+        harness = pipeline_fixtures.RuntimeTests()
+        harness.setUp()
+        release = threading.Event()
+        class Answers:
+            async def stream(self, text, history=()):
+                yield dict(event="research", tool="play_tv", phase="searching", query="majora")
+                await pipeline_fixtures.gate(release)
+                yield dict(event="research", tool="play_tv", phase="done", message="Jogo aberto.")
+                yield "Pronto."
+            async def aclose(self):
+                pass
+        try:
+            runtime, host, _, _ = harness.create(answers=Answers(), bank=harness.bank(research=True))
+            turn = harness.turn()
+            runtime.start(turn)
+            self.assertTrue(pipeline_fixtures.wait_until(lambda: "preset_drained" in turn.metrics.marks))
+            self.assertFalse(turn.research_started.is_set())
+            self.assertFalse(turn.research_found.is_set())
+            release.set()
+            self.assertTrue(pipeline_fixtures.wait_until(lambda: harness.has("_response_complete")))
+            self.assertTrue(any(e.get("tool") == "play_tv" for e in harness.events))
+            self.assertNotIn("research_preset_started", turn.metrics.marks)
+        finally:
+            release.set()
+            harness.doCleanups()
+
+
+if __name__ == "__main__":
+    unittest.main()

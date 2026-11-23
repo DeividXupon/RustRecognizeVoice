@@ -1,0 +1,53 @@
+{
+  "enabled": false,
+  "skill_file": "/CAMINHO/DA/SUA/SKILL/play-tv/SKILL.md",
+  "state_directory": "data/play-tv",
+  "sunshine": "C:\\Program Files\\Sunshine\\sunshine.exe",
+  "games": {
+    "ocarina_classico": {
+      "label": "Ocarina of Time clássico · Ship of Harkinian",
+      "executable": "C:\\Games\\ocarina_classico\\soh.exe",
+      "arguments": [],
+      "required_files": [],
+      "window_pattern": "Ship|Ocarina",
+      "working_directory": "C:\\Games\\ocarina_classico"
+    },
+    "breath_of_the_wild": {
+      "label": "Breath of the Wild · Cemu",
+      "executable": "C:\\Games\\breath_of_the_wild\\Cemu.exe",
+      "arguments": [
+        "-g",
+        "C:\\Games\\breath_of_the_wild\\code\\U-King.rpx",
+        "-f"
+      ],
+      "required_files": [
+        "C:\\Games\\breath_of_the_wild\\code\\U-King.rpx"
+      ],
+      "window_pattern": "Breath of the Wild",
+      "working_directory": "C:\\Games\\breath_of_the_wild"
+    },
+    "ocarina_remake": {
+      "label": "Ocarina of Time remake · Lichii",
+      "executable": "C:\\Games\\ocarina_remake\\lichii.exe",
+      "arguments": [
+        "-g",
+        "C:\\Games\\ocarina_remake\\game.nup"
+      ],
+      "required_files": [
+        "C:\\Games\\ocarina_remake\\game.nup"
+      ],
+      "window_pattern": "Ocarina",
+      "working_directory": "C:\\Games\\ocarina_remake"
+    },
+    "majora": {
+      "label": "Majora's Mask PT-BR · Zelda 64: Recompiled",
+      "executable": "C:\\Games\\majora\\Zelda64Recompiled.exe",
+      "working_directory": "C:\\Games\\majora",
+      "arguments": [],
+      "required_files": [
+        "%LOCALAPPDATA%\\Zelda64Recompiled\\mm.n64.us.1.0.z64"
+      ],
+      "window_pattern": "Majora|Zelda.*Recompiled"
+    }
+  }
+}
