@@ -13,6 +13,11 @@ use std::time::{Duration, Instant};
 const AUDIO_HISTORY_SIZE: usize = 100;
 
 pub struct App {
+    pub ntfy: Option<crate::ntfy::Panel>,
+    ntfy_sequence: u64,
+    pub calendar: Option<crate::calendar::CalendarPanel>,
+    calendar_view_sequence: u64,
+    pub weather: Option<crate::weather::WeatherPanel>,
     pub collection: Option<Collection>,
     pub stopped: bool,
     pub word: String,
@@ -81,6 +86,8 @@ pub struct App {
     pub last_chime_reason: Option<String>,
     last_waiting_beep: Option<Instant>,
     farewell_started: bool,
+    pub error_notice_started: bool,
+    error_notice_previous_phase: VoicePhase,
     started: Instant,
     last_frame: Option<Instant>,
     detector: Detector,
@@ -89,6 +96,11 @@ pub struct App {
 impl App {
     pub fn new(args: &Args) -> Self {
         Self {
+            ntfy: None,
+            ntfy_sequence: 0,
+            calendar: None,
+            calendar_view_sequence: 0,
+            weather: None,
             collection: args
                 .collect
                 .then(|| Collection::new(args.samples_dir.display().to_string())),
@@ -173,6 +185,8 @@ impl App {
             last_chime_reason: None,
             last_waiting_beep: None,
             farewell_started: false,
+            error_notice_started: false,
+            error_notice_previous_phase: VoicePhase::Idle,
             last_frame: None,
             started: Instant::now(),
             detector: Detector::new(
@@ -189,6 +203,106 @@ impl App {
             return;
         }
         match event {
+            WorkerEvent::Ntfy {
+                id,
+                phase,
+                message,
+                data,
+            } => {
+                if id != self.detections || !self.answer_enabled || self.collection.is_some() {
+                    return;
+                }
+                let origin = crate::ntfy::Origin::Voice(id);
+                if phase == ResearchPhase::Searching {
+                    self.close_calendar();
+                    self.close_weather();
+                    self.ntfy = Some(crate::ntfy::Panel::new(origin));
+                }
+                if let Some(panel) = &mut self.ntfy
+                    && panel.origin == crate::ntfy::Origin::Voice(id)
+                {
+                    panel.update(phase, message, data);
+                }
+            }
+            WorkerEvent::NtfyView {
+                request,
+                phase,
+                message,
+                data,
+            } => {
+                if let Some(panel) = &mut self.ntfy
+                    && panel.origin == crate::ntfy::Origin::View(request)
+                {
+                    panel.update(phase, message, data);
+                }
+            }
+            WorkerEvent::Calendar {
+                id,
+                phase,
+                message,
+                data,
+            } => {
+                if id != self.detections || !self.answer_enabled || self.collection.is_some() {
+                    return;
+                }
+                let origin = crate::calendar::Origin::Voice(id);
+                if phase == ResearchPhase::Searching {
+                    self.close_ntfy();
+                    self.close_weather();
+                    self.calendar = Some(crate::calendar::CalendarPanel::loading(origin, now));
+                }
+                if let Some(panel) = &mut self.calendar
+                    && panel.origin == origin
+                {
+                    panel.phase = phase;
+                    panel.message = message;
+                    panel.data = data;
+                    panel.focused_at = now;
+                    panel.scroll = 0;
+                }
+            }
+            WorkerEvent::CalendarView {
+                request,
+                phase,
+                message,
+                data,
+            } => {
+                if let Some(panel) = &mut self.calendar
+                    && panel.origin == crate::calendar::Origin::View(request)
+                {
+                    panel.phase = phase;
+                    panel.message = message;
+                    panel.data = data;
+                    panel.focused_at = now;
+                    panel.scroll = 0;
+                }
+            }
+            WorkerEvent::Weather {
+                id,
+                phase,
+                message,
+                data,
+            } => {
+                if id != self.detections || !self.answer_enabled || self.collection.is_some() {
+                    return;
+                }
+                if phase == ResearchPhase::Searching {
+                    self.close_ntfy();
+                    self.close_calendar();
+                }
+                let visible = self
+                    .weather
+                    .as_ref()
+                    .filter(|panel| panel.request_id == id)
+                    .is_none_or(|panel| panel.visible);
+                self.weather = Some(crate::weather::WeatherPanel {
+                    request_id: id,
+                    visible,
+                    phase,
+                    message,
+                    data,
+                });
+            }
             WorkerEvent::PipelineReady {
                 streaming,
                 barge_in,
@@ -249,6 +363,9 @@ impl App {
                 {
                     self.last_reset_session_id = session_id;
                     self.context_reset_at = Some(now);
+                    self.weather = None;
+                    self.calendar = None;
+                    self.ntfy = None;
                 }
             }
             WorkerEvent::CollectionState {
@@ -451,6 +568,27 @@ impl App {
                 self.research_message = message;
                 self.research_sources = sources;
             }
+            WorkerEvent::ErrorNotice { id, playing } => {
+                if id != self.detections || !self.voice_enabled || self.stopped {
+                    return;
+                }
+                if playing {
+                    if self.error_notice_started
+                        || self.microphone_recovering
+                        || !(self.answer_phase == AnswerPhase::Error
+                            || self.speech_phase == TranscriptionPhase::Error
+                            || self.voice_phase == VoicePhase::Error)
+                    {
+                        return;
+                    }
+                    self.error_notice_started = true;
+                    self.error_notice_previous_phase = self.voice_phase;
+                    self.voice_phase = VoicePhase::Waiting;
+                } else if self.error_notice_started && self.voice_phase == VoicePhase::Waiting {
+                    self.voice_phase = self.error_notice_previous_phase;
+                    self.reset_voice_meter();
+                }
+            }
             WorkerEvent::Voice { id, phase, message } => {
                 if id != self.detections
                     || !self.voice_enabled
@@ -495,7 +633,8 @@ impl App {
                 if !self.voice_enabled
                     || self.stopped
                     || self.microphone_recovering
-                    || !((self.streaming && self.speech_phase == TranscriptionPhase::Capturing)
+                    || !((self.error_notice_started && self.voice_phase == VoicePhase::Waiting)
+                        || (self.streaming && self.speech_phase == TranscriptionPhase::Capturing)
                         || (matches!(self.voice_phase, VoicePhase::Waiting | VoicePhase::Playing)
                             && matches!(
                                 self.answer_phase,
@@ -594,6 +733,130 @@ impl App {
             }
             WorkerEvent::Error { message } => self.fail(message),
         }
+    }
+
+    pub fn close_ntfy(&mut self) -> bool {
+        if let Some(panel) = &mut self.ntfy
+            && panel.visible
+        {
+            panel.visible = false;
+            return true;
+        }
+        false
+    }
+
+    pub fn ntfy_action(&mut self, action: &str) -> Option<WorkerCommand> {
+        let person_id = self
+            .ntfy
+            .as_ref()
+            .and_then(|p| p.person())
+            .map(|p| p.id.clone())
+            .unwrap_or_default();
+        if action != "view" {
+            let panel = self.ntfy.as_ref()?;
+            if panel.phase == ResearchPhase::Searching || person_id.is_empty() {
+                return None;
+            }
+            if action == "confirm"
+                && (panel.person()?.status == "confirmed"
+                    || panel.person()?.test_status != "scheduled")
+            {
+                return None;
+            }
+        }
+        self.close_calendar();
+        self.close_weather();
+        self.ntfy_sequence += 1;
+        let request = self.ntfy_sequence;
+        let panel = self
+            .ntfy
+            .get_or_insert_with(|| crate::ntfy::Panel::new(crate::ntfy::Origin::View(request)));
+        panel.origin = crate::ntfy::Origin::View(request);
+        panel.visible = true;
+        panel.phase = ResearchPhase::Searching;
+        panel.message = match action {
+            "test" => "Agendando teste para daqui a dez minutos…",
+            "confirm" => "Salvando sua confirmação…",
+            _ => "Atualizando configurações…",
+        }
+        .into();
+        Some(WorkerCommand::NtfySettings {
+            request,
+            action: action.into(),
+            person_id,
+        })
+    }
+
+    pub fn close_calendar(&mut self) -> bool {
+        if let Some(panel) = &mut self.calendar
+            && panel.visible
+        {
+            panel.visible = false;
+            return true;
+        }
+        false
+    }
+
+    pub fn open_calendar(&mut self, date: String, now: Instant) -> WorkerCommand {
+        self.close_ntfy();
+        self.close_weather();
+        self.calendar_view_sequence += 1;
+        let request = self.calendar_view_sequence;
+        self.calendar = Some(crate::calendar::CalendarPanel::loading(
+            crate::calendar::Origin::View(request),
+            now,
+        ));
+        WorkerCommand::CalendarView { request, date }
+    }
+
+    pub fn calendar_key(
+        &mut self,
+        key: ratatui::crossterm::event::KeyCode,
+        now: Instant,
+    ) -> Option<WorkerCommand> {
+        use crate::calendar::Date;
+        use ratatui::crossterm::event::KeyCode;
+        if key == KeyCode::Char('t') || key == KeyCode::Char('T') {
+            return Some(self.open_calendar(String::new(), now));
+        }
+        let panel = self.calendar.as_mut()?;
+        if key == KeyCode::PageDown {
+            panel.scroll = panel.scroll.saturating_add(3);
+            return None;
+        }
+        if key == KeyCode::PageUp {
+            panel.scroll = panel.scroll.saturating_sub(3);
+            return None;
+        }
+        let data = panel.data.as_mut()?;
+        let current = Date::parse(&data.selected_date)?;
+        let target = match key {
+            KeyCode::Left => current.shift_day(-1),
+            KeyCode::Right => current.shift_day(1),
+            KeyCode::Up => current.shift_day(-7),
+            KeyCode::Down => current.shift_day(7),
+            KeyCode::Char('[') => current.shift_month(-1),
+            KeyCode::Char(']') => current.shift_month(1),
+            _ => None,
+        }?;
+        if target.month == current.month && target.year == current.year {
+            data.selected_date = target.iso();
+            panel.focused_at = now;
+            panel.scroll = 0;
+            None
+        } else {
+            Some(self.open_calendar(target.iso(), now))
+        }
+    }
+
+    pub fn close_weather(&mut self) -> bool {
+        if let Some(panel) = self.weather.as_mut()
+            && panel.visible
+        {
+            panel.visible = false;
+            return true;
+        }
+        false
     }
 
     pub fn speech_busy(&self) -> bool {
@@ -817,6 +1080,8 @@ impl App {
     }
 
     fn begin_turn(&mut self, id: u64, now: Instant) {
+        // Uma nova pessoa pode estar falando: não reutilize o cadastro exibido antes.
+        self.ntfy = None;
         self.reset_voice_meter();
         self.research_started = None;
         self.research_phase = None;
@@ -838,6 +1103,8 @@ impl App {
         self.last_chime_reason = None;
         self.detections = id;
         self.farewell_started = false;
+        self.error_notice_started = false;
+        self.error_notice_previous_phase = VoicePhase::Idle;
         self.conversation_remaining = 0;
         self.detector.reset_confirmation();
         self.last_detection = Some(now);
@@ -888,6 +1155,35 @@ mod tests {
             level_db,
             playing,
         }
+    }
+
+    #[test]
+    fn error_notice_keeps_failure_and_accepts_only_current_notice_audio() {
+        let now = Instant::now();
+        let mut app = ready_speech_app();
+        app.on_wake(now);
+        app.handle(
+            speech_event(1, TranscriptionPhase::Done, "Remova o evento"),
+            now,
+        );
+        app.handle(answer_event(1, AnswerPhase::Error, ""), now);
+        let notice = |id, playing| WorkerEvent::ErrorNotice { id, playing };
+        app.handle(notice(0, true), now);
+        assert!(!app.error_notice_started);
+        app.handle(notice(1, true), now);
+        assert_eq!(app.voice_phase, VoicePhase::Waiting);
+        assert_eq!(app.answer_phase, AnswerPhase::Error);
+        app.handle(voice_level_event(1, -20.0, true), now);
+        assert!(app.voice_audio_active());
+        app.handle(notice(1, false), now);
+        assert!(!app.voice_audio_active());
+        app.handle(notice(1, true), now);
+        app.handle(voice_level_event(1, -20.0, true), now);
+        assert!(!app.voice_audio_active());
+        app.begin_turn(2, now);
+        assert!(!app.error_notice_started);
+        app.handle(notice(1, true), now);
+        assert!(!app.error_notice_started);
     }
 
     #[test]

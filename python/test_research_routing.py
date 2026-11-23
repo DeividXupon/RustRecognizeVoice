@@ -52,7 +52,7 @@ async def connection(responses, research):
     async with httpx.AsyncClient(transport=httpx.MockTransport(handle)) as client:
         api = GoogleStreamingAnswers(
             "xupon-test-project", auth=Mock(token=AsyncMock(return_value="test-token")),
-            client=client, research=research,
+            client=client, research=research, people=False,
         )
         yield api, requests, streams
 
@@ -121,7 +121,7 @@ class ResearchRoutingTests(unittest.IsolatedAsyncioTestCase):
         research.search.assert_awaited_once_with(query)
         self.assertEqual(len(requests), 2)
         final_request = requests[1]
-        self.assertEqual(final_request["toolConfig"]["functionCallingConfig"]["mode"], "NONE")
+        self.assertEqual(final_request["toolConfig"]["functionCallingConfig"]["mode"], "ANY")
         self.assertEqual(final_request["contents"][:-2], requests[0]["contents"])
         self.assertEqual(final_request["contents"][-2], {"role": "model", "parts": parts})
         function_response = final_request["contents"][-1]["parts"][0]["functionResponse"]
@@ -168,11 +168,11 @@ class ResearchRoutingTests(unittest.IsolatedAsyncioTestCase):
         for parts, finish in variants:
             with self.subTest(parts=parts, finish=finish):
                 research = backend()
-                async with connection([event(parts, finish)], research) as (api, requests, _):
+                async with connection([event(parts, finish)] * (2 if len(parts) > 1 else 1), research) as (api, requests, _):
                     with self.assertRaises(AnswerError):
                         _ = [item async for item in api.stream("Pesquise.")]
                 research.search.assert_not_awaited()
-                self.assertEqual(len(requests), 1)
+                self.assertEqual(len(requests), 2 if len(parts) > 1 else 1)
 
     async def test_search_failure_is_reported_safely_without_unverified_model_fallback(self):
         for error, expected in [
@@ -194,11 +194,11 @@ class ResearchRoutingTests(unittest.IsolatedAsyncioTestCase):
     async def test_second_model_request_cannot_start_another_search(self):
         research = backend()
         async with connection([event([tool_call()]), event([tool_call("pesquisa adicional")])], research) as (api, requests, _):
-            with self.assertRaisesRegex(AnswerError, "limite de pesquisas"):
+            with self.assertRaisesRegex(AnswerError, "outra ferramenta"):
                 _ = [item async for item in api.stream("Pesquise.")]
         research.search.assert_awaited_once()
         self.assertEqual(len(requests), 2)
-        self.assertEqual(requests[1]["toolConfig"]["functionCallingConfig"]["mode"], "NONE")
+        self.assertEqual(requests[1]["toolConfig"]["functionCallingConfig"]["mode"], "ANY")
 
     async def test_cancelling_search_cancels_backend_and_emits_no_late_results(self):
         research = backend()
@@ -251,7 +251,7 @@ class ResearchRoutingTests(unittest.IsolatedAsyncioTestCase):
             await stream.aclose()
             self.assertTrue(final.closed)
         async with connection([event([tool_call()]), event([{"text": "interno", "thought": True}])], research) as (api, _, _):
-            with self.assertRaisesRegex(AnswerError, "após a pesquisa"):
+            with self.assertRaisesRegex(AnswerError, "após a ferramenta"):
                 _ = [item async for item in api.stream("Pesquise.")]
 
     async def test_research_lifetime_is_closed_only_when_owned(self):

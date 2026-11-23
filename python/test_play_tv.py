@@ -34,7 +34,7 @@ class PlayRoutingTests(unittest.IsolatedAsyncioTestCase):
         response = requests[1]["contents"][-1]["parts"][0]["functionResponse"]
         self.assertEqual(response["id"], "call-1")
         self.assertEqual(response["response"]["status"], "already_running")
-        self.assertEqual(requests[1]["toolConfig"]["functionCallingConfig"]["mode"], "NONE")
+        self.assertEqual(requests[1]["toolConfig"]["functionCallingConfig"]["mode"], "ANY")
 
     async def test_direct_or_ambiguous_answers_execute_nothing(self):
         for text in ("Qual Zelda você quer abrir?", "Moonlight é um cliente de streaming."):
@@ -65,7 +65,7 @@ class PlayRoutingTests(unittest.IsolatedAsyncioTestCase):
             play.execute.assert_not_awaited()
         play = self.play()
         calls = [{"functionCall": {"name": "play_tv", "args": {"jogo": "majora", "destino": "tv"}}}, tool_call()]
-        async with connection([event(calls)], backend()) as (api, _, _):
+        async with connection([event(calls), event(calls)], backend()) as (api, _, _):
             api.play_tv = play
             with self.assertRaises(AnswerError):
                 _ = [x async for x in api.stream("Pedido")]
@@ -88,7 +88,7 @@ class PlayRoutingTests(unittest.IsolatedAsyncioTestCase):
         async with connection([event([call]), event([{"text": "Pronto."}])], None) as (api, requests, _):
             api.play_tv = play
             _ = [x async for x in api.stream("Pedido")]
-        self.assertEqual([d["name"] for d in requests[0]["tools"][0]["functionDeclarations"]], ["play_tv", "responder_ao_usuario"])
+        self.assertEqual([d["name"] for d in requests[0]["tools"][0]["functionDeclarations"]], ["play_tv", "consultar_clima", "calendario", "responder_ao_usuario"])
 
 
 class PlayBridgeTests(unittest.TestCase):

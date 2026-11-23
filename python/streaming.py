@@ -62,9 +62,10 @@ async def sse_data(chunks):
 
 class GoogleStreamingAnswers:
     supports_response_intent = True
+    supports_people_context = True
 
     def __init__(self, project=None, voice_enabled=True, auth=None, client=None,
-                 research=None, owns_research=True, play_tv=None):
+                 research=None, owns_research=True, play_tv=None, weather=None, calendar=None, people=None):
         self.project = resolve_project(project)
         self.auth = auth or get_google_auth()
         self.client = client or httpx.AsyncClient(
@@ -74,6 +75,12 @@ class GoogleStreamingAnswers:
         self._owns_client = client is None
         self.research = research
         self.play_tv = play_tv
+        from weather import OpenMeteo
+        self.weather = weather if weather is not None else OpenMeteo()
+        from calendar_service import CalendarService
+        self.calendar = calendar if calendar is not None else CalendarService()
+        from people_workflow import PeopleWorkflow
+        self.people = PeopleWorkflow() if people is None else people
         self._owns_research = owns_research
         self.instruction = SYSTEM_INSTRUCTION + (REACTION_INSTRUCTION if voice_enabled else "")
         self.url = (f"https://aiplatform.googleapis.com/v1/projects/{self.project}/locations/global/"
@@ -81,7 +88,7 @@ class GoogleStreamingAnswers:
         self.last_usage = {}
         self.last_finish_reason = ""
 
-    async def stream(self, text, history=(), conversation_id=None, clarify=False, on_intent=None):
+    async def stream(self, text, history=(), conversation_id=None, clarify=False, on_intent=None, speaker=None):
         self.last_usage = {}
         self.last_finish_reason = ""
         if not isinstance(text, str) or not text.strip():
@@ -123,10 +130,18 @@ class GoogleStreamingAnswers:
             )})
             payload["generationConfig"]["maxOutputTokens"] = 96
         from research_routing import stream_with_research
-        async with aclosing(stream_with_research(self, payload, conversation_id=conversation_id,
-                                                 on_intent=on_intent, allow_external=not clarify)) as stream:
-            async for item in stream:
-                yield item
+        from people import PeopleError
+        try:
+            people_turn = await self.people.turn(conversation_id, speaker, text, history) if self.people else None
+            if people_turn:
+                payload['systemInstruction']['parts'].append({'text': people_turn.instruction()})
+            async with aclosing(stream_with_research(self, payload, conversation_id=conversation_id,
+                                                     on_intent=on_intent, allow_external=not clarify,
+                                                     people=people_turn)) as stream:
+                async for item in stream:
+                    yield item
+        except PeopleError as error:
+            raise AnswerError(str(error)) from error
 
     async def _parts(self, payload):
         self.last_finish_reason = ""

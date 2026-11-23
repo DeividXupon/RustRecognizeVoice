@@ -82,21 +82,21 @@ class ListeningTests(unittest.TestCase):
     def test_fragment_keeps_same_stream_open_after_attention_and_clarifies_at_eight_seconds(self):
         self.feed(VOICE, 20)
         self.partial("com com uma dúvida em... é...")
-        self.feed(SILENCE, 46)  # 1472 ms: ainda não deve falar.
+        self.feed(SILENCE, 78)  # 2496 ms: ainda não deve falar.
         self.assertFalse(any(e["event"] == "listening_feedback" for e in self.events))
-        self.feed(SILENCE, 1)  # Primeiro bloco após 1,5 s.
+        self.feed(SILENCE, 1)  # Primeiro bloco após 2,5 s.
         attention = [e for e in self.events if e["event"] == "listening_feedback"]
         self.assertEqual(len(attention), 1)
         self.assertFalse(self.api.streams[0].finished)
         self.assertFalse(self.worker.capture.done)
-        self.feed(SILENCE, 46)  # 1472 ms desde o aviso: ainda não pode repetir.
+        self.feed(SILENCE, 78)  # 2496 ms desde o aviso: ainda não pode repetir.
         self.assertEqual(sum(e["event"] == "listening_feedback" for e in self.events), 1)
         self.feed(SILENCE, 1)
         self.assertEqual(sum(e["event"] == "listening_feedback" for e in self.events), 2)
-        self.feed(SILENCE, 155)  # 7968 ms de pausa no total.
+        self.feed(SILENCE, 91)  # 7968 ms de pausa no total.
         self.assertFalse(self.worker.capture.done)
         attention = [e for e in self.events if e["event"] == "listening_feedback"]
-        self.assertEqual(len(attention), 5)
+        self.assertEqual(len(attention), 3)
         self.assertFalse(any(e["event"] == "waiting_beep" for e in self.events))
         self.feed(SILENCE, 1)
         self.assertTrue(self.api.streams[0].finished)
@@ -203,7 +203,7 @@ class AttentionAudioTests(unittest.TestCase):
         asyncio.run_coroutine_threadsafe(asyncio.sleep(.1), self.runtime.loop).result(1)
         self.assertEqual(len(self.host.begins), 1)
         async def elapsed():
-            self.runtime.last_chime = time.monotonic() - 1.6
+            self.runtime.last_chime = time.monotonic() - 2.6
         asyncio.run_coroutine_threadsafe(elapsed(), self.runtime.loop).result(1)
         self.runtime.attention(2, "nova pausa", lambda: True)
         self.assertTrue(wait_until(lambda: len(self.host.begins) == 2))

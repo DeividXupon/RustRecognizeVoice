@@ -6,7 +6,7 @@ from io import StringIO
 from pathlib import Path
 from types import SimpleNamespace
 import unittest
-from unittest.mock import AsyncMock, MagicMock, Mock, patch
+from unittest.mock import ANY, AsyncMock, MagicMock, Mock, patch
 
 import worker
 from test_transcription import FakeApi, SILENCE, VOICE, capture
@@ -125,6 +125,7 @@ class WorkerSpeechTests(unittest.TestCase):
 
             mocked("worker.sys.stdin", new=StringIO('{"command":"shutdown"}\n'))
             mocked("worker.threading.Thread", new=ImmediateThread)
+            mocked("calendar_reminders.ReminderWorker")
             mocked("worker.emit", side_effect=lambda event, **fields: events.append({"event": event, **fields}))
             mocked("worker.load_model", return_value=(None, "Modelo desativado no teste"))
             mocked("worker.AudioFrames")
@@ -204,8 +205,14 @@ class WorkerSpeechTests(unittest.TestCase):
                 env.new_speech.assert_called_once()
                 env.old_speech.assert_not_called()
                 answer_client = env.stream_answers if mode == "streaming" else env.legacy_answers
+                weather = {"weather": ANY, "calendar": ANY} if mode == "legacy" else {}
                 answer_client.assert_called_once_with(env.args.cloud_project, voice_enabled=False,
-                                                      research=env.research, play_tv=env.play_tv)
+                                                      research=env.research, play_tv=env.play_tv, **weather)
+                if mode == "legacy":
+                    from weather import OpenMeteo
+                    from calendar_service import CalendarService
+                    self.assertIsInstance(answer_client.call_args.kwargs["weather"], OpenMeteo)
+                    self.assertIsInstance(answer_client.call_args.kwargs["calendar"], CalendarService)
                 env.play_start.assert_called_once()
                 env.play_tv.close.assert_called_once()
                 env.research_start.assert_called_once_with()

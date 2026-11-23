@@ -177,6 +177,9 @@ class RuntimeTests(unittest.TestCase):
         self.folder = tempfile.TemporaryDirectory()
         self.addCleanup(self.folder.cleanup)
         self.events = []
+        loader = patch("pipeline.load_error_clip", return_value=None)
+        loader.start()
+        self.addCleanup(loader.stop)
 
     def create(self, host=None, answers=None, voice=None, bank=None, queue_chunks=40):
         host = host or FakeHost()
@@ -190,6 +193,19 @@ class RuntimeTests(unittest.TestCase):
 
     def turn(self, request_id=1, text="pedido"):
         return Turn(request_id, text, [], Metrics(request_id, str(Path(self.folder.name)/"metrics.jsonl")))
+
+    def test_notification_settings_events_are_forwarded_without_interrupting_answer(self):
+        class SettingsAnswer:
+            async def aclose(self):
+                pass
+            async def stream(self, question, history):
+                yield dict(event='ntfy',phase='searching',message='Preparando',data=None)
+                yield dict(event='ntfy',phase='done',message='Pronto',data={'selected':'deivid','people':[]})
+                yield 'Configure o aplicativo no celular.'
+        runtime,_,_,_=self.create(answers=SettingsAnswer())
+        runtime.start(self.turn())
+        self.assertTrue(wait_until(lambda:self.has('answer','done')))
+        self.assertEqual([e['phase'] for e in self.events if e['event']=='ntfy'],['searching','done'])
 
     def has(self, event, phase=None, request_id=1):
         return any(e["event"] == event and e.get("id") == request_id
@@ -219,6 +235,74 @@ class RuntimeTests(unittest.TestCase):
         self.assertFalse(voice.text)
         self.assertFalse(self.has("answer"))
         self.assertFalse(self.has("_response_complete"))
+
+    def failing_answers(self):
+        class Failing(Answers):
+            async def stream(self, question, history):
+                raise RuntimeError("private provider detail")
+                yield ""
+        return Failing()
+
+    def test_error_notice_plays_local_clip_and_keeps_failure_out_of_history(self):
+        runtime, host, _, voice = self.create(answers=self.failing_answers())
+        runtime.error_clip = self.bank().clips[0]
+        turn = self.turn()
+        runtime.start(turn)
+        self.assertTrue(wait_until(lambda: self.has("_response_complete")))
+        self.assertEqual([e["playing"] for e in self.events if e["event"] == "error_notice"], [True, False])
+        self.assertTrue(self.has("answer", "error"))
+        self.assertEqual(host.writes[0][1], PCM)
+        self.assertEqual(turn.text, "")
+        self.assertEqual(voice.text, [])
+        self.assertEqual(self.events[-1]["outcome"], "answer_error")
+        self.assertNotIn("private provider detail", str(self.events))
+
+    def test_error_notice_space_or_new_activation_cancels_without_replaying(self):
+        for action in ("space", "new"):
+            with self.subTest(action=action):
+                self.events.clear()
+                runtime, host, _, _ = self.create(host=FakeHost(auto_drain=False), answers=self.failing_answers())
+                runtime.error_clip = self.bank().clips[0]
+                turn = self.turn()
+                runtime.start(turn)
+                self.assertTrue(wait_until(lambda: self.has("error_notice")))
+                output_id = host.active
+                if action == "space":
+                    runtime.stop_voice()
+                    self.assertTrue(wait_until(lambda: self.has("_response_complete")))
+                else:
+                    runtime.start(self.turn(2))
+                    self.assertTrue(wait_until(lambda: turn.cancelled))
+                self.assertTrue(wait_until(lambda: output_id in host.cancels))
+                self.assertEqual(sum(e["event"] == "error_notice" and e.get("playing")
+                                     and e["id"] == 1 for e in self.events), 1)
+                runtime.close()
+
+    def test_voice_failure_uses_local_notice_without_retrying_tts(self):
+        runtime, _, _, _ = self.create(voice=Voice(error=True))
+        runtime.error_clip = self.bank().clips[0]
+        runtime.start(self.turn())
+        self.assertTrue(wait_until(lambda: self.has("_response_complete")))
+        self.assertTrue(self.has("answer", "done"))
+        self.assertTrue(self.has("voice", "error"))
+        self.assertTrue(self.has("error_notice"))
+        self.assertEqual(self.events[-1]["outcome"], "voice_error")
+
+    def test_disabled_or_suppressed_voice_does_not_play_error_notice(self):
+        for mode in ("disabled", "suppressed"):
+            self.events.clear()
+            runtime, host, _, _ = self.create(answers=self.failing_answers())
+            runtime.error_clip = self.bank().clips[0]
+            turn = self.turn()
+            if mode == "disabled":
+                runtime.voice = None
+            else:
+                turn.suppressed = True
+            runtime.start(turn)
+            self.assertTrue(wait_until(lambda: self.has("_response_complete")))
+            self.assertFalse(host.writes)
+            self.assertFalse(self.has("error_notice"))
+            runtime.close()
 
     def test_farewell_ignores_stale_requests_and_space_cancels_playback(self):
         clip = dict(self.bank().clips[0], purpose="farewell")
@@ -714,6 +798,10 @@ class FakeRuntime:
         self.closed = False
         self.farewells = []
         self.farewell_kinds = []
+        self.error_notices = []
+
+    def notify_error(self, turn):
+        self.error_notices.append(turn)
 
     def farewell(self, request_id, valid, kind="answered"):
         self.farewells.append((request_id, valid))
@@ -767,7 +855,7 @@ class ConversationTests(unittest.TestCase):
         c._publish("_response_complete", id=c.id, outcome="done")
         c.poll()
 
-    def test_speaker_result_is_independent_of_the_answer_and_not_added_to_llm_context(self):
+    def test_late_speaker_result_updates_current_turn_separately_from_history(self):
         c = self.conversation
         release = threading.Event()
         started = threading.Event()
@@ -790,6 +878,13 @@ class ConversationTests(unittest.TestCase):
         event = [e for e in self.events if e['event'] == 'speaker'][-1]
         self.assertEqual(event['speaker_id'], 'locutor-teste')
         self.assertEqual(event['id'], c.id)
+        previous_turn = c.runtime.starts[-1]
+        self.assertEqual(previous_turn.speaker['speaker_id'], 'locutor-teste')
+        c.wake(0)
+        self.assertEqual(c.speaker_state['speaker_id'], '')
+        c._publish('speaker', id=c.id - 1, phase='known', speaker_id='outra-voz', message='')
+        self.assertEqual(c.speaker_state['speaker_id'], '')
+        self.assertEqual(previous_turn.speaker['speaker_id'], 'locutor-teste')
 
     def test_speaker_events_from_previous_turn_are_rejected_and_input_loss_cancels_identity(self):
         c = self.conversation
@@ -1041,6 +1136,8 @@ class ConversationTests(unittest.TestCase):
         self.assertEqual(self.memory.expires_at, 3600)
         c.wake(c.sequence)
         c.transcriber._complete('error', message='Sem conexão')
+        self.assertEqual(len(c.runtime.error_notices), 1)
+        self.assertEqual(c.runtime.error_notices[0].id, c.id)
         self.assertEqual(self.memory.expires_at, 3600)
         self.assertEqual(c.history[0]['answer'], 'Primeira resposta')
 

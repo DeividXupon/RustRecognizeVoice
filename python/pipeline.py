@@ -18,6 +18,7 @@ import time
 import wave
 
 import numpy as np
+from error_audio import load_error_clip
 
 FAST_TEXT_SECONDS = 0.3
 
@@ -113,6 +114,7 @@ class Turn:
     ready: asyncio.Event = field(default_factory=asyncio.Event)
     audio_tasks: set = field(default_factory=set)
     conversation_id: str = ""
+    speaker: object = None
     clarify: bool = False
     waiting_allowed: asyncio.Event = field(default_factory=asyncio.Event)
     fast_text: bool = False
@@ -267,6 +269,7 @@ class ResponseRuntime:
 
     def __init__(self, host, answers, voice, bank, publish, queue_chunks=40):
         self.host, self.answers, self.voice, self.bank = host, answers, voice, bank
+        self.error_clip = load_error_clip()
         self.publish, self.queue_chunks = publish, queue_chunks
         self.loop = asyncio.new_event_loop()
         self.ready = threading.Event()
@@ -538,6 +541,8 @@ class ResponseRuntime:
 
         try:
             context = {"conversation_id": turn.conversation_id} if turn.conversation_id else {}
+            if getattr(self.answers, 'supports_people_context', False) is True:
+                context['speaker'] = turn.speaker
             if decides_intent:
                 def decided(intent):
                     nonlocal farewell_kind
@@ -558,6 +563,12 @@ class ResponseRuntime:
                             self.publish("notice", id=turn.id, message=delta.get("message", ""), error=delta.get("error", False))
                             continue
                         phase = delta.get("phase")
+                        if delta.get("event") in ("weather", "calendar", "ntfy") and phase in ("searching", "done", "error"):
+                            turn.research_failed = phase == "error"
+                            turn.metrics.mark(delta["event"] + "_" + phase)
+                            self.publish(delta["event"], id=turn.id, phase=phase,
+                                         message=delta.get("message", ""), data=delta.get("data"))
+                            continue
                         if delta.get("event") != "research" or phase not in ("searching", "done", "error"):
                             raise AnswerError("O Gemini retornou um evento de pesquisa inválido.")
                         if delta.get("tool") == "play_tv":
@@ -633,10 +644,43 @@ class ResponseRuntime:
                 if not task.done():
                     task.cancel()
             await asyncio.gather(*turn.audio_tasks, return_exceptions=True)
+            if outcome in ("answer_error", "voice_error"):
+                await self._error_notice(turn)
             turn.metrics.finish(outcome)
             if not turn.cancelled and outcome != "cancelled":
                 self.publish("_response_complete", id=turn.id, outcome=outcome,
                              farewell_kind=None if turn.research_failed else farewell_kind)
+
+    async def _error_notice(self, turn):
+        if not self.voice or not self.error_clip or turn.cancelled or turn.suppressed:
+            return
+        clip = self.error_clip
+        try:
+            with wave.open(str(clip["path"]), "rb") as reader:
+                pcm = reader.readframes(reader.getnframes())
+            def started():
+                self.publish("error_notice", id=turn.id, playing=True)
+            task = asyncio.create_task(self.output.play(turn, pcm_chunks(pcm), started))
+            turn.audio_tasks.add(task)
+            try:
+                await task
+            except asyncio.CancelledError:
+                if not turn.suppressed:
+                    raise
+        except asyncio.CancelledError:
+            raise
+        except Exception:
+            self.publish("notice", message="Não foi possível tocar o aviso de erro.", error=False)
+        finally:
+            self.publish("error_notice", id=turn.id, playing=False)
+
+    def notify_error(self, turn):
+        """Falha de transcrição: aviso sem chamar LLM ou alterar o histórico."""
+        def schedule():
+            self._cancel()
+            self.current = turn
+            self.task = asyncio.create_task(self._error_notice(turn))
+        self.loop.call_soon_threadsafe(schedule)
 
     def farewell(self, turn_id, valid, kind="answered"):
         """Fecha somente a janela de continuação, sem criar resposta ou contexto."""
@@ -764,6 +808,7 @@ class Conversation:
         self.memory_token = None
         self.last_context = None
         self.id = self.sequence = 0
+        self.speaker_state = {'phase': 'idle', 'speaker_id': ''}
         self.question = self.answer = ""
         self.response_active = False
         self.remembered = False
@@ -809,6 +854,8 @@ class Conversation:
                       turns=len(self.history), active=remaining > 0, message=self.memory.issue)
 
     def _publish(self, event, **fields):
+        if event == 'speaker' and fields.get('id') == self.id:
+            self.speaker_state.update(phase=fields.get('phase', 'idle'), speaker_id=fields.get('speaker_id', ''))
         # Deltas máximos do LLM são limitados a 512 tokens. O poll é contínuo.
         try:
             self.results.put((event, fields), timeout=.5)
@@ -847,6 +894,7 @@ class Conversation:
         self.followup_deadline = None
         self.farewell_eligible = False
         self.id += 1
+        self.speaker_state = {'phase': 'idle', 'speaker_id': ''}
         self.question = self.answer = ""
         self.memory_token = None
         self.remembered = self.response_active = False
@@ -863,6 +911,8 @@ class Conversation:
     def _transcription(self, event, **fields):
         if fields.get("id") != self.id:
             return
+        if event == 'speaker':
+            self.speaker_state.update(phase=fields.get('phase', 'idle'), speaker_id=fields.get('speaker_id', ''))
         if event == "listening_feedback":
             request_id, revision = self.id, fields["revision"]
             def valid():
@@ -912,6 +962,7 @@ class Conversation:
                 self.response_active = True
                 self.runtime.start(Turn(self.id, self.question, history, self.metrics,
                                         conversation_id=self.memory.session_id,
+                                        speaker=self.speaker_state,
                                         clarify=clarify))
             else:
                 self.metrics.finish("empty" if not self.question else "transcription_only")
@@ -919,6 +970,8 @@ class Conversation:
         elif phase == "error":
             self.metrics.finish("transcription_error")
             self._end_listening()
+            if self.voice_enabled and not self.voice_cancelled:
+                self.runtime.notify_error(Turn(self.id, "", [], self.metrics))
 
     def feed(self, sequence, pcm):
         self.sequence = sequence

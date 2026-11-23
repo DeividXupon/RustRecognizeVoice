@@ -1,9 +1,12 @@
 mod app;
+mod calendar;
 mod cli;
 mod collection;
 mod collection_ui;
 mod detection;
+mod ntfy;
 mod ui;
+mod weather;
 mod worker;
 
 use anyhow::{Context, Result, bail};
@@ -116,12 +119,88 @@ fn run(
                         quit = true
                     }
                     KeyCode::Esc => {
-                        if let Some(c) = &mut app.collection
+                        if app.close_ntfy() || app.close_calendar() || app.close_weather() {
+                            // Fecha somente a sobreposição; microfone e voz continuam.
+                        } else if let Some(c) = &mut app.collection
                             && c.show_list
                         {
                             c.show_list = false;
                         } else {
                             quit = true;
+                        }
+                    }
+                    KeyCode::Char('w' | 'W') if app.collection.is_none() => {
+                        if app.weather.is_some() {
+                            app.close_ntfy();
+                            app.close_calendar();
+                        }
+                        if let Some(panel) = app.weather.as_mut() {
+                            panel.visible = true;
+                        }
+                    }
+                    KeyCode::Char('n' | 'N') if app.collection.is_none() && !app.demo => {
+                        if let Some(command) = app.ntfy_action("view")
+                            && let Some(worker) = worker.as_mut()
+                        {
+                            worker.send(&command)?;
+                        }
+                    }
+                    key @ (KeyCode::Up
+                    | KeyCode::Down
+                    | KeyCode::PageUp
+                    | KeyCode::PageDown
+                    | KeyCode::Enter
+                    | KeyCode::Char('t' | 'T' | 'r' | 'R' | 'i' | 'I' | 'a' | 'A'))
+                        if app.ntfy.as_ref().is_some_and(|p| p.visible) =>
+                    {
+                        let action = match key {
+                            KeyCode::Char('t' | 'T') => Some("test"),
+                            KeyCode::Enter => Some("confirm"),
+                            KeyCode::Char('r' | 'R') => Some("view"),
+                            _ => None,
+                        };
+                        if let Some(action) = action {
+                            if let Some(command) = app.ntfy_action(action)
+                                && let Some(worker) = worker.as_mut()
+                            {
+                                worker.send(&command)?;
+                            }
+                        } else if let Some(panel) = &mut app.ntfy {
+                            match key {
+                                KeyCode::Up => panel.scroll = panel.scroll.saturating_sub(1),
+                                KeyCode::Down => panel.scroll = panel.scroll.saturating_add(1),
+                                KeyCode::PageUp => panel.scroll = panel.scroll.saturating_sub(5),
+                                KeyCode::PageDown => panel.scroll = panel.scroll.saturating_add(5),
+                                KeyCode::Char('i' | 'I') => panel.phone(false),
+                                KeyCode::Char('a' | 'A') => panel.phone(true),
+                                _ => {}
+                            }
+                        }
+                    }
+                    KeyCode::Char('c' | 'C') if app.collection.is_none() && !app.demo => {
+                        let date = app
+                            .calendar
+                            .as_ref()
+                            .and_then(|p| p.data.as_ref())
+                            .map(|d| d.selected_date.clone())
+                            .unwrap_or_default();
+                        if let Some(worker) = worker.as_mut() {
+                            worker.send(&app.open_calendar(date, now))?;
+                        }
+                    }
+                    key @ (KeyCode::Left
+                    | KeyCode::Right
+                    | KeyCode::Up
+                    | KeyCode::Down
+                    | KeyCode::PageUp
+                    | KeyCode::PageDown
+                    | KeyCode::Char('[' | ']' | 't' | 'T'))
+                        if app.calendar.as_ref().is_some_and(|p| p.visible) =>
+                    {
+                        if let Some(command) = app.calendar_key(key, now)
+                            && let Some(worker) = worker.as_mut()
+                        {
+                            worker.send(&command)?;
                         }
                     }
                     KeyCode::Char(' ') if app.demo => app.simulate(now),

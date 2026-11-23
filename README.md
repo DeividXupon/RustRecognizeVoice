@@ -2,13 +2,103 @@
 
 Assistente por voz com interface **Rust + Ratatui**: reconhece **“Xupon esculta”** localmente, transcreve o comando com ElevenLabs Scribe, gera a resposta com Gemini e fala com a voz personalizada do ElevenLabs.
 
-A tela reúne microfone, histórico de volume, medidor, palavra de ativação, score e última transcrição, sem cabeçalho de apresentação nem bordas entre as seções. O fundo principal e os três blocos usam variações suaves de cinza escuro, com tons diferentes para microfone, ativação e transcrição. O painel aproveita a largura e a altura do terminal, com margens mínimas. Em terminais largos, microfone e ativação ficam lado a lado, com a maior parte da largura para o microfone; o gráfico de áudio cresce com a altura da janela. Ao detectar a palavra, o ponto fica verde e começa a captura do comando. O fim da fala é decidido localmente com Silero VAD e Smart Turn. Texto e voz da resposta chegam progressivamente; após a resposta, uma janela de 10 s permite continuar a conversa. O layout se adapta a terminais menores, a partir de 36 colunas × 16 linhas. `Q`, `Esc` ou `Ctrl+C` encerram o aplicativo e liberam o microfone.
+A tela reúne microfone, histórico de volume, medidor, palavra de ativação, score e última transcrição, sem cabeçalho de apresentação nem bordas entre as seções. O fundo principal e os três blocos usam variações suaves de cinza escuro, com tons diferentes para microfone, ativação e transcrição. O painel aproveita a largura e a altura do terminal, com margens mínimas. Em terminais largos, microfone e ativação ficam lado a lado, com a maior parte da largura para o microfone; o gráfico de áudio cresce com a altura da janela. Ao detectar a palavra, o ponto fica verde e começa a captura do comando. O fim da fala é decidido localmente com Silero VAD e Smart Turn. Texto e voz da resposta chegam progressivamente; após a resposta, uma janela de 10 s permite continuar a conversa. O layout se adapta a terminais menores, a partir de 36 colunas × 16 linhas. `Q` ou `Ctrl+C` encerram o aplicativo e liberam o microfone. `Esc` fecha primeiro o painel de clima ou calendário, quando aberto; na tela principal, encerra o aplicativo.
 
 O gráfico e o medidor mostram o microfone em **ciano**. Enquanto Xupon fala, passam a mostrar o volume da voz dele em **roxo**, inclusive nas frases de espera. Ao terminar ou interromper a reprodução, voltam ao microfone. No fluxo streaming, a animação acompanha as amostras efetivamente reproduzidas pela saída de áudio.
 
 O padrão é **`--pipeline streaming`**, preparado para WSL/Windows com um host WASAPI residente em Rust. Para executar o fluxo anterior, use **`bash scripts/run.sh --pipeline legacy`**. Selecionar `--device` ou `--playback-backend pulse` também usa esse fluxo anterior. Coleta e demonstração continuam disponíveis separadamente.
 
 **Modelo inicial de “Xupon esculta” configurado nesta pasta:** `models/xupon.onnx` é uma cópia do `xupon_esculta.onnx` fornecido pelo usuário. Execute `bash scripts/run.sh` para iniciar a detecção com ele. A origem, o SHA-256 e o formato estão em [models/xupon.model.json](models/xupon.model.json). Os binários ONNX são ignorados pelo Git; outra instalação precisa receber os modelos. Sem o classificador, a tela informa que a detecção está desativada. Veja [o guia de treinamento](docs/treinamento.md).
+
+## Calendário local e eventos por voz
+
+O Gemini pode chamar `calendario` para **consultar um dia/mês, criar ou remover um evento/anotação**, com datas no fuso `America/Sao_Paulo`. Exemplos:
+
+- “Anota almoço em família no dia 25 de dezembro de 2026 às 12:30. Preciso levar a sobremesa.”
+- “Coloca comprar pão amanhã no calendário.”
+- “Mostra meu calendário de dezembro de 2026.”
+- “O que tenho no dia 25 de dezembro?”
+- “Remove o almoço em família do dia 25 de dezembro.”
+- “Cria almoço dia 25 de dezembro às 12:30 e viagem dia 3 de janeiro às 9h.”
+- “Apague todos os eventos do meu calendário.”
+- “Remova todos os eventos de dezembro de 2026.”
+
+A data precisa estar no pedido ou ser resolvida pelo contexto; se faltar, Xupon pergunta. Sem hora informada, o evento é de dia inteiro. O título pode ser resumido pela LLM, preservando a intenção e os detalhes fornecidos. A fala do calendário é construída diretamente do resultado persistido, sem uma segunda redação livre da LLM: consultas nunca confirmam remoção, e a tela recebe os mesmos dados usados na confirmação. O Gemini recebe um inventário local atualizado de até 40 eventos (com indicação de lista parcial ou indisponível) para resolver referências como “o outro”, sem executar uma operação só para descobrir a data.
+
+É possível **criar até 50 eventos em um lote**, cada um com sua própria data, título e horário, inclusive em meses diferentes. Todo o lote é validado antes da gravação e salvo na mesma transação: se um item falhar, nenhuma criação parcial permanece. Repetições exatas reaproveitam os registros; a confirmação informa quantos foram criados e quantos já existiam. A tela abre no mês/dia do primeiro evento; os demais meses ficam disponíveis pela navegação normal.
+
+A remoção individual filtra por data e, quando fornecidos, título, horário ou ID; se houver várias correspondências, pede esclarecimento sem apagar nada. Para **remoção em lote**, um pedido explícito pode apagar todos da agenda inteira, todos de um dia ou todos de um mês. A transação devolve a quantidade realmente removida e o mês atualizado. Uma agenda já vazia é informada como vazia, sem alegar remoção. Títulos são comparados sem distinguir maiúsculas ou acentos. Feriados da API são mantidos. Recorrência e edição ainda não estão implementadas.
+
+A sobreposição usa uma grade mensal inspirada no Calendário do iOS, com fundos cinza, indicação de hoje, pontos distintos para eventos e feriados e **dois pulsos suaves no dia selecionado**, seguidos de destaque estável. A lista ao lado (ou abaixo em telas estreitas) mostra os feriados e todos os eventos desse dia, com rolagem para textos maiores. Um feriado não substitui nem impede uma anotação.
+
+| Tecla | Ação |
+| --- | --- |
+| `C` na tela principal | Abre/atualiza o calendário, inclusive após reiniciar |
+| `Esc` | Fecha somente a sobreposição |
+| `←` / `→` | Dia anterior/seguinte |
+| `↑` / `↓` | Semana anterior/seguinte |
+| `[` / `]` | Mês anterior/seguinte, preservando o dia quando existir |
+| `PgUp` / `PgDn` | Rola os textos do dia |
+| `T` | Volta para hoje |
+
+Os eventos ficam em **`data/calendar/calendar.sqlite3`**, com diretório `700` e banco `600`, fora do Git. Cada registro guarda ID estável, data, hora opcional, título, descrição, fuso e data de criação. Reiniciar a conversa ou o aplicativo não apaga os eventos. Esse calendário é local; não há sincronização com Google Calendar ou iCloud.
+
+As datas nacionais vêm da [BrasilAPI](https://brasilapi.com.br/docs#tag/Feriados-Nacionais), por `GET /api/feriados/v1/{ano}`. Apenas o ano é enviado; títulos e anotações nunca são enviados à BrasilAPI. A lista é armazenada por sete dias e pode ser usada como cache com aviso quando não for possível atualizar. A indisponibilidade dos feriados não impede salvar eventos; o painel informa a falha. Feriados estaduais/municipais não estão incluídos. O calendário suporta anos de 1900 a 2199.
+
+### Figuras conhecidas e autoria
+
+Os perfis locais ficam em **`data/people/deivid.md`** e **`data/people/jessica.md`**, fora do Git, com permissão `600`. O cabeçalho JSON guarda nome, IDs de locutor e estado das notificações; a seção `## Contexto` começa vazia e pode receber informações relevantes no futuro. Esse texto entra no contexto do Gemini quando a voz corresponde ao perfil. Atualizar o cadastro de notificações preserva o texto do Markdown.
+
+Deivid usa o Speaker ID já cadastrado, `Deivid-Souza`; Jessica começa sem ID. Para vincular uma voz posteriormente, cadastre o locutor na ElevenLabs e inclua o ID exato tanto em `config/speakers.json` quanto em `speaker_ids` do perfil. Dizer um nome não cadastra nem associa uma voz automaticamente.
+
+Antes de criar um evento ou lote, o sistema exige uma figura conhecida. Com voz desconhecida, vazia ou identificação indisponível, guarda o pedido e pergunta quem está criando. Responder “Sou Deivid” ou “Sou Jessica” retoma a criação; um nome não cadastrado pede cadastro primeiro. O nome mencionado no título de um evento não identifica seu autor. As pendências ficam vinculadas à conversa; reiniciar o contexto não reaproveita uma criação anterior. A identificação é para personalização, não autenticação. O autor aparece na lista de eventos do dia.
+
+**Remover também exige identificação**, tanto para um evento quanto para “apagar todos”. Sem ela, pergunta “Quem está solicitando a remoção?” e não altera o calendário. A exclusão no banco filtra pelo autor identificado: eventos de outra pessoa e registros antigos sem autoria ficam preservados, inclusive se um ID exato for informado. A resposta informa quando esses registros foram mantidos. Informar um nome depois de mudar de assunto não retoma uma exclusão antiga; é preciso fazer o pedido novamente.
+
+Se a transcrição trouxer um nome parecido, como **David** em vez de **Deivid**, Xupon pergunta **“Você é o Deivid?”** antes de criar ou remover. Um “sim” em resposta a essa pergunta retoma o pedido; uma negativa pede o nome novamente. Havendo várias figuras com nomes semelhantes, pergunta qual delas é a pessoa. A sugestão não cadastra um apelido nem altera o Speaker ID.
+
+Respostas como **“É o D-E-I-V-I-D, Deivid”**, **“D E I V I D”** e **“Sou Deivid, Deivid”** também identificam a pessoa. **“Eu, o David”** pede a confirmação **“Você é o Deivid?”**; tanto “sim” quanto “sim, eu sou o David” confirmam essa sugestão. Ao responder uma pergunta de identidade do sistema, o nome e sua confirmação são processados diretamente, sem uma nova decisão de ferramenta pelo Gemini. O sistema retoma a operação já guardada, sem ampliar o pedido nem trocar o evento selecionado. Uma soletração citada no título de um evento ou nomes contraditórios não identificam quem está falando.
+
+### Notificações com ntfy
+
+Pressione **N** ou diga **“Abra a configuração do ntfy”** para abrir a tela de configuração. Ela também aparece durante o primeiro cadastro por voz. **Esc** fecha a tela sem parar o microfone; o medidor de áudio continua no topo. Os fundos cinza mantêm o estilo dos demais painéis.
+
+A tela mostra **somente a pessoa que fez o pedido atual**, sem seleção de outros perfis. Se a voz não identificar a pessoa, Xupon pergunta de quem é a configuração; nenhum tópico aparece até ela informar o nome. Uma nova fala limpa a tela anterior. A tela mostra o tópico exato, servidor, situação do cadastro e horário do teste no fuso de São Paulo. **T** agenda o teste para dez minutos depois; **Enter** declara que você recebeu a notificação, com conferência do horário pelo sistema. **R** atualiza os dados, e **↑ / ↓** rolam as instruções. Abrir ou atualizar a tela não envia testes nem confirma recebimento.
+
+Após perguntar de quem é a configuração, o pedido fica guardado nesta conversa: o nome respondido retoma diretamente a abertura da tela, sem outra decisão do Gemini. **“Eu, o David” → “Você é o Deivid?” → “Sim”** abre somente a configuração de Deivid. Nomes exatos e soletrados também funcionam. Confirmar a identidade não confirma recebimento da notificação. Mudar de assunto ou reiniciar a conversa descarta essa identificação incompleta.
+
+O **QR code abre a loja para instalar o ntfy**: **I** seleciona a [App Store do iPhone](https://apps.apple.com/us/app/ntfy/id1625396347), **A** seleciona o [Google Play](https://play.google.com/store/apps/details?id=io.heckel.ntfy). Depois de instalar, adicione no aplicativo o tópico exibido. O QR não faz login nem confirma o cadastro. Em terminais pequenos, a tela mostra o link e o tamanho necessário para exibir o QR inteiro, sem recortá-lo.
+
+Depois da primeira criação, Xupon orienta a instalar o [ntfy no celular](https://docs.ntfy.sh/subscribe/phone/), adicionar o tópico **`xupon-{nome}-{6 dígitos}`** no servidor `ntfy.sh` e soletra letras, hífens e cada dígito. O nome usa o identificador do perfil em minúsculas. O sufixo numérico é sorteado uma vez e salvo; não muda a cada evento ou reinício. Agenda um teste neutro para **dez minutos depois** e pede confirmação. Só após a pessoa dizer que recebeu, depois do horário do teste, grava `notifications.status: confirmed` no seu `.md`. A confirmação persiste entre reinícios e evita repetir o cadastro. Se houver falha de rede, o evento permanece salvo; o usuário pode pedir para reenviar o teste.
+
+**O cadastro é confirmado ou não existe.** Antes da confirmação, o Markdown guarda somente o tópico reservado, sem `status`. Não há estado `pending` de cadastro. O controle técnico do teste fica separado em `data/people/notification-tests.json`, sem marcar a pessoa como cadastrada. Ao criar outro evento sem cadastro, Xupon volta a pedir a instalação/configuração e abre a tela do ntfy. Se o teste ainda estiver no futuro, reutiliza esse agendamento; se já passou, agenda outro para dez minutos depois. Uma menção solta a “chegou”, o nome da pessoa ou um “sim” sobre outro assunto não confirma recebimento. “Sim” só vale como resposta à pergunta direta sobre a notificação de teste. A confirmação grava também se veio da voz ou do botão de recebimento no teclado.
+
+Perfis antigos são migrados uma vez, preservando nome, Speaker IDs e contexto. Eles recebem o novo tópico; cadastros e testes do tópico antigo não são considerados confirmação do novo. Adicione no celular o tópico mostrado na tela atual.
+
+Novos eventos com autor possuem estes lembretes, no fuso **America/Sao_Paulo**:
+
+| Antecedência | Horário | Condição na criação |
+| --- | --- | --- |
+| 8 dias | 12:00 | Data do evento a mais de 8 dias |
+| 5 dias | 12:00 | Data do evento a mais de 5 dias |
+| 3, 2 e 1 dia | 12:00 | Horário do aviso ainda no futuro |
+| 3 horas | Horário do evento menos 3 horas | Evento com hora informada e aviso ainda no futuro |
+
+Eventos de dia inteiro não ganham um horário inventado. Os avisos ficam no SQLite junto do calendário e só são enviados ao tópico do autor depois da confirmação do ntfy. Eventos antigos sem autor não são atribuídos a alguém automaticamente. Criações repetidas não duplicam os lembretes; apagar um evento cancela os avisos locais e solicita o cancelamento dos que já estavam agendados no servidor.
+
+O [ntfy aceita agendamento com até três dias de antecedência](https://docs.ntfy.sh/publish/#scheduled-delivery). Por isso, o aplicativo verifica os avisos a cada 15 segundos enquanto está rodando e os encaminha quando entram nessa janela. **Mantenha o Xupon rodando para encaminhar avisos de eventos distantes**; depois que o servidor aceita o agendamento, ele entrega mesmo com o painel fechado. Ao reiniciar, o aplicativo retoma os pendentes e as tentativas de envio/cancelamento, sem disparar avisos cujo horário já passou. A sequência estável de cada aviso permite [substituir ou cancelar o agendamento](https://docs.ntfy.sh/publish/#canceling-scheduled-notifications) em vez de criar cópias durante novas tentativas. Aceite do servidor não é confirmação de leitura no celular.
+
+Os tópicos acima usam o servidor público sem autenticação: quem souber o nome pode acompanhar/publicar mensagens. Os lembretes contêm título, data e hora do evento; não enviam o contexto pessoal do Markdown. Para conteúdo privado, será necessário configurar tópicos com controle de acesso ou um servidor próprio.
+
+## Clima com Open-Meteo
+
+Perguntas sobre temperatura, chuva e previsão usam uma ferramenta dedicada do [Open-Meteo](https://open-meteo.com/en/docs), sem passar pela pesquisa do OpenCode. O Gemini identifica a intenção, cidade e período e redige a resposta a partir dos dados retornados. Não é necessário cadastrar uma chave do Open-Meteo para o endpoint público utilizado.
+
+Sem local informado, a consulta usa **São Paulo, Brasil**. Uma cidade explícita é resolvida pela [API de geocodificação](https://open-meteo.com/en/docs/geocoding-api); país ou estado ajudam a distinguir cidades homônimas. A previsão abrange hoje e até 15 dias à frente, com datas e horários locais, temperaturas em °C e vento em km/h. Perguntas conceituais sobre meteorologia continuam sendo respondidas diretamente.
+
+Exemplos: “Como está o tempo?”, “Vai chover amanhã em São Paulo?”, “E no Rio de Janeiro?” e “Qual a temperatura em Lisboa?”. A ferramenta recebe somente local, país opcional e deslocamento de dias; o histórico da conversa não é enviado ao Open-Meteo.
+
+A consulta abre uma **sobreposição no terminal** com condições atuais, sensação térmica, chance de chuva na hora, vento, umidade, UV, previsão horária, até três dias a partir do dia solicitado e nascer/pôr do sol. Em telas menores, o painel usa linhas compactas. **Esc fecha só essa tela**, mantendo microfone, contexto e reprodução. **W reabre a última consulta**; os dados são uma fotografia da consulta, e uma nova pergunta busca uma atualização. Fechar durante o carregamento não reabre a tela quando os dados chegam. Valores ausentes aparecem como “—”; cidade não encontrada, falhas de rede e limite de previsão produzem mensagens explícitas, sem inventar clima nem trocar a cidade por São Paulo.
 
 ## Comando por voz e transcrição
 
@@ -60,7 +150,7 @@ Apenas uma correspondência exata entre o ID retornado e a lista configurada apa
 
 O texto final de cada ativação é enviado ao **Gemini 3.1 Flash-Lite** (`gemini-3.1-flash-lite`), pelo endpoint `global` do Google Cloud. Perguntas diretas usam uma chamada; pedidos que exigem pesquisa usam uma chamada para decidir, a consulta pelo OpenCode e outra chamada Gemini para redigir a resposta. O painel mostra **VOCÊ**, a transcrição e **XUPON · GEMINI**, com o estado “Gerando resposta…” seguido da resposta. Em telas pequenas, a área rola até a resposta quando ela chega; use `↑` para rever a pergunta.
 
-A geração usa raciocínio `MINIMAL` e limite de 512 tokens de saída por chamada. O Gemini recebe a transcrição final e o histórico válido da conversa: parciais de transcrição, silêncio e falhas não geram pedidos. A API `streamGenerateContent` entrega a resposta por SSE. A primeira rodada escolhe uma função: responder, pedir esclarecimento, pesquisar ou executar Play TV quando habilitado. Resposta e esclarecimento são escolhas internas, sem chamada a outro serviço. A decisão e o texto vêm na mesma requisição, inclusive com pesquisa desativada. O primeiro resultado só é liberado depois dessa decisão; após uma ferramenta externa, a redação final volta a ser entregue progressivamente ao painel e à síntese. Em `--pipeline legacy`, a resposta completa é gerada antes da síntese, usando o mesmo histórico persistente.
+A geração usa raciocínio `MINIMAL`. A decisão com calendário disponível permite até 4096 tokens para descrever lotes; as demais chamadas normais mantêm o limite de 512 tokens de saída. O Gemini recebe a transcrição final e o histórico válido da conversa: parciais de transcrição, silêncio e falhas não geram pedidos. A API `streamGenerateContent` entrega a resposta por SSE. A primeira rodada escolhe uma função: responder, pedir esclarecimento, consultar clima/calendário, pesquisar ou executar Play TV quando habilitado. Resposta e esclarecimento são escolhas internas, sem chamada a outro serviço. A decisão e o texto vêm na mesma requisição, inclusive com pesquisa desativada. O primeiro resultado só é liberado depois dessa decisão; após clima, pesquisa ou Play TV, a segunda rodada oferece apenas `responder_ao_usuario` para entregar o texto final. Ela não pode executar calendário, pesquisa ou jogos novamente. O calendário usa confirmação direta do banco, sem essa segunda rodada. A resposta é validada antes de seguir ao painel e à síntese; uma resposta em texto simples também é aceita por compatibilidade. Em `--pipeline legacy`, a resposta completa é gerada antes da síntese, usando o mesmo histórico persistente.
 
 Quando falta informação essencial, a escolha de esclarecimento contém uma única pergunta curta sobre o que falta, sem conselho, metáfora, prefácio ou risada. O prompt pede até 12 palavras; o aplicativo rejeita esclarecimentos com mais de 18 palavras, 180 caracteres, várias perguntas ou tags de atuação. A decisão considera o histórico: uma resposta curta que completa uma pergunta anterior não é automaticamente incompleta. As pistas locais de hesitação ajudam na captura, mas não são a única barreira entre um fragmento e os presets normais.
 
@@ -168,6 +258,12 @@ Os WAVs são reutilizados localmente: **reproduzir um preset não faz chamadas n
 
 Esse comando usa os créditos ElevenLabs apenas para gerar arquivos ainda não válidos para a configuração atual. Pode ser retomado: valida o áudio e o hash do roteiro/voz antes de reutilizar cada arquivo. O painel nunca gera presets automaticamente; arquivos ausentes, corrompidos ou de outra configuração são ignorados. O manifesto local identifica a voz, o roteiro e o WAV, sem armazenar a chave.
 
+### Aviso de falha do serviço
+
+No pipeline streaming, falhas de transcrição, geração da resposta ou síntese de voz tocam um aviso local com **Gabriel – Casual**, voz masculina jovem em português brasileiro, diferente do Xupon: “Infelizmente, algo deu errado ao enviar sua solicitação ao Xupon. Tente novamente mais tarde. Se o serviço continuar sem responder, é melhor falar com o criador.” A causa técnica continua no painel. O aviso não entra no histórico, respeita `--no-voice`, Espaço e nova ativação, e usa a mesma saída sem sobreposição. Uma falha no próprio dispositivo de saída pode impedir sua reprodução.
+
+Gere uma vez com `.venv/bin/python scripts/generate-error-audio.py`. O WAV e seu manifesto ficam em `data/system-audio/`, fora do Git; a reprodução funciona sem rede e não gera nova cobrança de síntese. Quando o Gemini retorna várias ferramentas na decisão inicial, há uma única tentativa adicional **antes de executar qualquer operação**. Se ainda não escolher uma função, o pedido falha sem executar as chamadas conflitantes.
+
 ### Reações nas respostas
 
 As instruções em `python/reactions.py`, usadas pelo gerador de respostas, pedem intenções de fala conforme o contexto, com no máximo três mudanças de interpretação, duas vocalizações e duas pausas por resposta. Esses limites são orientações ao modelo. Cálculos e respostas objetivas permanecem diretos. O aplicativo converte as marcações locais para direções em inglês e vocalizações do ElevenLabs; essas marcações não aparecem no painel. O painel mostra apenas as palavras da resposta.
@@ -207,7 +303,7 @@ Após a ativação, há **5 s para começar a falar**, sem abrir STT enquanto n�
 
 Em **`--pipeline legacy`**, a transcrição também usa ElevenLabs, com encerramento após 1 s de silêncio local ou 2 s sem texto novo, pelo primeiro limite atingido. Apenas a espera pelo primeiro texto tem tolerância de 5 s, pois o Scribe começa a processar após acumular cerca de 2 s de áudio. Depois do primeiro texto, o prazo volta a 2 s. Nesse modo, o prazo de texto pode encerrar uma fala se a transcrição atrasar.
 
-No streaming, uma hesitação recebe um **“hmm”, “sim” ou “ok” após cerca de 1,5 s de pausa**, escolhido entre os presets de finalidade `listening`, sem repetição imediata e com intervalo mínimo de **1,5 s entre inícios dos avisos**, inclusive entre ativações. A transcrição e o microfone continuam ativos: esses sinais não finalizam o turno, não entram no histórico e não renovam a pausa. O som para se a pessoa retomar a fala. O host usa a referência da saída no AEC; sem full duplex com cancelamento de eco, mantém apenas a espera visual. Os presets são locais: `scripts/generate-waiting-audio.py` gera os ausentes uma única vez.
+No streaming, uma hesitação recebe um **“hmm”, “sim” ou “ok” após cerca de 2,5 s de pausa**, escolhido entre os presets de finalidade `listening`, sem repetição imediata e com intervalo mínimo de **2,5 s entre inícios dos avisos**, inclusive entre ativações. A transcrição e o microfone continuam ativos: esses sinais não finalizam o turno, não entram no histórico e não renovam a pausa. O som para se a pessoa retomar a fala. O host usa a referência da saída no AEC; sem full duplex com cancelamento de eco, mantém apenas a espera visual. Os presets são locais: `scripts/generate-waiting-audio.py` gera os ausentes uma única vez.
 
 Quando a pausa de raciocínio chega ao limite, finaliza a transcrição e pede ao Gemini **uma pergunta curta e contextual**, como “Uma dúvida sobre o quê?”. Esse turno não disponibiliza pesquisa nem Play TV e não toca a fala comum de espera. A pergunta e a resposta continuam no mesmo contexto; depois, a janela habitual de continuação permite responder sem repetir a ativação. O limite absoluto de captura continua sendo 30 s. As pistas textuais são heurísticas conservadoras, não uma garantia de compreensão: a entonação, o idioma e erros do STT podem afetar a decisão.
 
@@ -383,6 +479,10 @@ Falhas de dependências, dispositivo, modelo ou perda de áudio aparecem na tela
 - `python/worker.py`: seleciona streaming/legacy, lê áudio e executa a inferência openWakeWord.
 - `python/pipeline.py`: turnos, contexto temporário, janela de continuação, filas limitadas, cancelamento e métricas.
 - `python/conversation_memory.py`: histórico persistente, prazo inicial de 60 minutos e renovação mínima de 20 minutos.
+- `python/people.py` e `python/people_workflow.py`: perfis Markdown, contexto pessoal e confirmação de autoria antes de criar eventos.
+- `python/calendar_service.py` e `src/calendar.rs`: calendário persistente, feriados, operações em lote e sobreposição na TUI.
+- `python/ntfy_onboarding.py` e `python/calendar_reminders.py`: teste de dez minutos, confirmação no perfil, agendamento e cancelamento dos lembretes.
+- `python/ntfy_settings.py` e `src/ntfy.rs`: configuração por teclado/voz, estado dos perfis e QR codes das lojas.
 - `python/streaming.py`: Gemini SSE, ElevenLabs WebSocket e fallback HTTP por frases.
 - `python/research_routing.py`: decisão contextual do Gemini e retorno da pesquisa para a resposta final.
 - `python/opencode_research.py` e `config/research.json`: serviço OpenCode residente, pesquisas web, sessões isoladas e cancelamento.

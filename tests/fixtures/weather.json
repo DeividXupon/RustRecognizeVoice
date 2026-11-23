@@ -1,0 +1,245 @@
+{
+  "location": "São Paulo, Brasil",
+  "timezone": "America/Sao_Paulo",
+  "updated_at": "2026-11-23T15:15",
+  "selected_date": "2026-11-23",
+  "temperature": 24.2,
+  "apparent_temperature": 26.0,
+  "humidity": 74,
+  "wind_speed": 24,
+  "probability": 10,
+  "uv_index": 5.2,
+  "condition": "Parcialmente nublado",
+  "code": 2,
+  "is_day": true,
+  "hourly": [
+    {
+      "time": "2026-11-23T00:00",
+      "temperature": 24,
+      "probability": 10,
+      "condition": "Parcialmente nublado",
+      "code": 2,
+      "is_day": false
+    },
+    {
+      "time": "2026-11-23T01:00",
+      "temperature": 24,
+      "probability": 10,
+      "condition": "Parcialmente nublado",
+      "code": 2,
+      "is_day": false
+    },
+    {
+      "time": "2026-11-23T02:00",
+      "temperature": 24,
+      "probability": 10,
+      "condition": "Parcialmente nublado",
+      "code": 2,
+      "is_day": false
+    },
+    {
+      "time": "2026-11-23T03:00",
+      "temperature": 24,
+      "probability": 10,
+      "condition": "Parcialmente nublado",
+      "code": 2,
+      "is_day": false
+    },
+    {
+      "time": "2026-11-23T04:00",
+      "temperature": 24,
+      "probability": 10,
+      "condition": "Parcialmente nublado",
+      "code": 2,
+      "is_day": false
+    },
+    {
+      "time": "2026-11-23T05:00",
+      "temperature": 24,
+      "probability": 10,
+      "condition": "Parcialmente nublado",
+      "code": 2,
+      "is_day": false
+    },
+    {
+      "time": "2026-11-23T06:00",
+      "temperature": 24,
+      "probability": 10,
+      "condition": "Parcialmente nublado",
+      "code": 2,
+      "is_day": true
+    },
+    {
+      "time": "2026-11-23T07:00",
+      "temperature": 24,
+      "probability": 10,
+      "condition": "Parcialmente nublado",
+      "code": 2,
+      "is_day": true
+    },
+    {
+      "time": "2026-11-23T08:00",
+      "temperature": 24,
+      "probability": 10,
+      "condition": "Parcialmente nublado",
+      "code": 2,
+      "is_day": true
+    },
+    {
+      "time": "2026-11-23T09:00",
+      "temperature": 24,
+      "probability": 10,
+      "condition": "Parcialmente nublado",
+      "code": 2,
+      "is_day": true
+    },
+    {
+      "time": "2026-11-23T10:00",
+      "temperature": 24,
+      "probability": 10,
+      "condition": "Parcialmente nublado",
+      "code": 2,
+      "is_day": true
+    },
+    {
+      "time": "2026-11-23T11:00",
+      "temperature": 24,
+      "probability": 10,
+      "condition": "Parcialmente nublado",
+      "code": 2,
+      "is_day": true
+    },
+    {
+      "time": "2026-11-23T12:00",
+      "temperature": 24,
+      "probability": 10,
+      "condition": "Parcialmente nublado",
+      "code": 2,
+      "is_day": true
+    },
+    {
+      "time": "2026-11-23T13:00",
+      "temperature": 24,
+      "probability": 10,
+      "condition": "Parcialmente nublado",
+      "code": 2,
+      "is_day": true
+    },
+    {
+      "time": "2026-11-23T14:00",
+      "temperature": 24,
+      "probability": 10,
+      "condition": "Parcialmente nublado",
+      "code": 2,
+      "is_day": true
+    },
+    {
+      "time": "2026-11-23T15:00",
+      "temperature": 24,
+      "probability": 10,
+      "condition": "Parcialmente nublado",
+      "code": 2,
+      "is_day": true
+    },
+    {
+      "time": "2026-11-23T16:00",
+      "temperature": 24,
+      "probability": 10,
+      "condition": "Parcialmente nublado",
+      "code": 2,
+      "is_day": true
+    },
+    {
+      "time": "2026-11-23T17:00",
+      "temperature": 24,
+      "probability": 10,
+      "condition": "Parcialmente nublado",
+      "code": 2,
+      "is_day": true
+    },
+    {
+      "time": "2026-11-23T18:00",
+      "temperature": 24,
+      "probability": 10,
+      "condition": "Parcialmente nublado",
+      "code": 2,
+      "is_day": false
+    },
+    {
+      "time": "2026-11-23T19:00",
+      "temperature": 24,
+      "probability": 10,
+      "condition": "Parcialmente nublado",
+      "code": 2,
+      "is_day": false
+    },
+    {
+      "time": "2026-11-23T20:00",
+      "temperature": 24,
+      "probability": 10,
+      "condition": "Parcialmente nublado",
+      "code": 2,
+      "is_day": false
+    },
+    {
+      "time": "2026-11-23T21:00",
+      "temperature": 24,
+      "probability": 10,
+      "condition": "Parcialmente nublado",
+      "code": 2,
+      "is_day": false
+    },
+    {
+      "time": "2026-11-23T22:00",
+      "temperature": 24,
+      "probability": 10,
+      "condition": "Parcialmente nublado",
+      "code": 2,
+      "is_day": false
+    },
+    {
+      "time": "2026-11-23T23:00",
+      "temperature": 24,
+      "probability": 10,
+      "condition": "Parcialmente nublado",
+      "code": 2,
+      "is_day": false
+    }
+  ],
+  "daily": [
+    {
+      "date": "2026-11-23",
+      "minimum": 19,
+      "maximum": 28,
+      "probability": 80,
+      "uv_index": 10,
+      "sunrise": "2026-11-23T05:15",
+      "sunset": "2026-11-23T18:00",
+      "condition": "Pancadas de chuva",
+      "code": 80
+    },
+    {
+      "date": "2026-11-24",
+      "minimum": 19,
+      "maximum": 28,
+      "probability": 80,
+      "uv_index": 10,
+      "sunrise": "2026-11-24T05:15",
+      "sunset": "2026-11-24T18:00",
+      "condition": "Pancadas de chuva",
+      "code": 80
+    },
+    {
+      "date": "2026-11-25",
+      "minimum": 19,
+      "maximum": 28,
+      "probability": 80,
+      "uv_index": 10,
+      "sunrise": "2026-11-25T05:15",
+      "sunset": "2026-11-25T18:00",
+      "condition": "Pancadas de chuva",
+      "code": 80
+    }
+  ],
+  "source": "https://open-meteo.com/"
+}

@@ -102,24 +102,27 @@ def parse_response(data):
 
 
 class GoogleAnswers:
-    def __init__(self, project=None, voice_enabled=True, research=None, play_tv=None):
+    supports_people_context = True
+    def __init__(self, project=None, voice_enabled=True, research=None, play_tv=None, weather=None, calendar=None):
         self.project = resolve_project(project)
         self.voice_enabled = voice_enabled
         self.research = research
         self.play_tv = play_tv
-        self.supports_research = research is not None or play_tv is not None
+        self.weather = weather
+        self.calendar = calendar
+        self.supports_research = any(tool is not None for tool in (research, play_tv, weather, calendar))
         self.instruction = SYSTEM_INSTRUCTION + (REACTION_INSTRUCTION if voice_enabled else "")
         self.url = (
             "https://aiplatform.googleapis.com/v1/projects/"
             f"{self.project}/locations/global/publishers/google/models/{MODEL}:generateContent"
         )
 
-    def generate(self, text, cancelled, history=(), on_research=None, conversation_id=None):
+    def generate(self, text, cancelled, history=(), on_research=None, conversation_id=None, speaker=None):
         if cancelled.is_set():
             raise Cancelled()
-        if self.research is not None or self.play_tv is not None:
+        if self.supports_research:
             return asyncio.run(self._generate_with_research(text, cancelled, history, on_research,
-                                                            conversation_id=conversation_id))
+                                                            conversation_id=conversation_id, speaker=speaker))
         contents = []
         for turn in history:
             if (not isinstance(turn, dict) or turn.get("role") not in ("user", "model")
@@ -165,13 +168,16 @@ class GoogleAnswers:
         except (ValueError, TypeError, AttributeError, KeyError) as error:
             raise AnswerError("O Gemini retornou uma resposta inválida.") from error
 
-    async def _generate_with_research(self, text, cancelled, history, on_research, conversation_id=None):
+    async def _generate_with_research(self, text, cancelled, history, on_research, conversation_id=None, speaker=None):
         from streaming import GoogleStreamingAnswers
         api = GoogleStreamingAnswers(self.project, voice_enabled=self.voice_enabled,
-                                     research=self.research, owns_research=False, play_tv=self.play_tv)
+                                     research=self.research, owns_research=False, play_tv=self.play_tv,
+                                     weather=self.weather, calendar=self.calendar)
         async def collect():
             result = []
             context = {"conversation_id": conversation_id} if conversation_id else {}
+            if speaker is not None:
+                context['speaker'] = speaker
             async with aclosing(api.stream(text, history, **context)) as stream:
                 async for item in stream:
                     if cancelled.is_set():
@@ -215,7 +221,7 @@ class AnswerWorker:
         self.thread = threading.Thread(target=self._run, name="gemini-text", daemon=True)
         self.thread.start()
 
-    def start(self, request_id, text, history=(), conversation_id=None):
+    def start(self, request_id, text, history=(), conversation_id=None, speaker=None):
         if self.stopped.is_set() or request_id <= self.last_id or not text.strip():
             return False
         self.cancel()
@@ -223,7 +229,7 @@ class AnswerWorker:
         self.cancelled = threading.Event()
         # A próxima interação não pode modificar o contexto já atribuído à fila.
         saved_history = tuple(dict(turn) for turn in history)
-        self.jobs.put_nowait((request_id, text.strip(), self.cancelled, saved_history, conversation_id))
+        self.jobs.put_nowait((request_id, text.strip(), self.cancelled, saved_history, conversation_id, speaker))
         self.emit("answer", id=request_id, phase="generating")
         return True
 
@@ -239,7 +245,7 @@ class AnswerWorker:
     def _run(self):
         while not self.stopped.is_set():
             try:
-                request_id, text, cancelled, history, conversation_id = self.jobs.get(timeout=0.1)
+                request_id, text, cancelled, history, conversation_id, speaker = self.jobs.get(timeout=0.1)
             except queue.Empty:
                 continue
             if cancelled.is_set():
@@ -250,6 +256,8 @@ class AnswerWorker:
                         if not cancelled.is_set() and not self.stopped.is_set():
                             self._enqueue(dict(event, id=request_id))
                     context = {"conversation_id": conversation_id} if conversation_id else {}
+                    if getattr(self.api, 'supports_people_context', False) is True:
+                        context['speaker'] = speaker
                     text, message = self.api.generate(text, cancelled, history=history,
                                                       on_research=on_research, **context)
                 elif history:

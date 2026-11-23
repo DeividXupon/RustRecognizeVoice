@@ -121,7 +121,7 @@ class LegacyResearchBridgeTests(unittest.TestCase):
         self.assertEqual(result, ("Resposta final.", ""))
         self.assertEqual(captured, [("E agora?", history, "b" * 32)])
         self.assertEqual([event["phase"] for event in events], ["searching", "done"])
-        factory.assert_called_once_with("test-project", voice_enabled=False, research=backend, owns_research=False, play_tv=None)
+        factory.assert_called_once_with("test-project", voice_enabled=False, research=backend, owns_research=False, play_tv=None, weather=None, calendar=None)
         stream_api.aclose.assert_awaited_once()
         backend.close.assert_not_called()
         api.close()

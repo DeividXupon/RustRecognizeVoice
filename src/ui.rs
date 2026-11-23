@@ -37,6 +37,21 @@ pub fn draw(frame: &mut Frame, app: &mut App, now: Instant) -> crate::collection
                 .wrap(Wrap { trim: true }),
             area,
         );
+        if let Some(panel) = &app.weather
+            && panel.visible
+        {
+            crate::weather::draw(frame, panel, app);
+        }
+        if let Some(panel) = &app.calendar
+            && panel.visible
+        {
+            crate::calendar::draw(frame, panel, now, app);
+        }
+        if let Some(panel) = &app.ntfy
+            && panel.visible
+        {
+            crate::ntfy::draw(frame, panel, app);
+        }
         return crate::collection::HitMap::default();
     }
 
@@ -119,6 +134,21 @@ pub fn draw(frame: &mut Frame, app: &mut App, now: Instant) -> crate::collection
         draw_notice(frame, app, notice);
         draw_footer(frame, app, footer);
     }
+    if let Some(panel) = &app.weather
+        && panel.visible
+    {
+        crate::weather::draw(frame, panel, app);
+    }
+    if let Some(panel) = &app.calendar
+        && panel.visible
+    {
+        crate::calendar::draw(frame, panel, now, app);
+    }
+    if let Some(panel) = &app.ntfy
+        && panel.visible
+    {
+        crate::ntfy::draw(frame, panel, app);
+    }
     crate::collection::HitMap::default()
 }
 
@@ -162,6 +192,70 @@ fn surface(frame: &mut Frame, area: Rect, background: Color) -> Rect {
     inset(area, 1, 0)
 }
 
+/// Compact live audio feedback in the otherwise unused second row of overlay headers.
+pub(crate) fn draw_audio_strip(frame: &mut Frame, app: &App, header: Rect) {
+    if header.height < 2 || header.width < 4 {
+        return;
+    }
+    let area = Rect::new(header.x + 1, header.y + 1, header.width - 2, 1);
+    let speaking = app.voice_audio_active();
+    let (label, color) = if speaking {
+        (
+            if app.error_notice_started {
+                "Aviso do sistema"
+            } else {
+                "Xupon falando"
+            },
+            VOICE,
+        )
+    } else if app.error {
+        ("Mic indisponível", RED)
+    } else if app.demo {
+        ("Mic · demo", AMBER)
+    } else if app.microphone_recovering {
+        ("Mic reconectando", AMBER)
+    } else if app.listening {
+        ("Mic ativo", CYAN)
+    } else {
+        ("Mic conectando", MUTED)
+    };
+    let [status, graph, level] = Layout::horizontal([
+        Constraint::Length(if area.width >= 36 { 18 } else { 0 }),
+        Constraint::Min(1),
+        Constraint::Length(if area.width >= 25 { 10 } else { 0 }),
+    ])
+    .areas(area);
+    line_at(frame, Line::from(label).fg(color), status, 0);
+    let active = speaking || (app.listening && !app.error && !app.microphone_recovering);
+    if active {
+        draw_envelope(frame, app, graph);
+    } else {
+        line_at(
+            frame,
+            Line::from("─".repeat(graph.width as usize)).fg(BORDER),
+            graph,
+            0,
+        );
+    }
+    let db = if speaking {
+        app.voice_level_db
+    } else {
+        app.level_db
+    };
+    line_at(
+        frame,
+        Line::from(if active {
+            format!("{db:.0} dBFS")
+        } else {
+            "— dBFS".into()
+        })
+        .fg(color)
+        .right_aligned(),
+        level,
+        0,
+    );
+}
+
 pub(crate) fn draw_audio(frame: &mut Frame, app: &App, area: Rect) {
     let (title, accent) = if app.collection.is_some() {
         ("MICROFONE", CYAN)
@@ -172,7 +266,14 @@ pub(crate) fn draw_audio(frame: &mut Frame, app: &App, area: Rect) {
     } else if app.microphone_recovering {
         ("MICROFONE · RECONECTANDO", AMBER)
     } else if app.voice_audio_active() {
-        ("XUPON · FALANDO", VOICE)
+        (
+            if app.error_notice_started {
+                "SISTEMA · AVISO"
+            } else {
+                "XUPON · FALANDO"
+            },
+            VOICE,
+        )
     } else if app.listening {
         ("MICROFONE · ATIVO", CYAN)
     } else {
@@ -539,6 +640,9 @@ fn draw_transcript(frame: &mut Frame, app: &mut App, area: Rect) {
                         ("Aguardando resposta… · Espaço cancela voz", AMBER)
                     }
                     VoicePhase::Generating => ("Gerando voz… · Espaço cancela", AMBER),
+                    VoicePhase::Waiting if app.error_notice_started => {
+                        ("Aviso do sistema · falha no serviço", AMBER)
+                    }
                     VoicePhase::Waiting => (app.voice_message.as_str(), AMBER),
                     VoicePhase::Playing if app.answer_phase == AnswerPhase::Generating => {
                         ("Falando · texto chegando · Espaço interrompe", GREEN)
@@ -774,6 +878,15 @@ fn draw_footer(frame: &mut Frame, app: &App, area: Rect) {
         Span::styled("   -/+", Style::new().fg(TEXT)),
         Span::styled(" exigência", Style::new().fg(MUTED)),
     ];
+    if app.weather.is_some() {
+        keys.push(Span::styled("   W clima", Style::new().fg(TEXT)));
+    }
+    if !app.demo && area.width >= 70 {
+        keys.push(Span::styled("   C agenda", Style::new().fg(TEXT)));
+    }
+    if !app.demo {
+        keys.push(Span::styled("   N ntfy", Style::new().fg(TEXT)));
+    }
     if app.demo && area.width >= 48 {
         keys.push(Span::styled("   Espaço", Style::new().fg(TEXT)));
         keys.push(Span::styled(" simular", Style::new().fg(MUTED)));
@@ -810,82 +923,148 @@ mod tests {
     fn spoken_output_uses_purple_real_levels_then_returns_to_cyan_microphone() {
         use crate::worker::WorkerEvent;
         let now = Instant::now();
-        for (width, height) in [(36, 16), (66, 16), (100, 28)] {
-            let mut app = App::new(&crate::cli::Args::parse_from(["xupon"]));
-            app.detail.clear();
-            app.device = "Microfone de teste".into();
-            app.answer_phase = AnswerPhase::Generating;
-            app.voice_phase = VoicePhase::Waiting;
-            app.handle(
-                WorkerEvent::Frame {
-                    level_db: -40.0,
-                    score: None,
-                    sequence: 1,
-                },
-                now,
-            );
-            app.handle(
-                WorkerEvent::VoiceLevel {
-                    id: 0,
-                    level_db: -12.0,
-                    playing: true,
-                },
-                now,
-            );
-            let mut terminal = Terminal::new(TestBackend::new(width, height)).unwrap();
-            terminal
-                .draw(|frame| {
-                    draw(frame, &mut app, now);
-                })
-                .unwrap();
-            let buffer = terminal.backend().buffer();
-            let content = buffer
-                .content()
-                .iter()
-                .map(|cell| cell.symbol())
-                .collect::<String>();
-            for expected in ["XUPON · FALANDO", "Mic ativo", "-12 dBFS"] {
-                assert!(content.contains(expected), "{width}×{height}: {content}");
+        for overlay in ["main", "weather", "calendar", "ntfy"] {
+            for (width, height) in [(36, 16), (66, 16), (100, 28)] {
+                let mut app = App::new(&crate::cli::Args::parse_from(["xupon"]));
+                app.detail.clear();
+                app.device = "Microfone de teste".into();
+                app.answer_phase = AnswerPhase::Generating;
+                app.voice_phase = VoicePhase::Waiting;
+                app.handle(
+                    WorkerEvent::Frame {
+                        level_db: -40.0,
+                        score: None,
+                        sequence: 1,
+                    },
+                    now,
+                );
+                app.handle(
+                    WorkerEvent::VoiceLevel {
+                        id: 0,
+                        level_db: -12.0,
+                        playing: true,
+                    },
+                    now,
+                );
+                if overlay == "calendar" {
+                    app.handle(
+                        WorkerEvent::Calendar {
+                            id: 0,
+                            phase: ResearchPhase::Searching,
+                            message: String::new(),
+                            data: None,
+                        },
+                        now,
+                    );
+                }
+                match overlay {
+                    "ntfy" => {
+                        let mut panel = crate::ntfy::Panel::new(crate::ntfy::Origin::View(1));
+                        panel.update(
+                            ResearchPhase::Done,
+                            String::new(),
+                            Some(crate::ntfy::fixture()),
+                        );
+                        app.ntfy = Some(panel);
+                    }
+                    "weather" => app.handle(
+                        WorkerEvent::Weather {
+                            id: 0,
+                            phase: ResearchPhase::Done,
+                            message: String::new(),
+                            data: Some(
+                                serde_json::from_str(include_str!(
+                                    "../tests/fixtures/weather.json"
+                                ))
+                                .unwrap(),
+                            ),
+                        },
+                        now,
+                    ),
+                    "calendar" => app.handle(
+                        WorkerEvent::Calendar {
+                            id: 0,
+                            phase: ResearchPhase::Done,
+                            message: String::new(),
+                            data: Some(
+                                serde_json::from_str(include_str!(
+                                    "../tests/fixtures/calendar.json"
+                                ))
+                                .unwrap(),
+                            ),
+                        },
+                        now,
+                    ),
+                    _ => {}
+                }
+                let mut terminal = Terminal::new(TestBackend::new(width, height)).unwrap();
+                terminal
+                    .draw(|frame| {
+                        draw(frame, &mut app, now);
+                    })
+                    .unwrap();
+                let buffer = terminal.backend().buffer();
+                let content = buffer
+                    .content()
+                    .iter()
+                    .map(|cell| cell.symbol())
+                    .collect::<String>();
+                let expected = if overlay == "main" {
+                    vec!["XUPON · FALANDO", "Mic ativo", "-12 dBFS"]
+                } else if width >= 40 {
+                    vec!["Xupon falando", "-12 dBFS"]
+                } else {
+                    vec!["-12 dBFS"]
+                };
+                for expected in expected {
+                    assert!(content.contains(expected), "{width}×{height}: {content}");
+                }
+                assert!(
+                    buffer
+                        .content()
+                        .iter()
+                        .any(|cell| (cell.symbol() == "━" || cell.symbol() == "▇")
+                            && cell.fg == VOICE)
+                );
+                app.handle(
+                    WorkerEvent::VoiceLevel {
+                        id: 0,
+                        level_db: -90.0,
+                        playing: false,
+                    },
+                    now,
+                );
+                terminal
+                    .draw(|frame| {
+                        draw(frame, &mut app, now);
+                    })
+                    .unwrap();
+                let buffer = terminal.backend().buffer();
+                let content = buffer
+                    .content()
+                    .iter()
+                    .map(|cell| cell.symbol())
+                    .collect::<String>();
+                if overlay == "main" {
+                    assert!(content.contains("MICROFONE · ATIVO"));
+                } else if width >= 40 {
+                    assert!(content.contains("Mic ativo"));
+                }
+                assert!(content.contains("-40 dBFS"));
+                assert!(
+                    !buffer
+                        .content()
+                        .iter()
+                        .any(|cell| cell.fg == VOICE || cell.fg == VOICE_HISTORY)
+                );
+                assert!(
+                    buffer
+                        .content()
+                        .iter()
+                        .any(|cell| (cell.symbol() == "━" || cell.symbol() == "▄")
+                            && cell.fg == CYAN)
+                );
             }
-            assert!(
-                buffer
-                    .content()
-                    .iter()
-                    .any(|cell| cell.symbol() == "━" && cell.fg == VOICE)
-            );
-            app.handle(
-                WorkerEvent::VoiceLevel {
-                    id: 0,
-                    level_db: -90.0,
-                    playing: false,
-                },
-                now,
-            );
-            terminal
-                .draw(|frame| {
-                    draw(frame, &mut app, now);
-                })
-                .unwrap();
-            let buffer = terminal.backend().buffer();
-            let content = buffer
-                .content()
-                .iter()
-                .map(|cell| cell.symbol())
-                .collect::<String>();
-            assert!(content.contains("MICROFONE · ATIVO"));
-            assert!(content.contains("-40 dBFS"));
-            assert!(
-                !buffer
-                    .content()
-                    .iter()
-                    .any(|cell| cell.fg == VOICE || cell.fg == VOICE_HISTORY)
-            );
-            assert!(
-                buffer
-                    .content()
-                    .iter()
-                    .any(|cell| cell.symbol() == "━" && cell.fg == CYAN)
-            );
         }
     }
 

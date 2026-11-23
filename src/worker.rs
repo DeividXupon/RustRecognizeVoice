@@ -20,6 +20,12 @@ const ANSWERS: &str = include_str!("../python/answers.py");
 const PLAYBACK: &str = include_str!("../python/playback.py");
 const TTS: &str = include_str!("../python/tts.py");
 const WAITING_AUDIO: &str = include_str!("../python/waiting_audio.py");
+const ERROR_AUDIO: &str = include_str!("../python/error_audio.py");
+const PEOPLE: &str = include_str!("../python/people.py");
+const PEOPLE_WORKFLOW: &str = include_str!("../python/people_workflow.py");
+const NTFY_ONBOARDING: &str = include_str!("../python/ntfy_onboarding.py");
+const CALENDAR_REMINDERS: &str = include_str!("../python/calendar_reminders.py");
+const NTFY_SETTINGS: &str = include_str!("../python/ntfy_settings.py");
 const MICROPHONE: &str = include_str!("../python/microphone.py");
 const REACTIONS: &str = include_str!("../python/reactions.py");
 const PIPELINE: &str = include_str!("../python/pipeline.py");
@@ -31,23 +37,44 @@ const SPEAKERS: &str = include_str!("../python/speakers.py");
 const CONVERSATION_MEMORY: &str = include_str!("../python/conversation_memory.py");
 const OPENCODE_RESEARCH: &str = include_str!("../python/opencode_research.py");
 const RESEARCH_ROUTING: &str = include_str!("../python/research_routing.py");
+const WEATHER: &str = include_str!("../python/weather.py");
+const CALENDAR_SERVICE: &str = include_str!("../python/calendar_service.py");
 const PLAY_TV: &str = include_str!("../python/play_tv.py");
 const OPENCODE_PLAY_TV: &str = include_str!("../python/opencode_play_tv.py");
 
 #[derive(Serialize)]
 #[serde(tag = "command", rename_all = "snake_case")]
 pub enum WorkerCommand {
+    NtfySettings {
+        request: u64,
+        action: String,
+        person_id: String,
+    },
+    CalendarView {
+        request: u64,
+        date: String,
+    },
     Start,
     Stop,
     DeleteLast,
-    Play { name: String },
+    Play {
+        name: String,
+    },
     StopPlayback,
     StopSpeaking,
     List,
     Shutdown,
-    Transcribe { id: u64, after_frame: u64 },
-    Wake { after_frame: u64 },
-    WaitingChime { id: u64, reason: String },
+    Transcribe {
+        id: u64,
+        after_frame: u64,
+    },
+    Wake {
+        after_frame: u64,
+    },
+    WaitingChime {
+        id: u64,
+        reason: String,
+    },
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
@@ -108,6 +135,41 @@ pub struct ResearchSource {
 #[derive(Debug, Deserialize)]
 #[serde(tag = "event", rename_all = "snake_case")]
 pub enum WorkerEvent {
+    Ntfy {
+        id: u64,
+        phase: ResearchPhase,
+        #[serde(default)]
+        message: String,
+        data: Option<crate::ntfy::Report>,
+    },
+    NtfyView {
+        request: u64,
+        phase: ResearchPhase,
+        #[serde(default)]
+        message: String,
+        data: Option<crate::ntfy::Report>,
+    },
+    Calendar {
+        id: u64,
+        phase: ResearchPhase,
+        #[serde(default)]
+        message: String,
+        data: Option<crate::calendar::CalendarReport>,
+    },
+    CalendarView {
+        request: u64,
+        phase: ResearchPhase,
+        #[serde(default)]
+        message: String,
+        data: Option<crate::calendar::CalendarReport>,
+    },
+    Weather {
+        id: u64,
+        phase: ResearchPhase,
+        #[serde(default)]
+        message: String,
+        data: Option<crate::weather::WeatherReport>,
+    },
     PipelineReady {
         streaming: bool,
         barge_in: bool,
@@ -184,6 +246,10 @@ pub enum WorkerEvent {
     FarewellStarted {
         id: u64,
         message: String,
+    },
+    ErrorNotice {
+        id: u64,
+        playing: bool,
     },
     Answer {
         id: u64,
@@ -292,6 +358,12 @@ impl Worker {
             ("playback", PLAYBACK),
             ("tts", TTS),
             ("waiting_audio", WAITING_AUDIO),
+            ("error_audio", ERROR_AUDIO),
+            ("people", PEOPLE),
+            ("people_workflow", PEOPLE_WORKFLOW),
+            ("ntfy_onboarding", NTFY_ONBOARDING),
+            ("calendar_reminders", CALENDAR_REMINDERS),
+            ("ntfy_settings", NTFY_SETTINGS),
             ("microphone", MICROPHONE),
             ("reactions", REACTIONS),
             ("pipeline", PIPELINE),
@@ -303,6 +375,8 @@ impl Worker {
             ("conversation_memory", CONVERSATION_MEMORY),
             ("opencode_research", OPENCODE_RESEARCH),
             ("research_routing", RESEARCH_ROUTING),
+            ("weather", WEATHER),
+            ("calendar_service", CALENDAR_SERVICE),
             ("play_tv", PLAY_TV),
             ("opencode_play_tv", OPENCODE_PLAY_TV),
         ] {

@@ -12,10 +12,12 @@ import traceback
 
 SAMPLE_RATE = 16_000
 FRAME_SIZE = 1_280  # 80 ms, tamanho recomendado pelo openWakeWord.
+_EMIT_LOCK = threading.Lock()
 
 
 def emit(event, **fields):
-    print(json.dumps({"event": event, **fields}, ensure_ascii=False, allow_nan=False), flush=True)
+    with _EMIT_LOCK:
+        print(json.dumps({"event": event, **fields}, ensure_ascii=False, allow_nan=False), flush=True)
 
 
 class VoiceCleaner:
@@ -349,6 +351,9 @@ def start_play_tv():
 
 def listen_legacy(args):
     with contextlib.ExitStack() as lifecycle:
+        if not args.no_answer and not args.no_transcription:
+            from calendar_reminders import ReminderWorker
+            lifecycle.callback(ReminderWorker(emit).close)
         return _listen_legacy(args, lifecycle)
 
 
@@ -364,6 +369,12 @@ def _listen_legacy(args, lifecycle):
     voice = None
     speakers = None
     context = None
+    speaker_states = {}
+
+    def publish_speaker(event, **fields):
+        state = speaker_states.setdefault(fields['id'], {'phase': 'idle', 'speaker_id': ''})
+        state.update(phase=fields.get('phase', 'idle'), speaker_id=fields.get('speaker_id', ''))
+        emit(event, **fields)
 
     def publish_answer(event, **fields):
         speech_text = fields.get("text", "")
@@ -390,6 +401,9 @@ def _listen_legacy(args, lifecycle):
                 voice.cancel(notify=True)
 
     def publish_transcription(event, **fields):
+        if event == 'speaker':
+            publish_speaker(event, **fields)
+            return
         if event == "transcription" and fields.get("phase") == "done":
             fields["text"] = re.sub(r"^xupon[ ,:;]*escu(?:l)?ta[ ,:;.!?]*", "",
                                     fields.get("text", "").strip(), flags=re.IGNORECASE).strip()
@@ -398,7 +412,8 @@ def _listen_legacy(args, lifecycle):
             history = context.begin(fields["id"], fields.get("text", ""))
             if answers and history is not None:
                 answers.start(fields["id"], fields.get("text", ""), history=history,
-                              conversation_id=context.memory.session_id)
+                              conversation_id=context.memory.session_id,
+                              speaker=speaker_states.setdefault(fields['id'], {'phase': 'idle', 'speaker_id': ''}))
 
     if not args.no_transcription:
         try:
@@ -409,10 +424,12 @@ def _listen_legacy(args, lifecycle):
             from pipeline import load_config
             context = LegacyConversationMemory(from_config(load_config()), emit)
             api = ElevenSpeech()
-            speakers = SpeakerWorker(SpeakerIdentifier(), emit)
+            speakers = SpeakerWorker(SpeakerIdentifier(), publish_speaker)
             transcriber = CommandTranscriber(api, publish_transcription, audio_ready=speakers.start)
             if not args.no_answer:
                 from answers import AnswerWorker, GoogleAnswers
+                from weather import OpenMeteo
+                from calendar_service import CalendarService
                 research = start_research()
                 play_tv = start_play_tv()
                 if research:
@@ -420,7 +437,7 @@ def _listen_legacy(args, lifecycle):
                 if play_tv:
                     lifecycle.callback(play_tv.close)
                 answer_api = GoogleAnswers(args.cloud_project, voice_enabled=not args.no_voice,
-                                           research=research, play_tv=play_tv)
+                                           research=research, play_tv=play_tv, weather=OpenMeteo(), calendar=CalendarService())
                 answers = AnswerWorker(answer_api, publish_answer)
                 if not args.no_voice:
                     from tts import ElevenLabsVoice, VoiceWorker
@@ -432,11 +449,26 @@ def _listen_legacy(args, lifecycle):
         except Exception as error:
             emit("speech_ready", provider="ElevenLabs", project=None, issue=str(error))
     commands = queue.Queue(maxsize=32)
+    from calendar_service import CalendarBrowser
+    calendar_browser = CalendarBrowser(emit)
+    lifecycle.callback(calendar_browser.close)
+    from ntfy_settings import NtfySettingsWorker
+    ntfy_settings = NtfySettingsWorker(emit)
+    lifecycle.callback(ntfy_settings.close)
 
     def read_commands():
         for line in sys.stdin:
             try:
-                commands.put(json.loads(line))
+                command = json.loads(line)
+                if not isinstance(command, dict):
+                    raise ValueError("invalid command")
+                if command.get("command") == "calendar_view":
+                    calendar_browser.submit(command)
+                    continue
+                if command.get("command") == "ntfy_settings":
+                    ntfy_settings.submit(command)
+                    continue
+                commands.put(command)
             except (ValueError, TypeError):
                 commands.put({"command": "shutdown"})
                 return
@@ -490,6 +522,8 @@ def _listen_legacy(args, lifecycle):
                             context.interrupt()
                         voice.cancel(notify=True)
                     if command.get("command") == "transcribe" and transcriber:
+                        speaker_states.clear()
+                        speaker_states[command['id']] = {'phase': 'idle', 'speaker_id': ''}
                         if context and not context.activate(command["id"], interrupted=bool(voice and voice.muted)):
                             continue
                         if speakers:
@@ -544,12 +578,22 @@ def listen(args):
 
     model, issue = load_model(args.model)
     commands = queue.Queue(maxsize=32)
+    from calendar_service import CalendarBrowser
+    calendar_browser = CalendarBrowser(emit)
+    from ntfy_settings import NtfySettingsWorker
+    ntfy_settings = NtfySettingsWorker(emit)
     def read_commands():
         for line in sys.stdin:
             try:
                 command = json.loads(line)
                 if not isinstance(command, dict):
                     break
+                if command.get("command") == "calendar_view":
+                    calendar_browser.submit(command)
+                    continue
+                if command.get("command") == "ntfy_settings":
+                    ntfy_settings.submit(command)
+                    continue
                 commands.put(command)
             except (ValueError, TypeError):
                 break
@@ -560,6 +604,7 @@ def listen(args):
     research = None
     play_tv = None
     frames = None
+    reminders = None
     with AudioHost() as host:
         try:
             if not args.no_transcription:
@@ -571,6 +616,9 @@ def listen(args):
                 voice = None if args.no_answer or args.no_voice else ElevenStreamingVoice()
                 conversation = Conversation(emit, host, api, answers, voice, load_bank() if voice else None,
                                             speaker_api=SpeakerIdentifier())
+                if answers:
+                    from calendar_reminders import ReminderWorker
+                    reminders = ReminderWorker(emit)
                 emit("speech_ready", provider=api.provider, model=api.model,
                      project=answers.project if answers else None, issue=None)
                 if conversation.transcriber.turn_detector_issue:
@@ -638,6 +686,10 @@ def listen(args):
                         conversation.feed(sequence, frame.astype("<i2", copy=False).tobytes())
         finally:
             with contextlib.ExitStack() as cleanup:
+                if reminders:
+                    cleanup.callback(reminders.close)
+                cleanup.callback(calendar_browser.close)
+                cleanup.callback(ntfy_settings.close)
                 if research:
                     cleanup.callback(research.close)
                 if play_tv:
