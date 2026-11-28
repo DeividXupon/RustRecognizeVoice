@@ -4,22 +4,36 @@
 No hardware or network. Does not establish acoustic performance on speakers.
 The report explicitly distinguishes a detected wakeword from a high score.
 """
+
+from __future__ import annotations
+
 import argparse
 import hashlib
 import json
-from pathlib import Path
 import subprocess
 import wave
+from pathlib import Path
+from typing import NotRequired, TypedDict
 
 import numpy as np
+from numpy.typing import NDArray
 from openwakeword.model import Model
 
 
-def main():
+class Scenario(TypedDict):
+    """Wake scores before and after cancellation, with attenuation for echo-only audio."""
+
+    before: dict[str, float | bool]
+    after: dict[str, float | bool]
+    reduction_db: NotRequired[float]
+
+
+def main() -> None:
+    """Run echo-only and double-talk fixtures through production DSP and score the supplied wake classifier."""
     root = Path(__file__).resolve().parents[2]
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--recording', type=Path,
-                        default=root/'data/xupon/sample_20261119T194304530660_4b7320b4.wav')
+    parser.add_argument('--recording', type=Path, required=True,
+                        help='Recording of the wake word, mono PCM16 WAV at 16 kHz')
     parser.add_argument('--model', type=Path, default=root/'models/xupon.onnx')
     parser.add_argument('--binary', type=Path,
                         default=root/'native/audio-host/target/release/xupon-audio-host')
@@ -38,17 +52,22 @@ def main():
     far_wake[warmup:]=0
     far_wake[warmup:warmup+len(wake)]=wake
     delay=800
-    echo=lambda audio: np.pad(audio,(delay,0))[:end]*.55
+    def echo(audio: NDArray[np.float64]) -> NDArray[np.float64]:
+        """Delay the far-end signal by 50 ms and attenuate it before microphone mixing."""
+        return np.asarray(np.pad(audio, (delay, 0))[:end] * .55, dtype=np.float64)
     far_near=far.copy()
     far_near[warmup:]*=.1
     near_mic=echo(far_near)
     near_mic[warmup+delay:warmup+delay+len(wake)]+=wake*.55
     args.output.mkdir(parents=True,exist_ok=True)
-    encode=lambda audio: np.clip(np.rint(audio*32767),-32768,32767).astype('<i2')
+    def encode(audio: NDArray[np.float64]) -> NDArray[np.int16]:
+        """Quantize the normalized fixture to the production host's PCM16 wire format."""
+        return np.asarray(np.clip(np.rint(audio * 32767), -32768, 32767), dtype=np.int16)
     model=Model(wakeword_models=[str(args.model)],inference_framework='onnx',
                 melspec_model_path=str(args.model.parent/'melspectrogram.onnx'),
                 embedding_model_path=str(args.model.parent/'embedding_model.onnx'))
-    def scores(audio):
+    def scores(audio: NDArray[np.float64]) -> dict[str, float | bool]:
+        """Report the peak and three-consecutive-frame activation measurements on one synthetic recording."""
         model.reset()
         pcm=encode(np.pad(audio,(rate,rate)))
         pcm=np.pad(pcm,(0,(-len(pcm))%1280))
@@ -56,7 +75,7 @@ def main():
                 for i in range(0,len(pcm),1280)]
         run=max((min(result[i:i+3]) for i in range(len(result)-2)),default=0)
         return {'peak':max(result),'three_frame_min_peak':run,'activated_at_threshold':run>=args.threshold,'activated_at_0_97':run>=.97}
-    results={}
+    results: dict[str, Scenario] = {}
     outputs={}
     for name,reference,microphone in [('echo_only',far_wake,echo(far_wake)),
                                        ('double_talk',far_near,near_mic)]:
@@ -70,7 +89,9 @@ def main():
         section=slice(warmup-rate,None)
         results[name]={'before':scores(microphone[section]),'after':scores(output[section])}
     region=slice(warmup,warmup+len(wake)+delay)
-    power=lambda a:float(np.mean(a*a))
+    def power(audio: NDArray[np.float64]) -> float:
+        """Measure mean-square energy over the same time window on both paths."""
+        return float(np.mean(audio * audio))
     results['echo_only']['reduction_db']=10*np.log10(power(echo(far_wake)[region])/
                                                      max(power(outputs['echo_only'][region]),1e-12))
     baseline=scores(np.pad(wake*.55,(delay,0)))

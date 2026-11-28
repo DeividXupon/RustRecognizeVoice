@@ -1,0 +1,10 @@
+[
+  {
+    "threshold": 0.999622, "confirm_frames": 1, "cooldown_ms": 2000,
+    "frames": [[0,0.1,false],[80,1.0,true],[160,0.1,false],[240,1.0,false],[2160,1.0,false],[2240,0.1,false],[2320,1.0,true]]
+  },
+  {
+    "threshold": 0.75, "confirm_frames": 2, "cooldown_ms": 0,
+    "frames": [[0,0.75,false],[80,null,false],[160,0.75,false],[240,0.75,true],[320,0.9,false],[400,0.74,false],[480,0.9,false],[560,0.9,true]]
+  }
+]

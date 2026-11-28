@@ -1,11 +1,11 @@
 {
   "enabled": false,
-  "skill_file": "/CAMINHO/DA/SUA/SKILL/play-tv/SKILL.md",
+  "skill_file": "/path/to/your/skill/play-tv/SKILL.md",
   "state_directory": "data/play-tv",
   "sunshine": "C:\\Program Files\\Sunshine\\sunshine.exe",
   "games": {
     "ocarina_classico": {
-      "label": "Ocarina of Time clássico · Ship of Harkinian",
+      "label": "Ocarina of Time Classic · Ship of Harkinian",
       "executable": "C:\\Games\\ocarina_classico\\soh.exe",
       "arguments": [],
       "required_files": [],

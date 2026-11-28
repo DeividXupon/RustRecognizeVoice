@@ -1,13 +1,13 @@
 #!/usr/bin/env bash
 # Build the Windows process from x86_64 Ubuntu/WSL without administrator access.
 set -euo pipefail
-cd "$(dirname "$0")/.."
+source "$(dirname -- "${BASH_SOURCE[0]}")/project-paths.sh"
 audio_project_root="$PWD"
-audio_runtime="$audio_project_root/.runtime/audio-host"
+audio_runtime="$XUPON_ROOT/.runtime/audio-host"
 audio_toolchain="$audio_runtime/toolchain"
-[[ "$(uname -m)" == x86_64 ]] || { echo 'Este build requer WSL x86_64.' >&2; exit 1; }
+[[ "$(uname -m)" == x86_64 ]] || { echo 'This build requires x86_64 WSL.' >&2; exit 1; }
 for utility in curl dpkg-deb sha256sum; do
-    command -v "$utility" >/dev/null || { echo "Falta dependência: $utility" >&2; exit 1; }
+    command -v "$utility" >/dev/null || { echo "Missing dependency: $utility" >&2; exit 1; }
 done
 mkdir -p "$audio_toolchain/debs" "$audio_toolchain/root"
 if [[ -x "$audio_project_root/.runtime/rust/cargo/bin/rustup" ]]; then
@@ -34,7 +34,7 @@ while read -r checksum package; do
         binutils-*) pool=b/binutils-mingw-w64 ;;
         gcc-*) pool=g/gcc-mingw-w64 ;;
         mingw-*) pool=m/mingw-w64 ;;
-        *) echo "Pacote inesperado: $package" >&2; exit 1 ;;
+        *) echo "Unexpected package: $package" >&2; exit 1 ;;
     esac
     artifact="$audio_toolchain/debs/$package"
     if ! printf '%s  %s\n' "$checksum" "$artifact" | sha256sum --check --status; then
@@ -46,10 +46,10 @@ while read -r checksum package; do
 done < native/audio-host/toolchain-debs.sha256
 export PATH="$audio_toolchain/root/usr/bin:$PATH"
 export CARGO_TARGET_X86_64_PC_WINDOWS_GNU_LINKER="$audio_toolchain/root/usr/bin/x86_64-w64-mingw32-gcc-posix"
-cargo build --manifest-path native/audio-host/Cargo.toml --target x86_64-pc-windows-gnu --release --locked
+cargo build --manifest-path native/audio-host/Cargo.toml --target-dir native/audio-host/target --target x86_64-pc-windows-gnu --release --locked
 install -m 755 native/audio-host/target/x86_64-pc-windows-gnu/release/xupon-audio-host.exe "$audio_runtime/xupon-audio-host.next.exe"
 mv -f "$audio_runtime/xupon-audio-host.next.exe" "$audio_runtime/xupon-audio-host.exe"
 mkdir -p "$audio_runtime/licenses"
 cp native/audio-host/licenses/* "$audio_runtime/licenses/"
 sha256sum "$audio_runtime/xupon-audio-host.exe" > "$audio_runtime/build.sha256"
-echo "Host Windows pronto: $audio_runtime/xupon-audio-host.exe"
+echo "Windows audio host ready: $audio_runtime/xupon-audio-host.exe"

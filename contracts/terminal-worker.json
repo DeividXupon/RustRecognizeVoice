@@ -1,0 +1,22 @@
+{
+  "version": 1,
+  "valid_commands": [
+    {"command":"adjust_threshold","increase":false},
+    {"command":"waiting_chime","id":27,"reason":"hesitation"},
+    {"command":"calendar_view","request":1,"date":"2026-01-01"},
+    {"command":"ntfy_settings","request":2,"action":"view","person_id":""},
+    {"command":"delete_sample","name":"sample-1.wav"},
+    {"command":"shutdown"}
+  ],
+  "invalid_commands": [
+    {"command":"adjust_threshold","increase":1},
+    {"command":"waiting_chime","id":-1,"reason":"late"},
+    {"command":"transcribe","id":9,"after_frame":20},
+    {"command":"wake","after_frame":20}
+  ],
+  "wake_events": [
+    {"event":"wake_settings","threshold":0.999622,"confirm_frames":1,"progress":0},
+    {"event":"frame","score":1.0,"level_db":-12.5,"sequence":17},
+    {"event":"turn_started","id":1,"trigger":"wake"}
+  ]
+}

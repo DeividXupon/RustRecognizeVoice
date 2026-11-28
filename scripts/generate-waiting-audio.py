@@ -1,23 +1,28 @@
 #!/usr/bin/env python3
-"""Gera uma vez os presets locais. Retomar reaproveita arquivos já validados."""
+"""Generate the configured speech presets, reusing previously validated audio."""
+
+from __future__ import annotations
 
 import hashlib
 import io
 import json
-from pathlib import Path
+import os
 import sys
 import threading
 import wave
+from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT / "python"))
+CHECKOUT = Path(__file__).resolve().parents[1]
+ROOT = Path(os.environ.get("XUPON_ROOT") or CHECKOUT).expanduser().resolve()
+sys.path.insert(0, str(CHECKOUT / "backend"))
 
-from tts import ElevenLabsVoice, VoiceError, load_voice_config
-from waiting_audio import cached_clip, fingerprint, load_settings
+from xupon.adapters.tts.elevenlabs.voice import ElevenLabsVoice, load_voice_config
+from xupon.voice_interaction.speech_output.ports import VoiceError
+from xupon.voice_interaction.speech_output.waiting_audio import cached_clip, fingerprint, load_settings
 
 
-def main():
-    import os
+def main() -> None:
+    """Render missing or stale waiting presets and update the manifest after validating each WAV."""
     os.chdir(ROOT)
     config = load_settings()
     voice = load_voice_config()
@@ -33,7 +38,7 @@ def main():
         except VoiceError:
             cached = None
         if cached:
-            print(f"{index:02}/{len(config['presets'])} salvo: {preset['label']}", flush=True)
+            print(f"{index:02}/{len(config['presets'])} cached: {preset['label']}", flush=True)
             continue
         audio = api.synthesize_preset(preset["script"], threading.Event())
         with wave.open(io.BytesIO(audio)) as reader:
@@ -51,8 +56,8 @@ def main():
         temporary = manifest_path.with_suffix(".tmp")
         temporary.write_text(json.dumps(manifest, ensure_ascii=False, indent=2) + "\n")
         temporary.replace(manifest_path)
-        print(f"{index:02}/{len(config['presets'])} gerado ({duration:.2f}s): {preset['label']}", flush=True)
-    print(f"Pronto: {directory.resolve()}")
+        print(f"{index:02}/{len(config['presets'])} generated ({duration:.2f}s): {preset['label']}", flush=True)
+    print(f"Ready: {directory.resolve()}")
 
 
 if __name__ == "__main__":

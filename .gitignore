@@ -11,8 +11,10 @@
 /config/research.json
 /config/speakers.json
 /config/tts.json
+/config/regional.json
+/config/providers.json
 
-# Credenciais, dados privados e artefatos locais nunca entram no código-fonte.
+# Local secrets, data and build artifacts.
 .env
 .env.*
 !.env.example
@@ -42,5 +44,10 @@ id_ed25519*
 *.bak
 *.tmp
 .DS_Store
+.mypy_cache/
 __pycache__/
 *.pyc
+
+# Local Repomix snapshots and CocoIndex indexes
+.ai/
+.cocoindex_code/

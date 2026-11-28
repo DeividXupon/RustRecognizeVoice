@@ -1,0 +1,369 @@
+{
+  "enabled": true,
+  "delay_ms": 1000,
+  "directory": "data/waiting-audio/en",
+  "presets": [
+    {
+      "id": "01-conjurando",
+      "label": "One moment… I’m conjuring.",
+      "script": "[mischievous] One moment… I’m conjuring."
+    },
+    {
+      "id": "02-hmm",
+      "label": "Hmm…",
+      "script": "[thoughtful] Hmm…"
+    },
+    {
+      "id": "04-risadinha-maliciosa",
+      "label": "Mischievous chuckle",
+      "script": "[mischievous] [chuckles] Heh."
+    },
+    {
+      "id": "05-tramando",
+      "label": "I’m plotting a solution.",
+      "script": "[mischievous] I’m plotting a solution."
+    },
+    {
+      "id": "06-muito-bem",
+      "label": "Very well…",
+      "script": "[confident] Very well…"
+    },
+    {
+      "id": "07-caos",
+      "label": "Chaos takes a little method.",
+      "script": "[dryly] Chaos takes a little method."
+    },
+    {
+      "id": "08-suspiro",
+      "label": "Impatient sigh",
+      "script": "[annoyed] [sighs] Ah…"
+    },
+    {
+      "id": "10-interessante",
+      "label": "Interesting…",
+      "script": "[curious] Interesting…"
+    },
+    {
+      "id": "11-arquitetar",
+      "label": "Let me devise something worthy.",
+      "script": "[confident] Let me devise something worthy."
+    },
+    {
+      "id": "12-risadinha-ideia",
+      "label": "A clever chuckle",
+      "script": "[delighted] [chuckles] Hehe."
+    },
+    {
+      "id": "14-ora-ora",
+      "label": "Well, well…",
+      "script": "[mischievous] Well, well…"
+    },
+    {
+      "id": "16-vejamos",
+      "label": "Hmm… let’s see.",
+      "script": "[thoughtful] Hmm… let’s see."
+    },
+    {
+      "id": "17-maldade",
+      "label": "This could use a touch of mischief.",
+      "script": "[mischievous] This could use a touch of mischief."
+    },
+    {
+      "id": "18-inspiracao",
+      "label": "Curious breath",
+      "script": "[curious] [inhales softly] Ah…"
+    },
+    {
+      "id": "20-desafio",
+      "label": "Ah… a challenge.",
+      "script": "[intrigued] Ah… a challenge."
+    },
+    {
+      "id": "21-pesquisa-internet",
+      "purpose": "research",
+      "label": "I’ll see what I can learn about that online.",
+      "script": "[curious] I’ll see what I can learn about that online."
+    },
+    {
+      "id": "22-conferir-internet",
+      "purpose": "research",
+      "label": "I’ll check online.",
+      "script": "[curious] I’ll check online."
+    },
+    {
+      "id": "23-consultar-fontes",
+      "purpose": "research",
+      "label": "Let me check a few sources.",
+      "script": "[thoughtful] Let me check a few sources."
+    },
+    {
+      "id": "24-pesquisar-detalhe",
+      "purpose": "research",
+      "label": "I’ll look into that detail.",
+      "script": "[confident] I’ll look into that detail."
+    },
+    {
+      "id": "25-buscar-informacoes",
+      "purpose": "research",
+      "label": "One moment… I’ll gather more information.",
+      "script": "[curious] One moment… I’ll gather more information."
+    },
+    {
+      "id": "26-conferir-cuidado",
+      "purpose": "research",
+      "label": "Hmm… let me check more carefully.",
+      "script": "[thoughtful] Hmm… let me check more carefully."
+    },
+    {
+      "id": "27-cruzar-fontes",
+      "purpose": "research",
+      "label": "I’ll compare a few sources before answering.",
+      "script": "[confident] I’ll compare a few sources before answering."
+    },
+    {
+      "id": "28-ver-encontro",
+      "purpose": "research",
+      "label": "Let me see what I can find.",
+      "script": "[curious] Let me see what I can find."
+    },
+    {
+      "id": "29-verificar-resposta",
+      "purpose": "research",
+      "label": "I’ll check so I can give you a better answer.",
+      "script": "[thoughtful] I’ll check so I can give you a better answer."
+    },
+    {
+      "id": "30-achei",
+      "purpose": "research_found",
+      "label": "Found it.",
+      "script": "[pleased] Found it."
+    },
+    {
+      "id": "31-encontrei",
+      "purpose": "research_found",
+      "label": "I found it.",
+      "script": "[confident] I found it."
+    },
+    {
+      "id": "32-aqui-esta",
+      "purpose": "research_found",
+      "label": "Here it is.",
+      "script": "[curious] Here it is."
+    },
+    {
+      "id": "33-pronto-encontrei",
+      "purpose": "research_found",
+      "label": "There, I found it.",
+      "script": "[pleased] There, I found it."
+    },
+    {
+      "id": "34-tenho-fonte",
+      "purpose": "research_found",
+      "label": "I have a source.",
+      "script": "[confident] I have a source."
+    },
+    {
+      "id": "35-algo-util",
+      "purpose": "research_found",
+      "label": "I found something useful.",
+      "script": "[curious] I found something useful."
+    },
+    {
+      "id": "36-achei-referencia",
+      "purpose": "research_found",
+      "label": "Good, I found a reference.",
+      "script": "[pleased] Good, I found a reference."
+    },
+    {
+      "id": "37-achei-precisava",
+      "purpose": "research_found",
+      "label": "I found what I needed.",
+      "script": "[confident] I found what I needed."
+    },
+    {
+      "id": "38-escuta-hmm",
+      "purpose": "listening",
+      "label": "Hmm.",
+      "script": "[thoughtful] Hmm."
+    },
+    {
+      "id": "39-escuta-sim",
+      "purpose": "listening",
+      "label": "Yes.",
+      "script": "[conversational, quick acknowledgment] Yes."
+    },
+    {
+      "id": "40-escuta-ok",
+      "purpose": "listening",
+      "label": "Okay!",
+      "script": "[warm, upbeat, conversational, quick acknowledgment] Okay!"
+    },
+    {
+      "id": "47-respondido-01",
+      "purpose": "farewell",
+      "outcome": "answered",
+      "weight": 4,
+      "label": "That’s it… until next time.",
+      "script": "[warm, confident, lightly pleased, brief] That’s it… until next time."
+    },
+    {
+      "id": "45-por-ora",
+      "purpose": "farewell",
+      "outcome": "answered",
+      "weight": 4,
+      "label": "That’s all for now. See you later.",
+      "script": "[confident, composed, brief] That’s all for now. See you later."
+    },
+    {
+      "id": "49-respondido-03",
+      "purpose": "farewell",
+      "outcome": "answered",
+      "weight": 4,
+      "label": "Hope that helped. You know how to reach me.",
+      "script": "[warm, confident, lightly pleased, brief] Hope that helped. You know how to reach me."
+    },
+    {
+      "id": "50-respondido-04",
+      "purpose": "farewell",
+      "outcome": "answered",
+      "weight": 3,
+      "label": "Very well. We’ll leave it there.",
+      "script": "[warm, confident, lightly pleased, brief] Very well. We’ll leave it there."
+    },
+    {
+      "id": "51-respondido-05",
+      "purpose": "farewell",
+      "outcome": "answered",
+      "weight": 2,
+      "label": "There you go. Call me if you need me.",
+      "script": "[warm, confident, lightly pleased, brief] There you go. Call me if you need me."
+    },
+    {
+      "id": "52-respondido-06",
+      "purpose": "farewell",
+      "outcome": "answered",
+      "weight": 2,
+      "label": "Well then… until next time.",
+      "script": "[warm, confident, lightly pleased, brief] Well then… until next time."
+    },
+    {
+      "id": "53-respondido-07",
+      "purpose": "farewell",
+      "outcome": "answered",
+      "weight": 3,
+      "label": "All done. Call me if another question comes up.",
+      "script": "[warm, confident, lightly pleased, brief] All done. Call me if another question comes up."
+    },
+    {
+      "id": "54-respondido-08",
+      "purpose": "farewell",
+      "outcome": "answered",
+      "weight": 3,
+      "label": "I hope that clears it up. See you later.",
+      "script": "[warm, confident, lightly pleased, brief] I hope that clears it up. See you later."
+    },
+    {
+      "id": "55-respondido-09",
+      "purpose": "farewell",
+      "outcome": "answered",
+      "weight": 2,
+      "label": "Agreed. I’ll be around.",
+      "script": "[warm, confident, lightly pleased, brief] Agreed. I’ll be around."
+    },
+    {
+      "id": "56-respondido-10",
+      "purpose": "farewell",
+      "outcome": "answered",
+      "weight": 1,
+      "label": "Mission accomplished for now. Until next time.",
+      "script": "[warm, confident, lightly pleased, brief] Mission accomplished for now. Until next time."
+    },
+    {
+      "id": "57-pendente-01",
+      "purpose": "farewell",
+      "outcome": "incomplete",
+      "weight": 5,
+      "label": "We can leave that open. Call me later.",
+      "script": "[warm, patient, confident, brief] We can leave that open. Call me later."
+    },
+    {
+      "id": "58-pendente-02",
+      "purpose": "farewell",
+      "outcome": "incomplete",
+      "weight": 3,
+      "label": "One piece is missing… we can pick this up later.",
+      "script": "[warm, patient, confident, brief] One piece is missing… we can pick this up later."
+    },
+    {
+      "id": "59-pendente-03",
+      "purpose": "farewell",
+      "outcome": "incomplete",
+      "weight": 3,
+      "label": "Let’s save that for later. Goodbye for now.",
+      "script": "[warm, patient, confident, brief] Let’s save that for later. Goodbye for now."
+    },
+    {
+      "id": "60-pendente-04",
+      "purpose": "farewell",
+      "outcome": "incomplete",
+      "weight": 3,
+      "label": "Call me when you want to finish.",
+      "script": "[warm, patient, confident, brief] Call me when you want to finish."
+    },
+    {
+      "id": "61-pendente-05",
+      "purpose": "farewell",
+      "outcome": "incomplete",
+      "weight": 1,
+      "label": "A mystery for now. Until next time.",
+      "script": "[warm, patient, confident, brief] A mystery for now. Until next time."
+    },
+    {
+      "id": "62-pendente-06",
+      "purpose": "farewell",
+      "outcome": "incomplete",
+      "weight": 3,
+      "label": "We can pick up where you left off. Just call me.",
+      "script": "[warm, patient, confident, brief] We can pick up where you left off. Just call me."
+    },
+    {
+      "id": "63-pendente-07",
+      "purpose": "farewell",
+      "outcome": "incomplete",
+      "weight": 3,
+      "label": "One detail is missing. We can talk later.",
+      "script": "[warm, patient, confident, brief] One detail is missing. We can talk later."
+    },
+    {
+      "id": "64-pendente-08",
+      "purpose": "farewell",
+      "outcome": "incomplete",
+      "weight": 3,
+      "label": "You can finish telling me later. I’ll be around.",
+      "script": "[warm, patient, confident, brief] You can finish telling me later. I’ll be around."
+    },
+    {
+      "id": "65-pendente-09",
+      "purpose": "farewell",
+      "outcome": "incomplete",
+      "weight": 2,
+      "label": "I’ll leave that question open. See you later.",
+      "script": "[warm, patient, confident, brief] I’ll leave that question open. See you later."
+    },
+    {
+      "id": "66-pendente-10",
+      "purpose": "farewell",
+      "outcome": "incomplete",
+      "weight": 2,
+      "label": "I’ll take my leave for now. Call me when you want to continue.",
+      "script": "[warm, patient, confident, brief] I’ll take my leave for now. Call me when you want to continue."
+    }
+  ],
+  "research_loop": {
+    "enabled": true,
+    "id": "research-typing-humming",
+    "label": "Typing and humming…",
+    "file": "research-typing-humming.wav",
+    "gain": 0.65
+  }
+}

@@ -1,36 +1,38 @@
 #!/usr/bin/env python3
-"""Mostra apenas eventos de mouse recebidos pelo SSH/terminal, sem abrir áudio."""
+"""Display mouse events received by the current terminal or SSH session."""
 import os
-from pathlib import Path
 import re
 import select
 import sys
 import termios
 import time
 import tty
+from pathlib import Path
 
 
-def main():
+def main() -> None:
+    """Display mouse actions in a terminal session and restore input modes on exit."""
     if not sys.stdin.isatty():
-        raise SystemExit("Execute este teste no terminal em que os cliques falham.")
+        raise SystemExit("Run this test in the terminal where mouse clicks fail.")
     pattern = re.compile(rb"\x1b\[<(\d+);(\d+);(\d+)([Mm])|\x1b\[M([\s\S]{3})")
-    names = {0: "ESQUERDO", 1: "MEIO", 2: "DIREITO", 3: "SOLTO"}
-    counts = dict.fromkeys(("ESQUERDO", "MEIO", "DIREITO"), 0)
+    names = {0: "LEFT", 1: "MIDDLE", 2: "RIGHT", 3: "RELEASED"}
+    counts = dict.fromkeys(("LEFT", "MIDDLE", "RIGHT"), 0)
     path = Path(__file__).resolve().parent.parent / "logs" / "mouse-check.log"
     path.parent.mkdir(exist_ok=True)
     original = termios.tcgetattr(sys.stdin)
     pending = b""
     with path.open("w") as log:
-        def report(message):
+        def report(message: str) -> None:
+            """Redraw the diagnostic message inside the current terminal session."""
             print(message, end="\r\n", flush=True)
             log.write(message + "\n")
             log.flush()
 
-        report("Clique ESQUERDO, DIREITO e MEIO dentro deste terminal. Q encerra (limite: 45 s).")
-        report("O teste registra somente cliques, sem áudio ou texto digitado.")
+        report("Click LEFT, RIGHT and MIDDLE inside this terminal. Q quits (45 s limit).")
+        report("Only clicks are logged. Audio and typed text are excluded.")
         try:
             tty.setraw(sys.stdin)
-            # Mesmos modos solicitados pelo Crossterm no painel.
+            # Enable the mouse modes requested by Crossterm in the dashboard.
             print("\x1b[?1000h\x1b[?1002h\x1b[?1003h\x1b[?1015h\x1b[?1006h", end="", flush=True)
             deadline = time.monotonic() + 45
             while time.monotonic() < deadline:
@@ -49,7 +51,7 @@ def main():
                         released = match[4] == b"m"
                     if not (code & (32 | 64 | 128)):
                         name = names[code & 3]
-                        report(f'{name}: {"soltou" if released else "pressionou"} ({x}, {y})')
+                        report(f'{name}: {"released" if released else "pressed"} ({x}, {y})')
                         if not released and name in counts:
                             counts[name] += 1
                     pending = pending[match.end():]
@@ -59,10 +61,10 @@ def main():
         finally:
             print("\x1b[?1006l\x1b[?1015l\x1b[?1003l\x1b[?1002l\x1b[?1000l", end="", flush=True)
             termios.tcsetattr(sys.stdin, termios.TCSADRAIN, original)
-        report("Recebidos: " + ", ".join(f"{name}={count}" for name, count in counts.items()))
-        if not counts["MEIO"]:
-            report("Nenhum clique do MEIO chegou ao programa nesta sessão.")
-        report(f"Resultado salvo em {path}")
+        report("Received: " + ", ".join(f"{name}={count}" for name, count in counts.items()))
+        if not counts["MIDDLE"]:
+            report("No middle click reached the program during this session.")
+        report(f"Result saved in {path}")
 
 
 if __name__ == "__main__":

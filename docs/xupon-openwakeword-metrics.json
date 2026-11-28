@@ -1,0 +1,712 @@
+{
+  "status": "complete",
+  "seed": 261124,
+  "device": "cuda",
+  "notes": [
+    "Positive pronunciation was not manually reviewed. Variants of each original and voice are confined to one split.",
+    "Local synthetic negatives split by phrase; TTS voices repeat across negative splits. Positive voices never overlap.",
+    "FLEURS negatives preserve official splits, with repeated sentence ids excluded across splits. Speaker independence of natural negatives was not verified.",
+    "Window reduced to 16 embedding frames; positive training windows limited to clip end plus 350 ms, except minimum receptive field.",
+    "Four seconds of warm-up excluded; startup false alarms were not exhaustively tested.",
+    "Continuous tests concatenate reserved recordings; no live microphone, TV or household recordings were tested.",
+    "Positive variants are correlated; test has 8 voices and 90 original recordings, not 4500 independent speakers.",
+    "Positive and local TTS-negative synthesis systems differ, which may make synthetic tests easier.",
+    "Positive pronunciation was not manually audited; no claim of universal word exclusivity.",
+    "Poisson upper bound is illustrative: concatenated speech events need not be independent.",
+    "CUDA mel computation on exact silence differed from CPU; final streaming evaluation used CPU mel and passed normal-API equivalence checks. Training feature caches used official CUDA extractors."
+  ],
+  "sources": [
+    {
+      "name": "Google FLEURS",
+      "url": "https://huggingface.co/datasets/google/fleurs",
+      "license": "CC BY 4.0",
+      "revision": "refs/convert/parquet"
+    }
+  ],
+  "positive_data": {
+    "files": 50000,
+    "voices": 90,
+    "originals": 1000,
+    "splits": {
+      "train": 41500,
+      "test": 4500,
+      "validation": 4000
+    },
+    "families": {
+      "naturais": 40000,
+      "experimentais": 10000
+    },
+    "pronunciation_reviewed": 0
+  },
+  "extractors": {
+    "melspectrogram": "ba2b0e0f8b7b875369a2c89cb13360ff53bac436f2895cced9f479fa65eb176f",
+    "embedding_model": "70d164290c1d095d1d4ee149bc5e00543250a7316b59f31d056cff7bd3075c1f"
+  },
+  "feature_provider": "CUDAExecutionProvider",
+  "negative_missing_files": [],
+  "fleurs_utterances": {
+    "test_pt_br": 200,
+    "test_en_us": 200,
+    "validation_pt_br": 100,
+    "validation_en_us": 100,
+    "train_pt_br": 400,
+    "train_en_us": 400
+  },
+  "negative_counts": {
+    "train": {
+      "tts_hard_and_common": 2694,
+      "fleurs_pt_br": 1318,
+      "fleurs_en_us": 1067,
+      "silence": 300,
+      "white_noise": 300,
+      "brown_noise": 300,
+      "hum": 300,
+      "clicks": 300
+    },
+    "validation": {
+      "tts_hard_and_common": 341,
+      "fleurs_pt_br": 292,
+      "fleurs_en_us": 247,
+      "silence": 50,
+      "white_noise": 50,
+      "brown_noise": 50,
+      "hum": 50,
+      "clicks": 50
+    },
+    "test": {
+      "tts_hard_and_common": 341,
+      "fleurs_pt_br": 643,
+      "fleurs_en_us": 504,
+      "silence": 100,
+      "white_noise": 100,
+      "brown_noise": 100,
+      "hum": 100,
+      "clicks": 100
+    }
+  },
+  "selected_epoch": 3,
+  "training_history": [
+    {
+      "epoch": 1,
+      "loss": 0.039255066801781674,
+      "validation_recall": 1.0,
+      "validation_fpr": 0.0008849557522123894,
+      "threshold": 0.9974470000000001
+    },
+    {
+      "epoch": 2,
+      "loss": 0.001213766664621931,
+      "validation_recall": 1.0,
+      "validation_fpr": 0.0008849557522123894,
+      "threshold": 0.0031910000000000003
+    },
+    {
+      "epoch": 3,
+      "loss": 0.0010225631013208657,
+      "validation_recall": 1.0,
+      "validation_fpr": 0.0,
+      "threshold": 0.908773
+    },
+    {
+      "epoch": 4,
+      "loss": 0.0003542448179253276,
+      "validation_recall": 1.0,
+      "validation_fpr": 0.0,
+      "threshold": 0.9845740000000001
+    },
+    {
+      "epoch": 5,
+      "loss": 1.30574934755798e-05,
+      "validation_recall": 1.0,
+      "validation_fpr": 0.0,
+      "threshold": 0.996789
+    },
+    {
+      "epoch": 6,
+      "loss": 7.53021005530929e-06,
+      "validation_recall": 1.0,
+      "validation_fpr": 0.0,
+      "threshold": 0.993116
+    },
+    {
+      "epoch": 7,
+      "loss": 6.1454894436746285e-06,
+      "validation_recall": 1.0,
+      "validation_fpr": 0.0,
+      "threshold": 0.987495
+    },
+    {
+      "epoch": 8,
+      "loss": 4.5624866251426234e-06,
+      "validation_recall": 1.0,
+      "validation_fpr": 0.0,
+      "threshold": 0.993209
+    },
+    {
+      "epoch": 9,
+      "loss": 3.516341767353094e-06,
+      "validation_recall": 1.0,
+      "validation_fpr": 0.0,
+      "threshold": 0.994267
+    },
+    {
+      "epoch": 10,
+      "loss": 2.517700805458722e-06,
+      "validation_recall": 1.0,
+      "validation_fpr": 0.0,
+      "threshold": 0.993666
+    }
+  ],
+  "onnx_max_absolute_error": 2.905726432800293e-07,
+  "baseline_window32": {
+    "selected_epoch": 8,
+    "history": [
+      {
+        "epoch": 1,
+        "loss": 0.10238932806862434,
+        "validation_recall": 1.0,
+        "validation_fpr": 0.0008849557522123894,
+        "threshold": 0.047698000000000004
+      },
+      {
+        "epoch": 2,
+        "loss": 0.001969641990664256,
+        "validation_recall": 1.0,
+        "validation_fpr": 0.0008849557522123894,
+        "threshold": 0.977035
+      },
+      {
+        "epoch": 3,
+        "loss": 0.0011035442857329342,
+        "validation_recall": 1.0,
+        "validation_fpr": 0.0008849557522123894,
+        "threshold": 0.014641999999999999
+      },
+      {
+        "epoch": 4,
+        "loss": 0.002901048203146832,
+        "validation_recall": 1.0,
+        "validation_fpr": 0.0008849557522123894,
+        "threshold": 0.004845
+      },
+      {
+        "epoch": 5,
+        "loss": 0.0003245198401974814,
+        "validation_recall": 1.0,
+        "validation_fpr": 0.0008849557522123894,
+        "threshold": 0.0026360000000000003
+      },
+      {
+        "epoch": 6,
+        "loss": 0.0009566280071049776,
+        "validation_recall": 1.0,
+        "validation_fpr": 0.0008849557522123894,
+        "threshold": 0.009824
+      },
+      {
+        "epoch": 7,
+        "loss": 3.076558563146505e-05,
+        "validation_recall": 1.0,
+        "validation_fpr": 0.0008849557522123894,
+        "threshold": 0.014664
+      },
+      {
+        "epoch": 8,
+        "loss": 0.0004662778469316726,
+        "validation_recall": 1.0,
+        "validation_fpr": 0.0,
+        "threshold": 0.999588
+      },
+      {
+        "epoch": 9,
+        "loss": 0.0006862736314395202,
+        "validation_recall": 1.0,
+        "validation_fpr": 0.0017699115044247787,
+        "threshold": 0.023128000000000003
+      },
+      {
+        "epoch": 10,
+        "loss": 0.0007705741583419074,
+        "validation_recall": 1.0,
+        "validation_fpr": 0.0008849557522123894,
+        "threshold": 0.006592
+      },
+      {
+        "epoch": 11,
+        "loss": 0.0004030249221949843,
+        "validation_recall": 1.0,
+        "validation_fpr": 0.0008849557522123894,
+        "threshold": 0.001135
+      },
+      {
+        "epoch": 12,
+        "loss": 0.0014046384454052703,
+        "validation_recall": 1.0,
+        "validation_fpr": 0.0008849557522123894,
+        "threshold": 0.020304000000000003
+      },
+      {
+        "epoch": 13,
+        "loss": 8.128817903961667e-05,
+        "validation_recall": 1.0,
+        "validation_fpr": 0.0008849557522123894,
+        "threshold": 0.004269
+      },
+      {
+        "epoch": 14,
+        "loss": 9.331792453987666e-06,
+        "validation_recall": 1.0,
+        "validation_fpr": 0.0008849557522123894,
+        "threshold": 0.00319
+      }
+    ],
+    "validation_example_peak_delay_s": 1.43
+  },
+  "window_frames": 16,
+  "evaluation_method": "80-ms CPU mel features and GPU embeddings/classifier, checked against unmodified openWakeWord.Model.predict; 4s warm-up excluded",
+  "versions": {
+    "openwakeword": "0.6.0",
+    "onnx": "1.23.2",
+    "onnxruntime-gpu": "1.32.0",
+    "torch": "2.14.1+cu130",
+    "numpy": "2.4.6"
+  },
+  "normal_api_verified": true,
+  "api_equivalence_validation_clips": 24,
+  "api_max_score_error": 5.4836273193359375e-06,
+  "recommended_threshold": 0.999622,
+  "validation": {
+    "positive_detected": 3983,
+    "positive_total": 4000,
+    "negative_false_positive_clips": 0,
+    "negative_total": 1130,
+    "continuous_negative_hours": 1.1468444444444446,
+    "continuous_false_events": 0
+  },
+  "api_reference_threshold_disagreements": 0,
+  "threshold_locked_before_test": true,
+  "test": {
+    "positive_detected": 4487,
+    "positive_total": 4500,
+    "recall": 0.9971111111111111,
+    "negative_false_positive_clips": 0,
+    "negative_total": 1988,
+    "negative_clip_fpr": 0.0,
+    "continuous_negative_hours": 2.1629555555555555,
+    "continuous_false_events": 0,
+    "false_events_per_hour": 0.0,
+    "false_events_per_hour_upper95_poisson": 1.3850179518758234,
+    "voices": 8,
+    "originals": 90,
+    "per_family": {
+      "experimentais": {
+        "detected": 893,
+        "total": 900
+      },
+      "naturais": {
+        "detected": 3594,
+        "total": 3600
+      }
+    },
+    "per_profile": {
+      "01_volume_suave": {
+        "detected": 90,
+        "total": 90
+      },
+      "02_volume_baixo": {
+        "detected": 90,
+        "total": 90
+      },
+      "03_volume_forte": {
+        "detected": 90,
+        "total": 90
+      },
+      "04_rapido": {
+        "detected": 90,
+        "total": 90
+      },
+      "05_muito_rapido": {
+        "detected": 90,
+        "total": 90
+      },
+      "06_lento": {
+        "detected": 90,
+        "total": 90
+      },
+      "07_muito_lento": {
+        "detected": 90,
+        "total": 90
+      },
+      "08_agudo_leve": {
+        "detected": 90,
+        "total": 90
+      },
+      "09_grave_leve": {
+        "detected": 90,
+        "total": 90
+      },
+      "10_agudo": {
+        "detected": 90,
+        "total": 90
+      },
+      "11_grave": {
+        "detected": 90,
+        "total": 90
+      },
+      "12_rapido_agudo": {
+        "detected": 90,
+        "total": 90
+      },
+      "13_lento_grave": {
+        "detected": 90,
+        "total": 90
+      },
+      "14_rapido_grave": {
+        "detected": 90,
+        "total": 90
+      },
+      "15_lento_agudo": {
+        "detected": 90,
+        "total": 90
+      },
+      "16_microfone_abafado": {
+        "detected": 90,
+        "total": 90
+      },
+      "17_microfone_fino": {
+        "detected": 90,
+        "total": 90
+      },
+      "18_microfone_lateral": {
+        "detected": 90,
+        "total": 90
+      },
+      "19_distancia_media": {
+        "detected": 90,
+        "total": 90
+      },
+      "20_distancia_longa": {
+        "detected": 90,
+        "total": 90
+      },
+      "21_quarto": {
+        "detected": 90,
+        "total": 90
+      },
+      "22_sala": {
+        "detected": 90,
+        "total": 90
+      },
+      "23_corredor": {
+        "detected": 90,
+        "total": 90
+      },
+      "24_atras_da_porta": {
+        "detected": 90,
+        "total": 90
+      },
+      "25_rapido_na_sala": {
+        "detected": 90,
+        "total": 90
+      },
+      "26_lento_distante": {
+        "detected": 90,
+        "total": 90
+      },
+      "27_ventilador_leve": {
+        "detected": 90,
+        "total": 90
+      },
+      "28_ventilador_forte": {
+        "detected": 89,
+        "total": 90
+      },
+      "29_chiado_branco": {
+        "detected": 90,
+        "total": 90
+      },
+      "30_ruido_rosa": {
+        "detected": 90,
+        "total": 90
+      },
+      "31_zumbido_ambiente": {
+        "detected": 90,
+        "total": 90
+      },
+      "32_vento": {
+        "detected": 90,
+        "total": 90
+      },
+      "33_chuva": {
+        "detected": 90,
+        "total": 90
+      },
+      "34_cliques": {
+        "detected": 90,
+        "total": 90
+      },
+      "35_rapido_ventilador": {
+        "detected": 87,
+        "total": 90
+      },
+      "36_lento_chuva": {
+        "detected": 90,
+        "total": 90
+      },
+      "37_grave_ruido_rosa": {
+        "detected": 89,
+        "total": 90
+      },
+      "38_agudo_ventilador": {
+        "detected": 89,
+        "total": 90
+      },
+      "39_distante_zumbido": {
+        "detected": 90,
+        "total": 90
+      },
+      "40_radio_leve": {
+        "detected": 90,
+        "total": 90
+      },
+      "41_robotico": {
+        "detected": 90,
+        "total": 90
+      },
+      "42_robotico_lento": {
+        "detected": 90,
+        "total": 90
+      },
+      "43_robotico_rapido_ruido": {
+        "detected": 87,
+        "total": 90
+      },
+      "44_metalico": {
+        "detected": 90,
+        "total": 90
+      },
+      "45_telefone_digital": {
+        "detected": 90,
+        "total": 90
+      },
+      "46_radio_am": {
+        "detected": 90,
+        "total": 90
+      },
+      "47_megafone": {
+        "detected": 90,
+        "total": 90
+      },
+      "48_sintetizado_grave": {
+        "detected": 88,
+        "total": 90
+      },
+      "49_sintetizado_agudo": {
+        "detected": 88,
+        "total": 90
+      },
+      "50_lento_distorcido": {
+        "detected": 90,
+        "total": 90
+      }
+    },
+    "per_voice": {
+      "AER0pA6w0SVtfnFMyfXG": {
+        "detected": 500,
+        "total": 500
+      },
+      "AKXBn24T1f9tvTDnWzWT": {
+        "detected": 496,
+        "total": 500
+      },
+      "FW23Quo0zSsDI9pKoSDb": {
+        "detected": 499,
+        "total": 500
+      },
+      "JcRcOH4TrCX2WZ3MNBts": {
+        "detected": 498,
+        "total": 500
+      },
+      "cYJOoH13XCtPQ5VT5HAE": {
+        "detected": 498,
+        "total": 500
+      },
+      "hMc2b4AO5gqdy7LbEnrV": {
+        "detected": 749,
+        "total": 750
+      },
+      "ku6toofAOpUp6YSah7WM": {
+        "detected": 500,
+        "total": 500
+      },
+      "woJb39z6DzSDNXoKKEnJ": {
+        "detected": 747,
+        "total": 750
+      }
+    },
+    "first_detection_relative_to_clip_end_s": {
+      "median": -0.026811999999999836,
+      "p95": 0.19534339999999983
+    },
+    "continuous_mixed": {
+      "positive_detected": 100,
+      "positive_total": 100,
+      "false_events_outside_positive_intervals": 0,
+      "duration_minutes": 17.851999999999997
+    }
+  },
+  "api_test_checks": [
+    {
+      "index": 0,
+      "max_error": 3.8743019104003906e-07,
+      "detected_normal_api": true,
+      "detected_batch": true
+    },
+    {
+      "index": 409,
+      "max_error": 4.6938657760620117e-07,
+      "detected_normal_api": true,
+      "detected_batch": true
+    },
+    {
+      "index": 818,
+      "max_error": 1.1920928955078125e-07,
+      "detected_normal_api": true,
+      "detected_batch": true
+    },
+    {
+      "index": 1227,
+      "max_error": 1.3709068298339844e-06,
+      "detected_normal_api": true,
+      "detected_batch": true
+    },
+    {
+      "index": 1636,
+      "max_error": 4.172325134277344e-07,
+      "detected_normal_api": true,
+      "detected_batch": true
+    },
+    {
+      "index": 2045,
+      "max_error": 1.1920928955078125e-07,
+      "detected_normal_api": true,
+      "detected_batch": true
+    },
+    {
+      "index": 2454,
+      "max_error": 1.1920928955078125e-07,
+      "detected_normal_api": true,
+      "detected_batch": true
+    },
+    {
+      "index": 2863,
+      "max_error": 1.1622905731201172e-06,
+      "detected_normal_api": true,
+      "detected_batch": true
+    },
+    {
+      "index": 3272,
+      "max_error": 5.587935447692871e-07,
+      "detected_normal_api": true,
+      "detected_batch": true
+    },
+    {
+      "index": 3681,
+      "max_error": 1.008727394946618e-07,
+      "detected_normal_api": true,
+      "detected_batch": true
+    },
+    {
+      "index": 4090,
+      "max_error": 9.124556754613877e-08,
+      "detected_normal_api": true,
+      "detected_batch": true
+    },
+    {
+      "index": 4499,
+      "max_error": 9.5367431640625e-07,
+      "detected_normal_api": true,
+      "detected_batch": true
+    }
+  ],
+  "model_sha256": "59d2a29646b86de48d9443662fe18b2be7edac1c844dcbdff7ae46d6e104ea98",
+  "cache_audit": {
+    "files": 50000,
+    "hashMatches": 50000,
+    "cacheMatches": 50000,
+    "parts": {
+      "train": 41500,
+      "test": 4500,
+      "validation": 4000
+    },
+    "voices": 90,
+    "sources": 1000,
+    "families": {
+      "naturais": 40000,
+      "experimentais": 10000
+    },
+    "profiles": {
+      "01_volume_suave": 1000,
+      "02_volume_baixo": 1000,
+      "03_volume_forte": 1000,
+      "04_rapido": 1000,
+      "05_muito_rapido": 1000,
+      "06_lento": 1000,
+      "07_muito_lento": 1000,
+      "08_agudo_leve": 1000,
+      "09_grave_leve": 1000,
+      "10_agudo": 1000,
+      "11_grave": 1000,
+      "12_rapido_agudo": 1000,
+      "13_lento_grave": 1000,
+      "14_rapido_grave": 1000,
+      "15_lento_agudo": 1000,
+      "16_microfone_abafado": 1000,
+      "17_microfone_fino": 1000,
+      "18_microfone_lateral": 1000,
+      "19_distancia_media": 1000,
+      "20_distancia_longa": 1000,
+      "21_quarto": 1000,
+      "22_sala": 1000,
+      "23_corredor": 1000,
+      "24_atras_da_porta": 1000,
+      "25_rapido_na_sala": 1000,
+      "26_lento_distante": 1000,
+      "27_ventilador_leve": 1000,
+      "28_ventilador_forte": 1000,
+      "29_chiado_branco": 1000,
+      "30_ruido_rosa": 1000,
+      "31_zumbido_ambiente": 1000,
+      "32_vento": 1000,
+      "33_chuva": 1000,
+      "34_cliques": 1000,
+      "35_rapido_ventilador": 1000,
+      "36_lento_chuva": 1000,
+      "37_grave_ruido_rosa": 1000,
+      "38_agudo_ventilador": 1000,
+      "39_distante_zumbido": 1000,
+      "40_radio_leve": 1000,
+      "41_robotico": 1000,
+      "42_robotico_lento": 1000,
+      "43_robotico_rapido_ruido": 1000,
+      "44_metalico": 1000,
+      "45_telefone_digital": 1000,
+      "46_radio_am": 1000,
+      "47_megafone": 1000,
+      "48_sintetizado_grave": 1000,
+      "49_sintetizado_agudo": 1000,
+      "50_lento_distorcido": 1000
+    },
+    "duration": {
+      "min": 1.0181875,
+      "median": 1.620875,
+      "max": 4.1180625,
+      "hours": 23.63566411458335
+    },
+    "clippedFiles": 0,
+    "silentFiles": 0,
+    "pronunciationReviewed": 0,
+    "problems": []
+  },
+  "usage_example_verified": "Xupon em 1.68s: score=0.99996471"
+}

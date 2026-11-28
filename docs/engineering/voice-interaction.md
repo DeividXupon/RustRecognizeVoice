@@ -1,0 +1,58 @@
+# Change a voice turn
+
+Follow the recording through capture, recognition, response and playback. Use the turn ID to establish which owner can still publish a result.
+
+## From wake to a final transcript
+
+The worker feeds ordered frames to the classifier. A confirmed threshold crossing starts a backend turn. The wake decision has its own threshold, confirmation count and cooldown. Adjusting those settings changes false activations and missed calls. [Activation policy](../../backend/xupon/voice_interaction/wake_word/policy.py) · [Detector evaluation](../wake-word.md)
+
+After activation, the streaming pipeline waits for speech onset. It can send up to 320 ms of buffered audio so the recognizer receives the first phonemes. During a pause, Silero VAD and Smart Turn help decide when to finish. Smart Turn runs off the capture loop. Speech resuming invalidates an older completion decision. The recognizer publishes partials to the display and a final transcript to the conversation. Legacy also owns a local silence and transcript-progress timeout. Test both paths when changing their shared recognition interface. [Capture](../../backend/xupon/voice_interaction/capture/) · [Transcription](../../backend/xupon/voice_interaction/speech_input/transcription.py) · [Endpoint tests](../../tests/backend/test_transcription.py)
+
+The audio models serve different purposes. Silero detects speech in short PCM windows. Smart Turn estimates whether an utterance sounds complete, which lets a thinking pause extend capture. The provider's final transcript arrives after the local commit. Test pauses, STT stalls and resumed speech separately so a slow network cannot masquerade as the end of a command. [Silero VAD](https://github.com/snakers4/silero-vad/tree/v6.2.3) · [Smart Turn](https://github.com/pipecat-ai/smart-turn) · [Speech pipeline reference](https://docs.pipecat.ai/pipecat/learn/pipeline)
+
+## Response, interruption and memory
+
+- The turn owner checks the active private interview before routing an ordinary final request. The streaming renderer can hand speech to TTS before the writer finishes. Bounded queues let a slow synthesizer or output device apply backpressure. [Turn owner](../../backend/xupon/voice_interaction/turns/pipeline.py) · [Response streaming](../../backend/xupon/voice_interaction/turns/response.py) · [Synthesis](../../backend/xupon/voice_interaction/speech_output/synthesis.py)
+- Space stops current speech while text can continue. A superseding turn cancels outstanding work. Ignore late events for earlier turn IDs or device generations. Open the follow-up listening window after playback finishes. A device change cancels incomplete audio work. [Interruption tests](../../tests/backend/test_pipeline.py) · [Backpressure tests](../../tests/backend/test_streaming_backpressure.py)
+- The first final question starts the persisted conversation. Each new question extends its deadline to the later of the current expiry or the extension from now. With the shipped settings, a question at minute 57 moves expiry from minute 60 to minute 77. An interrupted answer carries a note so the writer can account for speech the user may have missed. Expiry and explicit reset also invalidate short-lived routing references. [Settings](../../config/pipeline.json) · [Memory persistence](../../backend/xupon/conversation/memory.py) · [Memory tests](../../tests/backend/test_conversation_memory.py)
+
+```sh
+.venv/bin/python scripts/test-backend.py test_pipeline test_smart_turn test_streaming_backpressure test_conversation_memory test_routed_turns
+```
+
+The tests use synthetic audio, clocks and providers for cancellation, stale responses, device loss and fallback behavior. ONNX integration tests exercise the shared models downloaded during setup. Measure false activations, acoustic echo and room-specific recognition with independent recordings or the target microphone.
+
+## Stream a spoken reply
+
+The ElevenLabs adapter reads incoming audio independently of device playback. It can fall back from the dialogue WebSocket to sentence-level HTTP if the first transport fails before any audio arrives. Once audio has arrived, restarting synthesis could make the user hear part of the answer twice. Completion requires the provider's end marker and the player draining its output. A short device queue bounds cancellation delay. [Streaming adapter](../../backend/xupon/adapters/tts/elevenlabs/streaming.py) · [WebSocket buffers and timeouts](https://websockets.readthedocs.io/en/15.0.1/topics/keepalive.html)
+
+Local waiting sounds, attention cues and research confirmations share the same output as the reply. The waiting bank selects a preset by purpose. Filler waits for the router's intent and yields to a fast or clarifying reply. Check ordering with both slow and fast searches and cancel while the player is busy. [Waiting audio configuration](../../config/waiting-audio.en.json) · [Playback scenarios](../../tests/backend/test_waiting_audio.py)
+
+## Measure audio delivery
+
+Choose the measurement that matches the change.
+
+| Question | Method | Interval |
+| --- | --- | --- |
+| When did the user start hearing the response? | Inspect local `logs/pipeline-metrics.jsonl`. For audible latency, record the real speaker output too. | `response_latency_ms` spans last detected speech to confirmed reply output when both timestamps exist. |
+| How long do the text and voice transports take together? | Run [benchmark-pipeline.py](../../scripts/benchmark-pipeline.py). | Writer request to first audio delivered to the client. Legacy delivers a complete WAV. Streaming delivers the first PCM block. |
+| What does intent classification add? | Use the [router evaluation](intent-routing.md#evaluate-the-router) with its optional TTS measurement. | Final text input through routing to the first synthesized audio bytes. |
+
+Preview the transport benchmark offline.
+
+```sh
+.venv/bin/python scripts/benchmark-pipeline.py --count 30
+```
+
+Adding `--live` uses the configured Gemini and ElevenLabs accounts. Thirty pairs make 60 text generations and 60 synthesis turns. Sentence fallback can make additional TTS requests. The script alternates which transport runs first and saves timings, fixed questions, answers and errors in a local JSON report. Optional `--save-audio 1` retains the first pair of WAVs. Normal pipeline telemetry stores timing and status without the conversation content.
+
+### Historical transport measurement
+
+An earlier 30-pair run using the same model, voice and settings in both modes reported the following client delivery times. Its report was stored locally as `logs/benchmark-pipeline-30-pairs-v2.json`.
+
+| Time to first audio at the client | Legacy | Streaming |
+| --- | ---: | ---: |
+| Median | 2,988 ms | 2,025 ms |
+| p95 | 5,007 ms | 2,699 ms |
+
+The difference between the medians was 32.21%. The median reduction calculated pair by pair was 34.93%. Of the streaming turns, 21 used WebSocket and nine used HTTP fallback. Mean audio duration was 4.77 seconds in legacy and 4.75 seconds in streaming. Each transport generated its own answer. This measurement excludes routing, STT, endpoint detection, playback hardware, presets and history.

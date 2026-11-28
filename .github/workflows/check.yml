@@ -1,0 +1,20 @@
+name: Check
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: rustup update stable && rustup default stable && rustup component add rustfmt clippy
+      - run: sudo apt-get update && sudo apt-get install -y libportaudio2 libspeexdsp1 pulseaudio-utils
+      - run: |
+          python -m venv .venv
+          .venv/bin/python -m pip install -r backend/requirements.txt -r backend/requirements-dev.txt
+          .venv/bin/python -m pip install --no-deps openwakeword==0.6.0
+          .venv/bin/python scripts/download-models.py
+      - run: bash scripts/check.sh

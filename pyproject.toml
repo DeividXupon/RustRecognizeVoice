@@ -1,0 +1,17 @@
+[tool.mypy]
+python_version = "3.11"
+strict = true
+disallow_any_explicit = true
+mypy_path = ["backend", "backend/stubs"]
+files = ["backend/xupon", "scripts", "native/audio-host/test_wake_echo.py", "tests/package_smoke.py"]
+follow_imports = "normal"
+show_error_codes = true
+pretty = false
+
+[[tool.mypy.overrides]]
+# These third-party modules do not ship typing information in the supported environment.
+module = [
+    "github_slugger", "jsonschema", "librosa", "onnxruntime", "openwakeword.*",
+    "pygments", "pygments.*", "scipy.signal", "sounddevice", "soundfile", "soxr",
+]
+ignore_missing_imports = true

@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-"""Baixa somente os modelos ONNX solicitados. Nunca cria um falso modelo Xupon."""
+"""Download and verify the shared models. Supply the trained Xupon classifier separately."""
 
 import argparse
 import hashlib
-from pathlib import Path
 import urllib.request
+from pathlib import Path
 
 BASE = "https://github.com/dscripka/openWakeWord/releases/download/v0.5.1/"
 SILERO_BASE = "https://raw.githubusercontent.com/snakers4/silero-vad/v6.2.3/"
@@ -26,15 +26,17 @@ HASHES = {
 }
 
 
-def checksum(path):
+def checksum(path: Path) -> str:
+    """Stream a local file into SHA-256 before accepting it as a shared model."""
     with path.open("rb") as data:
         return hashlib.file_digest(data, "sha256").hexdigest()
 
 
-def main():
+def main() -> None:
+    """Install missing shared models and verify their expected digests before use."""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--output", type=Path, default=Path("models"))
-    parser.add_argument("--test-model", action="store_true", help="Também baixa hey_jarvis_v0.1.onnx para testar a integração com 'hey jarvis'")
+    parser.add_argument("--test-model", action="store_true", help="Also download the public 'hey jarvis' classifier for a reference run.")
     args = parser.parse_args()
     args.output.mkdir(parents=True, exist_ok=True)
     names = ["melspectrogram.onnx", "embedding_model.onnx", "silero_vad.onnx", "silero-vad.LICENSE",
@@ -44,20 +46,20 @@ def main():
     for name in names:
         target = args.output / name
         if target.is_file() and checksum(target) == HASHES[name]:
-            print(f"Já existe: {target}")
+            print(f"Already verified: {target}")
             continue
         temporary = target.with_suffix(target.suffix + ".part")
-        print(f"Baixando {name}…", flush=True)
+        print(f"Downloading {name}…", flush=True)
         try:
             with urllib.request.urlopen(URLS.get(name, BASE + name), timeout=60) as response, temporary.open("wb") as output:
                 while data := response.read(1024 * 1024):
                     output.write(data)
             if checksum(temporary) != HASHES[name]:
-                raise RuntimeError(f"Download inválido para {name}: SHA-256 diferente do esperado")
+                raise RuntimeError(f"Checksum verification failed for {name}")
             temporary.replace(target)
         finally:
             temporary.unlink(missing_ok=True)
-    print("Modelos de áudio prontos. Xupon ainda requer seu próprio classificador treinado.")
+    print("Shared audio models are ready. Supply the trained Xupon classifier separately.")
 
 
 if __name__ == "__main__":

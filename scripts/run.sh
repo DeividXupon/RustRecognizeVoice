@@ -1,10 +1,19 @@
 #!/usr/bin/env bash
+# Resolve local runtime paths and start the requested terminal or preview mode.
 set -euo pipefail
-cd "$(dirname "$0")/.."
-python3 scripts/setup-config.py
+source "$(dirname -- "${BASH_SOURCE[0]}")/project-paths.sh"
+xupon_preview=false
+for xupon_argument in "$@"; do
+    case "$xupon_argument" in
+        --demo) xupon_preview=true ;;
+    esac
+done
+if [[ "$xupon_preview" == false ]]; then
+    python3 scripts/setup-config.py
+fi
 
-# Dependências opcionais instaladas por setup-audio-wsl.sh, sem alterar o sistema.
-xupon_audio_root="$PWD/.runtime/audio"
+# Optional libraries installed by setup-audio-wsl.sh.
+xupon_audio_root="$XUPON_ROOT/.runtime/audio"
 xupon_audio_lib="$xupon_audio_root/root/usr/lib/x86_64-linux-gnu"
 if [[ -f "$xupon_audio_lib/libportaudio.so.2" ]]; then
     export LD_LIBRARY_PATH="$xupon_audio_lib:$xupon_audio_lib/pulseaudio${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
@@ -14,28 +23,19 @@ if [[ -f "$xupon_audio_lib/libportaudio.so.2" ]]; then
     fi
 fi
 
-# Os backends Python são embutidos no Rust: nunca rode um binário desatualizado.
-xupon_rebuild=false
-for xupon_source in Cargo.toml Cargo.lock src/*.rs python/*.py; do
-    if [[ ! -x target/release/xupon || "$xupon_source" -nt target/release/xupon ]]; then
-        xupon_rebuild=true
-        break
-    fi
-done
-if [[ "$xupon_rebuild" == true ]]; then
-    if ! command -v cargo >/dev/null 2>&1 && [[ -x .runtime/rust/cargo/bin/cargo ]]; then
-        export CARGO_HOME="$PWD/.runtime/rust/cargo"
-        export RUSTUP_HOME="$PWD/.runtime/rust/rustup"
-        export PATH="$CARGO_HOME/bin:$PATH"
-    fi
-    if ! command -v cargo >/dev/null 2>&1; then
-        echo 'Compile o aplicativo com: bash scripts/setup.sh' >&2
-        exit 1
-    fi
-    cargo build --release --locked
+# Cargo tracks the nested backend sources and resources embedded by build.rs.
+if ! command -v cargo >/dev/null 2>&1 && [[ -x .runtime/rust/cargo/bin/cargo ]]; then
+    export CARGO_HOME="$PWD/.runtime/rust/cargo"
+    export RUSTUP_HOME="$PWD/.runtime/rust/rustup"
+    export PATH="$CARGO_HOME/bin:$PATH"
 fi
+if ! command -v cargo >/dev/null 2>&1; then
+    echo 'Install Rust and run bash scripts/setup.sh first.' >&2
+    exit 1
+fi
+cargo build --release --locked
 
-# O host WASAPI tem seu próprio binário; só os modos que o usam precisam dele.
+# The WASAPI host is built separately for modes that use it.
 xupon_native=true
 xupon_previous=""
 for xupon_argument in "$@"; do
@@ -51,12 +51,16 @@ for xupon_argument in "$@"; do
 done
 if [[ "$xupon_native" == true ]] && command -v powershell.exe >/dev/null 2>&1; then
     for xupon_source in native/audio-host/Cargo.toml native/audio-host/Cargo.lock native/audio-host/src/*.rs; do
-        if [[ ! -x .runtime/audio-host/xupon-audio-host.exe || "$xupon_source" -nt .runtime/audio-host/xupon-audio-host.exe ]]; then
+        if [[ ! -x "$XUPON_ROOT/.runtime/audio-host/xupon-audio-host.exe" || "$xupon_source" -nt "$XUPON_ROOT/.runtime/audio-host/xupon-audio-host.exe" ]]; then
             bash scripts/setup-audio-host.sh
             break
         fi
     done
 fi
 
-# O modo normal captura áudio; a demonstração só é ativada com --demo explícito.
-exec ./target/release/xupon "$@"
+xupon_target="${CARGO_TARGET_DIR:-target}"
+if [[ "$xupon_target" != /* ]]; then
+    xupon_target="$xupon_checkout/$xupon_target"
+fi
+cd -- "$xupon_invocation_dir"
+exec "$xupon_target/release/xupon" "$@"

@@ -3,6 +3,7 @@ use crate::dsp::EchoProcessor;
 use anyhow::{Result, ensure};
 use std::{fs, io::Write};
 
+/// Exercise production echo processing on fixture samples and report the resulting measurements.
 pub fn run() -> Result<()> {
     let args: Vec<_> = std::env::args().collect();
     ensure!(

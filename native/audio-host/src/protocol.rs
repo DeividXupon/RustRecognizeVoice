@@ -1,10 +1,14 @@
+//! Exchange bounded length-prefixed control, capture, PCM and event packets with the worker.
+
 use anyhow::{Result, ensure};
 use crossbeam_channel::{Receiver, Sender};
 use serde::Deserialize;
 use serde_json::Value;
 use std::io::{Read, Write};
 
+/// Maximum number of bytes after the length prefix, including the packet kind.
 pub const MAX_PACKET: usize = 65536;
+/// A serialized control operation received over the worker pipe.
 #[derive(Debug, Deserialize)]
 #[serde(tag = "command", rename_all = "snake_case")]
 pub enum Command {
@@ -13,17 +17,20 @@ pub enum Command {
     Cancel { turn_id: u64 },
     Shutdown,
 }
+/// A decoded worker command or tagged PCM payload.
 #[derive(Debug)]
 pub enum Input {
     Control(Command),
     Pcm(u64, Vec<i16>),
 }
+/// A host event or captured audio frame ready for the worker pipe.
 #[derive(Clone)]
 pub struct Output {
     pub events: Sender<Vec<u8>>,
     pub capture: Sender<Vec<u8>>,
 }
 impl Output {
+    /// Wrap a host notification as a wire output item.
     pub fn event(&self, event: Value) {
         let mut data = vec![4];
         data.extend(event.to_string().as_bytes());
@@ -32,6 +39,11 @@ impl Output {
             std::process::exit(1);
         }
     }
+    /// Queue one mono PCM16 block without blocking the audio thread.
+    ///
+    /// The generation changes when an endpoint is reopened. The sequence and the QPC
+    /// timestamp (100 ns units) let the worker discard stale frames. A full capture
+    /// queue returns `false` so the caller can report a discontinuity.
     pub fn capture(&self, generation: u64, sequence: u64, qpc: u64, pcm: &[i16]) -> bool {
         let mut data = vec![3];
         data.extend(generation.to_le_bytes());
@@ -43,6 +55,13 @@ impl Output {
         self.capture.try_send(data).is_ok()
     }
 }
+/// Read length-prefixed commands and playback PCM until the worker pipe closes.
+///
+/// Losing the length header requests an orderly shutdown. A lost consumer also ends the loop.
+///
+/// # Errors
+///
+/// A truncated body, invalid length, unknown kind or malformed payload is a protocol error.
 pub fn read_input(mut source: impl Read, sender: Sender<Input>) -> Result<()> {
     loop {
         let mut length = [0u8; 4];
@@ -78,6 +97,11 @@ pub fn read_input(mut source: impl Read, sender: Sender<Input>) -> Result<()> {
         }
     }
 }
+/// Flush each outgoing packet and give device events priority over captured audio.
+///
+/// # Errors
+///
+/// A closed channel or an unwritable pipe ends the host writer.
 pub fn write_output(
     mut sink: impl Write,
     events: Receiver<Vec<u8>>,

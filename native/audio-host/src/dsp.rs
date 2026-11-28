@@ -1,13 +1,16 @@
+//! Coordinate capture and far-end render samples for the local echo canceller.
+
 use anyhow::{Result, anyhow};
 use sonora::{AudioProcessing, Config, StreamConfig, config::EchoCanceller};
 
-/// Isolated DSP boundary: pinned Rust port of WebRTC M145 AEC3. No gain automation.
+/// Own the pinned AEC3 state shared by capture and far-end reference blocks.
 pub struct EchoProcessor {
     apm: AudioProcessing,
     capture: StreamConfig,
     render: StreamConfig,
 }
 impl EchoProcessor {
+    /// Initialize echo processing for the host block format.
     pub fn new(capture_rate: u32, render_rate: u32) -> Self {
         let capture = StreamConfig::new(capture_rate, 1);
         let render = StreamConfig::new(render_rate, 1);
@@ -26,12 +29,21 @@ impl EchoProcessor {
             render,
         }
     }
+    /// Feed the far-end playback reference into the echo canceller.
     pub fn render(&mut self, audio: &[f32]) -> Result<()> {
         let mut sink = vec![0.0; audio.len()];
         self.apm
             .process_render_f32_with_config(&[audio], &self.render, &self.render, &mut [&mut sink])
             .map_err(|e| anyhow!("AEC render: {e:?}"))
     }
+    /// Return 10 ms of mono 16 kHz PCM16 after cancelling the playback reference.
+    ///
+    /// `audio` is one capture block at the configured input rate. `delay_ms` measures
+    /// the age of the render reference and is clamped to AEC3's 0–500 ms range.
+    ///
+    /// # Errors
+    ///
+    /// The audio processor rejected the delay or could not process the capture block.
     pub fn capture(&mut self, audio: &[f32], delay_ms: i32) -> Result<[i16; 160]> {
         self.apm
             .set_stream_delay_ms(delay_ms.clamp(0, 500))

@@ -1,0 +1,35 @@
+"""Compose a registered text writer and an independently configured intent router."""
+
+from collections.abc import Callable
+from dataclasses import dataclass
+
+from xupon.bootstrap.providers import ReplyOptions
+from xupon.bootstrap.router import build_router
+from xupon.conversation.ports import StructuredReply
+from xupon.conversation.routing.coordinator import RouteCoordinator
+from xupon.conversation.routing.replies import RoutedAnswers, TextWriter
+from xupon.conversation.tools import ToolServices
+
+
+@dataclass(frozen=True)
+class WriterBinding:
+    """Bundle the text writer and structured-call capability used by routed replies."""
+    writer: TextWriter
+    project: str | None = None
+    structured_reply: StructuredReply | None = None
+
+
+def gemini_writer(options: ReplyOptions) -> WriterBinding:
+    """Construct a Gemini writer and its structured registration interpreter."""
+    from xupon.adapters.llm.gemini.text import GeminiTextWriter
+    writer = GeminiTextWriter(options.project, voice_enabled=options.voice_enabled)
+    return WriterBinding(writer, writer.project, writer.structured_reply)
+
+
+def routed_replies(options: ReplyOptions, build_writer: Callable[[ReplyOptions], WriterBinding]) -> RoutedAnswers:
+    """Combine the independent router, writer and tools for batch or streaming delivery."""
+    router = build_router(options.project, settings=options.settings)
+    binding = build_writer(options)
+    services = ToolServices(options.research, options.play_tv, options.weather, options.calendar)
+    return RoutedAnswers(RouteCoordinator(router), binding.writer, services, options.people,
+                         binding.project, binding.structured_reply)

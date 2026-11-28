@@ -1,0 +1,31 @@
+"""Build an isolated intent model with a capability-specific configuration."""
+
+from collections.abc import Callable, Mapping
+
+from xupon.bootstrap.providers import ProviderSettings, selected
+from xupon.conversation.routing.contracts import IntentRouter
+
+RouterFactory = Callable[[str | None, ProviderSettings], IntentRouter]
+
+
+def gemini_router(project: str | None, settings: ProviderSettings) -> IntentRouter:
+    """Construct the dedicated Vertex intent model with its own prompt context."""
+    from xupon.adapters.llm.gemini.answers import MODEL
+    if settings.llm == "gemini" and settings.router_model == MODEL:
+        raise ValueError("The router model must differ from the reply model")
+    from xupon.adapters.auth.google.credentials import get_google_auth
+    from xupon.adapters.auth.google.project import resolve_project
+    from xupon.adapters.intent_routing.gemini.client import VertexClient
+    from xupon.adapters.intent_routing.gemini.router import GeminiIntentRouter
+    from xupon.bootstrap.regional import regional
+    client = VertexClient(resolve_project(project), settings.router_model, get_google_auth())
+    return GeminiIntentRouter(client, regional().speech_language)
+
+
+def build_router(project: str | None, *, settings: ProviderSettings | None = None,
+                 factories: Mapping[str, RouterFactory] | None = None) -> IntentRouter:
+    """Resolve the configured intent provider and the route-history budget."""
+    config = settings if settings is not None else ProviderSettings.load()
+    registry = factories if factories is not None else {"gemini": gemini_router}
+    factory = selected(registry, config.router, "intent router")
+    return factory(project, config)

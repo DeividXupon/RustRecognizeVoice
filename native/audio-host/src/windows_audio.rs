@@ -1,3 +1,5 @@
+//! Capture, cancel echo and acknowledge physical playback through the active Windows endpoints.
+
 use crate::{
     dsp::EchoProcessor,
     protocol::{self, Command, Input, Output},
@@ -28,9 +30,11 @@ use windows::{
     core::{Interface, PCWSTR, PWSTR, implement},
 };
 
+/// Signal endpoint changes from the Windows notification callback to the host loop.
 #[implement(IMMNotificationClient)]
 struct Notifications(Sender<()>);
 impl IMMNotificationClient_Impl for Notifications_Impl {
+    /// Notify the host to recheck the default endpoint.
     fn OnDefaultDeviceChanged(
         &self,
         _flow: EDataFlow,
@@ -42,6 +46,7 @@ impl IMMNotificationClient_Impl for Notifications_Impl {
         }
         Ok(())
     }
+    /// Wake device recovery when Windows reports a changed device state.
     fn OnDeviceStateChanged(
         &self,
         _id: &PCWSTR,
@@ -50,14 +55,17 @@ impl IMMNotificationClient_Impl for Notifications_Impl {
         let _ = self.0.try_send(());
         Ok(())
     }
+    /// Notify the host that device inventory may have changed.
     fn OnDeviceAdded(&self, _id: &PCWSTR) -> windows::core::Result<()> {
         let _ = self.0.try_send(());
         Ok(())
     }
+    /// Wake the host so it can reselect a usable capture or render device.
     fn OnDeviceRemoved(&self, _id: &PCWSTR) -> windows::core::Result<()> {
         let _ = self.0.try_send(());
         Ok(())
     }
+    /// Ignore metadata-only changes. Endpoint and default-device callbacks handle recovery.
     fn OnPropertyValueChanged(
         &self,
         _id: &PCWSTR,
@@ -66,14 +74,17 @@ impl IMMNotificationClient_Impl for Notifications_Impl {
         Ok(())
     }
 }
+/// Copy a Windows-owned device string and release the original allocation.
 fn owned_string(value: PWSTR) -> Result<String> {
     let result = unsafe { value.to_string() };
     unsafe { CoTaskMemFree(Some(value.0.cast())) };
     Ok(result?)
 }
+/// Read the stable endpoint ID used to detect replacement of the active device.
 fn device_id(device: &IMMDevice) -> Result<String> {
     owned_string(unsafe { device.GetId()? })
 }
+/// Read a user-facing endpoint label for worker device events.
 fn device_name(device: &IMMDevice) -> Result<String> {
     unsafe {
         let store = device.OpenPropertyStore(STGM_READ)?;
@@ -83,6 +94,7 @@ fn device_name(device: &IMMDevice) -> Result<String> {
         owned_string(name?)
     }
 }
+/// Negotiated channel layout and sample representation used by the WASAPI stream.
 #[derive(Clone, Copy)]
 struct Format {
     rate: u32,
@@ -91,6 +103,7 @@ struct Format {
     float: bool,
     block: usize,
 }
+/// Own an initialized WASAPI client and its negotiated device format.
 struct Stream {
     client: IAudioClient,
     event: HANDLE,
@@ -99,6 +112,7 @@ struct Stream {
     raw: bool,
 }
 impl Stream {
+    /// Open a shared capture or render client, optionally capturing the output loopback.
     fn open(device: &IMMDevice, capture: bool, loopback: bool) -> Result<Self> {
         unsafe {
             let client: IAudioClient = device.Activate(CLSCTX_ALL, None)?;
@@ -134,12 +148,12 @@ impl Stream {
             };
             ensure!(
                 format.rate.is_multiple_of(100) && (8000..=192000).contains(&format.rate),
-                "Taxa do dispositivo não suportada: {}",
+                "Unsupported device sample rate: {}",
                 format.rate
             );
             ensure!(
                 format.channels > 0 && format.channels <= 8 && matches!(format.bits, 16 | 24 | 32),
-                "Formato de áudio não suportado"
+                "Unsupported audio format"
             );
             let flags = AUDCLNT_STREAMFLAGS_EVENTCALLBACK
                 | if loopback {
@@ -174,6 +188,7 @@ impl Stream {
     }
 }
 impl Drop for Stream {
+    /// Stop the WASAPI client when its stream is released.
     fn drop(&mut self) {
         unsafe {
             let _ = self.client.Stop();
@@ -182,6 +197,7 @@ impl Drop for Stream {
     }
 }
 
+/// Resample endpoint packets and assemble timestamped microphone or loopback frames.
 struct Capture {
     stream: Stream,
     reader: IAudioCaptureClient,
@@ -190,6 +206,7 @@ struct Capture {
     valid_timestamp: bool,
 }
 impl Capture {
+    /// Bind the chosen input or loopback endpoint and initialize its frame buffers.
     fn new(device: &IMMDevice, loopback: bool) -> Result<Self> {
         let stream = Stream::open(device, true, loopback)?;
         let reader = unsafe { stream.client.GetService()? };
@@ -201,6 +218,7 @@ impl Capture {
             valid_timestamp: false,
         })
     }
+    /// Drain available device packets and record discontinuities or new samples.
     fn poll(&mut self) -> Result<bool> {
         let mut gap = false;
         unsafe {
@@ -258,6 +276,7 @@ impl Capture {
         }
         Ok(gap)
     }
+    /// Emit the next complete frame together with its capture timestamp.
     fn frame(&mut self) -> Option<(u64, Vec<f32>)> {
         let count = self.stream.format.rate as usize / 100;
         if self.samples.len() < count {
@@ -268,12 +287,14 @@ impl Capture {
         Some((qpc, self.samples.drain(..count).collect()))
     }
 }
+/// Relate submitted audio to device playback position for progress acknowledgement.
 struct Span {
     start: u64,
     end: u64,
     source_start: u64,
     source_frames: u64,
 }
+/// Track accepted, submitted and physically played samples for one worker output ID.
 struct Turn {
     id: u64,
     pcm: VecDeque<f32>,
@@ -287,6 +308,7 @@ struct Turn {
     flush: bool,
     last_report: Instant,
 }
+/// Convert worker PCM to the endpoint format and track its physical playhead.
 struct Renderer {
     stream: Stream,
     writer: IAudioRenderClient,
@@ -300,6 +322,7 @@ struct Renderer {
     resampler: PushResampler<f32>,
 }
 impl Renderer {
+    /// Open the render endpoint and initialize playback accounting and diagnostic mode.
     fn new(device: &IMMDevice, diagnostic_silence: bool) -> Result<Self> {
         let stream = Stream::open(device, false, false)?;
         let writer = unsafe { stream.client.GetService()? };
@@ -320,6 +343,7 @@ impl Renderer {
             resampler,
         })
     }
+    /// Discard pending audio and report the last known position of the active output turn.
     fn cancel(&mut self, out: &Output) -> Result<()> {
         if let Some(turn) = self.turn.take() {
             out.event(json!({"event":"cancelled","turn_id":turn.id,"played_frames":turn.played}));
@@ -333,6 +357,7 @@ impl Renderer {
         self.resampler = PushResampler::new(240, self.stream.format.rate as usize / 100, 1);
         Ok(())
     }
+    /// Replace any prior turn and reset frame accounting for the supplied output ID.
     fn begin(&mut self, id: u64, out: &Output) -> Result<()> {
         self.cancel(out)?;
         unsafe {
@@ -340,7 +365,7 @@ impl Renderer {
                 && (self.volume.GetMute()?.as_bool()
                     || self.volume.GetMasterVolumeLevelScalar()? == 0.0)
             {
-                out.event(json!({"event":"error","turn_id":id,"message":format!("Saída padrão do Windows está muda ou com volume zero: {}", self.name)}));
+                out.event(json!({"event":"error","turn_id":id,"message_code":"output_muted","device":self.name,"message":format!("The default Windows output is muted or at zero volume: {}", self.name)}));
                 return Ok(());
             }
         }
@@ -359,6 +384,7 @@ impl Renderer {
         });
         Ok(())
     }
+    /// Append PCM only when its turn ID still owns the render endpoint.
     fn feed(&mut self, id: u64, pcm: Vec<i16>, out: &Output) {
         if let Some(turn) = self.turn.as_mut()
             && turn.id == id
@@ -366,7 +392,7 @@ impl Renderer {
         {
             if turn.received - turn.played + pcm.len() as u64 > 72000 {
                 out.event(
-                    json!({"event":"error","turn_id":id,"message":"Fila de saída excedida."}),
+                    json!({"event":"error","turn_id":id,"message_code":"output_overflow","message":"Output queue overflow."}),
                 );
                 self.turn = None;
                 return;
@@ -375,6 +401,7 @@ impl Renderer {
             turn.pcm.extend(pcm.into_iter().map(|s| s as f32 / 32768.0));
         }
     }
+    /// Mark the owning turn complete after its remaining frames drain.
     fn finish(&mut self, id: u64) {
         if let Some(turn) = self.turn.as_mut()
             && turn.id == id
@@ -382,6 +409,7 @@ impl Renderer {
             turn.finished = true;
         }
     }
+    /// Write available render frames and publish physical progress or completion.
     fn poll(&mut self, out: &Output) -> Result<()> {
         let format = self.stream.format;
         let block = format.rate as usize / 100;
@@ -483,6 +511,7 @@ impl Renderer {
         Ok(())
     }
 }
+/// Couple microphone, loopback reference, echo cancellation and output for one device generation.
 struct Session {
     input: Capture,
     reference: Capture,
@@ -498,6 +527,7 @@ struct Session {
     sequence: u64,
 }
 impl Session {
+    /// Open the active default endpoints and prepare capture, render and echo state.
     fn open(enumerator: &IMMDeviceEnumerator, diagnostic_silence: bool) -> Result<Self> {
         let input_device = unsafe { enumerator.GetDefaultAudioEndpoint(eCapture, eConsole)? };
         let output_device = unsafe { enumerator.GetDefaultAudioEndpoint(eRender, eConsole)? };
@@ -526,6 +556,7 @@ impl Session {
         }
         Ok(result)
     }
+    /// Move audio and events between the active devices and the worker for this generation.
     fn poll(&mut self, out: &Output, generation: u64) -> Result<()> {
         self.output.poll(out)?;
         let ref_gap = self.reference.poll()?;
@@ -539,7 +570,7 @@ impl Session {
             self.aec_ready = false;
             out.event(json!({"event":"aec","ready":false}));
             if mic_gap {
-                out.event(json!({"event":"capture_gap","message":"Descontinuidade do dispositivo de entrada.","discard_through_sequence":self.sequence}));
+                out.event(json!({"event":"capture_gap","message_code":"capture_gap","message":"The input device reported an audio discontinuity.","discard_through_sequence":self.sequence}));
             }
         }
         while let Some((qpc, frame)) = self.reference.frame() {
@@ -559,12 +590,13 @@ impl Session {
             self.sequence += 1;
             if !out.capture(generation, self.sequence, qpc, &cleaned) {
                 out.event(
-                    json!({"event":"capture_gap","message":"Consumidor de captura atrasado.","discard_through_sequence":self.sequence}),
+                    json!({"event":"capture_gap","message_code":"capture_backlog","message":"Capture consumer fell behind.","discard_through_sequence":self.sequence}),
                 );
             }
         }
         Ok(())
     }
+    /// Compare current default endpoint IDs with the IDs held by this session.
     fn endpoints_changed(&self, e: &IMMDeviceEnumerator) -> bool {
         let current = || -> Result<(String, String)> {
             Ok((
@@ -575,6 +607,7 @@ impl Session {
         current().map_or(true, |(i, o)| i != self.input_id || o != self.output_id)
     }
 }
+/// Own COM initialization, endpoint recovery, worker commands and the host event loop.
 pub fn run() -> Result<()> {
     let diagnostic_silence = match std::env::args().nth(1) {
         None => false,
@@ -626,7 +659,7 @@ pub fn run() -> Result<()> {
                 let _ = old.output.cancel(&out);
             }
             generation += 1;
-            out.event(json!({"event":"device_changed","generation":generation,"waiting":true,"aec_ready":false,"message":"Reconectando aos dispositivos padrão do Windows."}));
+            out.event(json!({"event":"device_changed","generation":generation,"waiting":true,"aec_ready":false,"message_code":"devices_reconnecting","message":"Reconnecting to default Windows devices."}));
             next_retry = Instant::now();
         }
         if session.is_none() && Instant::now() >= next_retry {
@@ -641,7 +674,7 @@ pub fn run() -> Result<()> {
                     eprintln!("Audio devices: {e:#}");
                     if !announced {
                         generation += 1;
-                        out.event(json!({"event":"ready","generation":generation,"waiting":true,"aec_ready":false,"message":"Aguardando dispositivos padrão de áudio do Windows."}));
+                        out.event(json!({"event":"ready","generation":generation,"waiting":true,"aec_ready":false,"message_code":"devices_waiting","message":"Waiting for the default Windows audio devices."}));
                         announced = true;
                     }
                     next_retry = Instant::now() + Duration::from_millis(500);
@@ -688,22 +721,22 @@ pub fn run() -> Result<()> {
                     eprintln!("Audio command: {e:#}");
                     let id = s.output.turn.take().map(|t| t.id).or(command_id);
                     if let Some(id) = id {
-                        out.event(json!({"event":"error","turn_id":id,"message":"Falha na saída Windows."}));
+                        out.event(json!({"event":"error","turn_id":id,"message_code":"output_failed","message":"Windows audio output failed."}));
                     }
                 }
             } else if let Input::Control(Command::Begin { turn_id }) = message {
-                out.event(json!({"event":"error","turn_id":turn_id,"message":"Saída padrão do Windows indisponível."}));
+                out.event(json!({"event":"error","turn_id":turn_id,"message_code":"output_unavailable","message":"The default Windows audio output is unavailable."}));
             }
         }
         if let Some(s) = session.as_mut() {
             if let Err(e) = s.poll(&out, generation) {
                 eprintln!("Audio recovery: {e:#}");
                 if let Some(turn) = s.output.turn.take() {
-                    out.event(json!({"event":"error","turn_id":turn.id,"message":"O dispositivo de áudio desconectou."}));
+                    out.event(json!({"event":"error","turn_id":turn.id,"message_code":"device_lost","message":"The audio device disconnected."}));
                 }
                 session = None;
                 generation += 1;
-                out.event(json!({"event":"device_changed","generation":generation,"waiting":true,"aec_ready":false,"message":"Reconectando o áudio Windows."}));
+                out.event(json!({"event":"device_changed","generation":generation,"waiting":true,"aec_ready":false,"message_code":"audio_reconnecting","message":"Reconnecting Windows audio."}));
                 next_retry = Instant::now() + Duration::from_millis(500);
             } else {
                 unsafe {

@@ -1,0 +1,20 @@
+#!/bin/sh
+# Refresh the local navigation artifacts after Git records the commit.
+
+xupon_index_status=0
+
+if command -v repomix >/dev/null 2>&1; then
+    repomix --compress || xupon_index_status=1
+elif command -v bun >/dev/null 2>&1; then
+    bun x --bun repomix --compress || xupon_index_status=1
+else
+    npx --yes repomix --compress || xupon_index_status=1
+fi
+
+# Attempt semantic indexing even if generating the overview failed.
+ccc index || xupon_index_status=1
+
+if [ "$xupon_index_status" -ne 0 ]; then
+    printf '%s\n' 'Xupon: commit saved. One or more code indexes could not be refreshed.' >&2
+fi
+exit "$xupon_index_status"

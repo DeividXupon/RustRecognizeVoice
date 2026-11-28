@@ -1,0 +1,7 @@
+{
+  "stt": "elevenlabs",
+  "llm": "gemini",
+  "router": "gemini",
+  "router_model": "gemini-3.5-flash-lite",
+  "tts": "elevenlabs"
+}

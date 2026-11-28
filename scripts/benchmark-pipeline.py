@@ -1,28 +1,41 @@
 #!/usr/bin/env python3
-"""Compara entrega de áudio legacy/streaming, sem microfone nem reprodução.
+"""Measure writer-to-audio delivery for the Gemini and ElevenLabs transports.
 
-Sem --live é apenas uma prévia. --live usa os provedores pagos configurados.
-Cada pergunta é enviada uma vez por arquitetura; não há retries automáticos.
+The preview lists questions and projected requests. --live sends each question once
+per transport using the configured accounts. Use evaluate-routing.py for routed turns.
 """
+
+from __future__ import annotations
+
+from typing import TYPE_CHECKING, Literal, TypedDict
+
+if TYPE_CHECKING:
+    from xupon.adapters.tts.elevenlabs.streaming import ElevenStreamingVoice
+    from xupon.adapters.llm.gemini.text import GeminiTextWriter
+    from xupon.adapters.llm.gemini.answers import GoogleAnswers
+    from xupon.adapters.tts.elevenlabs.voice import ElevenLabsVoice
 
 import argparse
 import asyncio
-from contextlib import aclosing
-from datetime import datetime, timezone
 import hashlib
 import io
 import json
-from pathlib import Path
+import os
 import statistics
 import sys
 import threading
 import time
 import wave
+from collections.abc import AsyncGenerator, Sequence
+from contextlib import aclosing
+from datetime import datetime, timezone
+from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT / "python"))
+CHECKOUT = Path(__file__).resolve().parents[1]
+ROOT = Path(os.environ.get("XUPON_ROOT") or CHECKOUT).expanduser().resolve()
+sys.path.insert(0, str(CHECKOUT / "backend"))
 
-QUESTIONS = (
+PORTUGUESE_QUESTIONS = (
     "Quanto é dois mais três?",
     "Qual é a capital do Brasil?",
     "Quantos lados tem um triângulo?",
@@ -56,7 +69,81 @@ QUESTIONS = (
 )
 
 
-def percentile(values, fraction):
+ENGLISH_QUESTIONS = (
+    "What is two plus three?", "What is the capital of Brazil?", "How many sides does a triangle have?",
+    "What does CPU stand for?", "What is nine times seven?", "Which planet is known as the red planet?",
+    "How many centimeters are in a meter?", "What is the opposite of hot?", "What is a variable in programming?",
+    "What is one hundred divided by four?", "What is the capital of France?", "How many days are in a week?",
+    "What is a code comment for?", "What is fifteen minus six?", "What is the largest ocean on Earth?",
+    "What does a function do in programming?", "How many seconds are in a minute?", "What is half of eighty?",
+    "What is the plural of animal?", "What does HTML stand for?", "What is six squared?",
+    "What is Earth's natural satellite?", "What is a software test for?", "How many months are in a year?",
+    "What is eighteen plus twenty-two?", "What is the opposite of entering?", "What is a list in programming?",
+    "What is fifty percent of two hundred?", "What is the capital of Portugal?", "What is a software bug?",
+)
+
+
+def questions() -> tuple[tuple[str, ...], str]:
+    """Select bounded prompts and the response-length instruction for the configured speech language."""
+    from xupon.bootstrap.regional import regional
+    if regional().speech_catalog == "pt-BR":
+        return PORTUGUESE_QUESTIONS, "Responda em no máximo uma frase curta."
+    return ENGLISH_QUESTIONS, "Answer in one short sentence."
+
+
+class Measurement(TypedDict, total=False):
+    """A successful timing record or a failed attempt. Durations use the units named in each key."""
+
+    ok: bool
+    first_text_ms: float
+    first_audio_delivery_ms: float
+    complete_ms: float
+    audio_duration_s: float
+    answer_characters: int
+    answer: str
+    audio_file: str
+    audio_bytes: int
+    audio_chunks: int
+    transport: str
+    usage: dict[str, int]
+    fallback_reason: str
+    error: str
+    error_type: str
+
+
+class Case(TypedDict, total=False):
+    """One question with its two independently recorded delivery modes."""
+
+    order: tuple[str, str]
+    index: int
+    question: str
+    legacy: Measurement
+    streaming: Measurement
+
+
+class Report(TypedDict, total=False):
+    """Incremental benchmark file with configuration, paired measurements and summary."""
+
+    started_at: str
+    finished_at: str
+    requested_pairs: int
+    status: str
+    metric: str
+    exclusions: list[str]
+    order: str
+    concurrency: str
+    project: str
+    llm_model: str
+    voice: dict[str, object]
+    voice_fingerprint: str
+    auth_source: str
+    auth_warmup_ms: float
+    cases: list[Case]
+    summary: dict[str, object]
+
+
+def percentile(values: Sequence[float], fraction: float) -> float:
+    """Interpolate a percentile from the ordered measurements at a fraction between zero and one."""
     values = sorted(values)
     index = (len(values) - 1) * fraction
     low = int(index)
@@ -64,9 +151,10 @@ def percentile(values, fraction):
     return values[low] + (values[high] - values[low]) * (index - low)
 
 
-def summarize(rows):
+def summarize(rows: Sequence[Case]) -> dict[str, object]:
+    """Compute paired latency statistics only for cases that completed in both modes."""
     pairs = [row for row in rows if row.get("legacy", {}).get("ok") and row.get("streaming", {}).get("ok")]
-    result = {"complete_pairs": len(pairs)}
+    result: dict[str, object] = {"complete_pairs": len(pairs)}
     for mode in ("legacy", "streaming"):
         values = [row[mode]["first_audio_delivery_ms"] for row in pairs]
         if values:
@@ -84,7 +172,8 @@ def summarize(rows):
     return result
 
 
-def write_report(path, report):
+def write_report(path: Path, report: Report) -> None:
+    """Recompute the paired summary and atomically replace the incremental benchmark report."""
     path.parent.mkdir(parents=True, exist_ok=True)
     report["summary"] = summarize(report["cases"])
     temporary = path.with_suffix(path.suffix + ".tmp")
@@ -92,17 +181,19 @@ def write_report(path, report):
     temporary.replace(path)
 
 
-def safe_error(error):
-    from answers import AnswerError
-    from cloud_auth import CloudAuthError
-    from tts import VoiceError
+def safe_error(error: Exception) -> str:
+    """Keep only locally authored provider errors in the report."""
+    from xupon.adapters.auth.google.credentials import CloudAuthError
+    from xupon.conversation.ports import AnswerError
+    from xupon.voice_interaction.speech_output.ports import VoiceError
     if isinstance(error, (AnswerError, CloudAuthError, VoiceError)):
         return str(error)
-    return "Falha no benchmark. Nenhuma requisição foi repetida."
+    return "Benchmark failed. Requests are sent once."
 
 
-async def legacy_case(question, answers, voice):
-    from reactions import prepare_speech
+async def legacy_case(question: str, answers: GoogleAnswers, voice: ElevenLabsVoice) -> tuple[Measurement, bytes]:
+    """Measure complete batch delivery and return the heard text, timings and WAV bytes."""
+    from xupon.voice_interaction.speech_output.reactions import prepare_speech
     started = time.monotonic()
     text, _ = await asyncio.to_thread(answers.generate, question, threading.Event())
     text_at = time.monotonic()
@@ -118,19 +209,21 @@ async def legacy_case(question, answers, voice):
                 transport="http-complete-wav"), audio
 
 
-async def streaming_case(question, answers, voice):
-    from reactions import IncrementalSpeechParser
+async def streaming_case(question: str, answers: GeminiTextWriter, voice: ElevenStreamingVoice) -> tuple[Measurement, bytes]:
+    """Measure first text, first PCM and stream completion while collecting a comparable WAV."""
+    from xupon.voice_interaction.speech_output.reactions import IncrementalSpeechParser
     parser = IncrementalSpeechParser()
     started = time.monotonic()
     first_text = first_audio = None
     chunks = 0
     pcm = bytearray()
-    text_queue = asyncio.Queue(maxsize=64)
+    text_queue: asyncio.Queue[str | None] = asyncio.Queue(maxsize=64)
 
-    async def generate():
+    async def generate() -> None:
+        """Produce synthesis-ready fragments and signal text completion unless the producer was cancelled."""
         nonlocal first_text
         try:
-            async with aclosing(answers.stream(question, ())) as stream:
+            async with aclosing(answers.write(question, ())) as stream:
                 async for delta in stream:
                     if first_text is None:
                         first_text = time.monotonic()
@@ -141,10 +234,11 @@ async def streaming_case(question, answers, voice):
             if speech:
                 await text_queue.put(speech)
         finally:
-            if not asyncio.current_task().cancelling():
+            if (task := asyncio.current_task()) is not None and not task.cancelling():
                 await text_queue.put(None)
 
-    async def text_stream():
+    async def text_stream() -> AsyncGenerator[str, None]:
+        """Yield queued fragments until generation signals the end of the reply."""
         while True:
             text = await text_queue.get()
             if text is None:
@@ -178,11 +272,13 @@ async def streaming_case(question, answers, voice):
         await asyncio.gather(producer, return_exceptions=True)
 
 
-async def run(args):
-    from answers import GoogleAnswers, MODEL
-    from cloud_auth import get_google_auth
-    from streaming import ElevenStreamingVoice, GoogleStreamingAnswers
-    from tts import ElevenLabsVoice, load_voice_config
+async def run(args: argparse.Namespace) -> int:
+    """Run alternating batch and streaming pairs and persist each attempt before advancing."""
+    from xupon.adapters.auth.google.credentials import get_google_auth
+    from xupon.adapters.llm.gemini.answers import MODEL, GoogleAnswers
+    from xupon.adapters.llm.gemini.text import GeminiTextWriter
+    from xupon.adapters.tts.elevenlabs.streaming import ElevenStreamingVoice
+    from xupon.adapters.tts.elevenlabs.voice import ElevenLabsVoice, load_voice_config
     voice_config = load_voice_config()
     auth = get_google_auth()
     warmup = time.monotonic()
@@ -190,30 +286,32 @@ async def run(args):
     warmup_ms = round((time.monotonic() - warmup) * 1000, 2)
     legacy_answers = GoogleAnswers()
     legacy_voice = ElevenLabsVoice()
-    streaming_answers = GoogleStreamingAnswers(legacy_answers.project, auth=auth)
+    streaming_answers = GeminiTextWriter(legacy_answers.project, auth=auth)
     streaming_voice = ElevenStreamingVoice()
-    profile = {key: voice_config[key] for key in ("provider", "voice_id", "model", "language_code", "stability", "base_direction")}
+    profile: dict[str, object] = {key: value for key, value in voice_config.items()
+                                  if key in {"provider", "voice_id", "model", "language_code", "stability", "base_direction"}}
     stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
     output = Path(args.output) if args.output else ROOT / "logs" / f"benchmark-pipeline-{stamp}.json"
     if output.exists():
-        raise RuntimeError("O arquivo de saída já existe; use um caminho novo.")
-    report = dict(
+        raise RuntimeError("The output file already exists. Choose a new path.")
+    report: Report = dict(
         started_at=datetime.now(timezone.utc).isoformat(), requested_pairs=args.count, status="running",
         metric="Audio delivery to client, not audible output or end-to-end speech latency",
-        exclusions=["microphone", "STT", "endpoint detection", "native player", "presets", "history"],
+        exclusions=["microphone", "STT", "endpoint detection", "intent routing", "tools", "native player", "presets", "history"],
         order="alternating legacy/streaming first for each pair", concurrency="one architecture at a time",
         project=legacy_answers.project, llm_model=MODEL, voice=profile,
         voice_fingerprint=hashlib.sha256(json.dumps(profile, sort_keys=True).encode()).hexdigest(),
         auth_source=auth.source, auth_warmup_ms=warmup_ms, cases=[],
     )
     write_report(output, report)
-    print(f"Benchmark ao vivo: {args.count} pares; arquivo {output}", flush=True)
+    print(f"Live benchmark for {args.count} pairs. Output: {output}", flush=True)
     try:
-        for index, question in enumerate(QUESTIONS[:args.count], 1):
-            prompt = question + " Responda em no máximo uma frase curta."
-            row = {"index": index, "question": question}
+        prompts, instruction = questions()
+        for index, question in enumerate(prompts[:args.count], 1):
+            prompt = f"{question} {instruction}"
+            row: Case = {"index": index, "question": question}
             report["cases"].append(row)
-            modes = ("legacy", "streaming") if index % 2 else ("streaming", "legacy")
+            modes: tuple[Literal["legacy", "streaming"], Literal["legacy", "streaming"]] = ("legacy", "streaming") if index % 2 else ("streaming", "legacy")
             row["order"] = modes
             for mode in modes:
                 try:
@@ -230,17 +328,17 @@ async def run(args):
                     row[mode] = dict(ok=False, error=safe_error(error), error_type=type(error).__name__)
                     report["status"] = "stopped_on_error"
                     write_report(output, report)
-                    print(f"Interrompido no par {index}, {mode}: {row[mode]['error']}", flush=True)
+                    print(f"Stopped at pair {index}, {mode}: {row[mode]['error']}", flush=True)
                     return 1
                 write_report(output, report)
             if index == 1 or index % 5 == 0 or index == args.count:
-                print(f"{index}/{args.count} pares: último legacy {row['legacy']['first_audio_delivery_ms']:.0f}ms; "
+                print(f"{index}/{args.count} pairs: latest legacy {row['legacy']['first_audio_delivery_ms']:.0f}ms; "
                       f"streaming {row['streaming']['first_audio_delivery_ms']:.0f}ms", flush=True)
         report["status"] = "complete"
         report["finished_at"] = datetime.now(timezone.utc).isoformat()
         write_report(output, report)
         print(json.dumps(report["summary"], ensure_ascii=False, indent=2), flush=True)
-        print(f"Resultado: {output}", flush=True)
+        print(f"Result: {output}", flush=True)
         return 0
     finally:
         await streaming_answers.aclose()
@@ -248,27 +346,27 @@ async def run(args):
         auth.close()
 
 
-def main():
-    import os
+def main() -> int:
+    """Parse explicit live-run options and return a process status for success, cancellation or failure."""
     os.chdir(ROOT)
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--count", type=int, default=30, choices=range(1, 31), metavar="1..30")
-    parser.add_argument("--live", action="store_true", help="Envia pedidos reais aos provedores pagos configurados")
-    parser.add_argument("--output", help="JSON de resultados (precisa ser um caminho novo)")
+    parser.add_argument("--live", action="store_true", help="Send live requests using the configured paid providers")
+    parser.add_argument("--output", help="Write JSON results to a new path")
     parser.add_argument("--save-audio", type=int, default=0, choices=range(0, 4), metavar="0..3",
-                        help="Salva WAVs dos primeiros N pares; nunca os reproduz")
+                        help="Save WAVs for the first N pairs")
     args = parser.parse_args()
     if not args.live:
         print(json.dumps(dict(dry_run=True, pairs=args.count, llm_requests=args.count * 2,
                               tts_turns=args.count * 2, audio_playback=False,
-                              questions=list(QUESTIONS[:args.count]),
+                              questions=list(questions()[0][:args.count]),
                               run=".venv/bin/python scripts/benchmark-pipeline.py --count 30 --live"),
                          ensure_ascii=False, indent=2))
         return 0
     try:
         return asyncio.run(run(args))
     except KeyboardInterrupt:
-        print("Benchmark interrompido; resultados já concluídos permanecem no JSON.", file=sys.stderr)
+        print("Benchmark interrupted. Completed results were saved to the JSON file.", file=sys.stderr)
         return 130
     except Exception as error:
         print(safe_error(error), file=sys.stderr)

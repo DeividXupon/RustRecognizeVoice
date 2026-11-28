@@ -1,0 +1,40 @@
+"""Ordered PCM capture and recognition notifications at the STT boundary."""
+
+from collections.abc import Callable
+from typing import Literal, NotRequired, Protocol, TypedDict
+
+
+class RecognitionEvent(TypedDict):
+    """Progress, transcript or failure delivered by a recognizer for a single utterance."""
+    kind: Literal["streaming", "partial", "endpoint", "done", "error"]
+    text: NotRequired[str]
+    word_end_ms: NotRequired[int]
+    result_end_ms: NotRequired[int]
+    message: NotRequired[str]
+
+
+class RecognitionStream(Protocol):
+    """Accept ordered mono PCM16 and expose separate finish and cancellation semantics."""
+    def send(self, pcm: bytes) -> None:
+        """Queue the next captured PCM block, preserving its order."""
+        ...
+    def finish(self) -> None:
+        """Drain accepted audio and request a final transcript."""
+        ...
+    def cancel(self) -> None:
+        """Abandon this utterance and suppress obsolete callbacks."""
+        ...
+
+
+class SpeechRecognizer(Protocol):
+    """Create independent recognition streams for the configured provider."""
+    provider: str
+    model: str
+    smart_turn: bool
+
+    def open_stream(self, callback: Callable[[RecognitionEvent], None]) -> RecognitionStream:
+        """Start one utterance and report its progress through the supplied callback."""
+        ...
+    def close(self) -> None:
+        """Release all recognition resources owned by this instance."""
+        ...

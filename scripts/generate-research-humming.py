@@ -1,24 +1,30 @@
 #!/usr/bin/env python3
-"""Gera cantarolares locais com a voz do Xupon e mistura à digitação em loop."""
+"""Generate local humming clips and mix them with the keyboard loop."""
+
+from __future__ import annotations
 
 import hashlib
 import io
 import json
 import math
 import os
-from pathlib import Path
 import sys
 import threading
 import wave
+from collections.abc import Mapping
+from pathlib import Path
 
 import numpy as np
+from numpy.typing import NDArray
 
-ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT / "python"))
-from tts import ElevenLabsVoice, load_voice_config, validate_wav
-from waiting_audio import cached_clip, fingerprint, load_settings
+CHECKOUT = Path(__file__).resolve().parents[1]
+ROOT = Path(os.environ.get("XUPON_ROOT") or CHECKOUT).expanduser().resolve()
+sys.path.insert(0, str(CHECKOUT / "backend"))
+from xupon.adapters.tts.elevenlabs.voice import ElevenLabsVoice, load_voice_config
+from xupon.voice_interaction.speech_output.audio import validate_wav
+from xupon.voice_interaction.speech_output.waiting_audio import Preset, cached_clip, fingerprint, load_settings
 
-HUMS = [
+HUMS: list[Preset] = [
     {"id": "research-humming-01", "label": "Cantarolar suave",
      "script": "[humming softly with closed lips, a playful original wordless melody, no instruments] Mmm-mm-mmm... mm-mmm... mmm."},
     {"id": "research-humming-02", "label": "Cantarolar distraído",
@@ -26,19 +32,22 @@ HUMS = [
 ]
 
 
-def save_manifest(path, data):
+def save_manifest(path: Path, data: Mapping[str, object]) -> None:
+    """Publish the updated clip manifest atomically beside the generated files."""
     temporary = path.with_suffix(".tmp")
     temporary.write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\n")
     temporary.replace(path)
 
 
-def samples(audio):
+def samples(audio: bytes) -> NDArray[np.float32]:
+    """Validate a mono 24 kHz WAV before decoding normalized mixing samples."""
     validate_wav(audio)
     with wave.open(io.BytesIO(audio), "rb") as source:
         return np.frombuffer(source.readframes(source.getnframes()), "<i2").astype(np.float32) / 32768
 
 
-def main():
+def main() -> None:
+    """Generate reusable humming takes and mix them with the verified keyboard loop."""
     os.chdir(ROOT)
     config = load_settings()
     voice = load_voice_config()
@@ -49,7 +58,7 @@ def main():
     typing = typing_path.read_bytes()
     typing_hash = hashlib.sha256(typing).hexdigest()
     if typing_hash != manifest.get("research-typing", {}).get("sha256"):
-        raise ValueError("Prepare a digitação: .venv/bin/python scripts/download-research-typing.py")
+        raise ValueError("Prepare the keyboard track: .venv/bin/python scripts/download-research-typing.py")
     api = ElevenLabsVoice()
     takes = []
     for preset in HUMS:
@@ -71,15 +80,14 @@ def main():
             }
             save_manifest(manifest_path, manifest)
         take = samples(audio)
-        # Reduz o cantarolar para não competir com a resposta e suaviza as
-        # entradas/saídas de cada tomada, mantendo o teclado contínuo.
+        # Attenuate the humming under the answer and fade each take over the continuous keyboard track.
         rms = math.sqrt(float(np.mean(take * take)))
         take *= min(1.0, 10 ** (-31 / 20) / max(rms, 1e-6))
         fade = min(6000, len(take) // 2)
         take[:fade] *= np.linspace(0, 1, fade)
         take[-fade:] *= np.linspace(1, 0, fade)
         takes.append(take)
-        print(f"Pronto: {preset['label']} ({len(take) / 24000:.2f} s)", flush=True)
+        print(f"Ready: {preset['label']} ({len(take) / 24000:.2f} s)", flush=True)
 
     keyboard = samples(typing)
     cycles = max(2, math.ceil((sum(map(len, takes)) + 24000) / len(keyboard)))
@@ -115,7 +123,7 @@ def main():
         "duration_s": round(len(mix) / 24000, 3), "sample_rate": 24000, "channels": 1,
     }
     save_manifest(manifest_path, manifest)
-    print(f"Mistura local pronta: {path} ({len(mix) / 24000:.2f} s)")
+    print(f"Local mix ready: {path} ({len(mix) / 24000:.2f} s)")
 
 
 if __name__ == "__main__":

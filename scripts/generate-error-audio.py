@@ -1,39 +1,60 @@
 #!/usr/bin/env python3
-"""Gera uma única vez o aviso, com outra voz masculina jovem em pt-BR."""
+"""Generate the localized service announcement using the configured TTS voice."""
+
 import hashlib
 import json
 import os
-from pathlib import Path
 import sys
+import tempfile
 import threading
+from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT / "python"))
+CHECKOUT = Path(__file__).resolve().parents[1]
+ROOT = Path(os.environ.get("XUPON_ROOT") or CHECKOUT).expanduser().resolve()
+sys.path.insert(0, str(CHECKOUT / "backend"))
 
-from error_audio import DIRECTORY, TEXT, VOICE_ID, load_error_clip
-from tts import ElevenLabsVoice, VoiceError, load_voice_config
+from xupon.adapters.tts.elevenlabs.voice import ElevenLabsVoice, load_voice_config
+from xupon.bootstrap.regional import message, regional
+from xupon.voice_interaction.speech_output.audio import validate_wav
+from xupon.voice_interaction.speech_output.error_audio import clip_directory, load_error_clip
+from xupon.voice_interaction.speech_output.ports import VoiceError
 
 
-def main():
+def write_atomic(path: Path, content: bytes) -> None:
+    """Replace the destination only after a complete generated clip is available."""
+    descriptor, filename = tempfile.mkstemp(dir=path.parent)
+    temporary = Path(filename)
+    try:
+        with os.fdopen(descriptor, "wb") as output:
+            output.write(content)
+        temporary.replace(path)
+    finally:
+        temporary.unlink(missing_ok=True)
+
+
+def main() -> None:
+    """Generate the selected locale's failure announcement and verify the current voice fingerprint."""
     os.chdir(ROOT)
-    if load_error_clip():
-        print("Aviso de erro já gerado e validado.")
+    prefs = regional()
+    directory = clip_directory(prefs.speech_language)
+    cached = load_error_clip(directory)
+    if cached and cached["legacy"]:
+        print("The existing Portuguese announcement is ready.")
         return
-    config = dict(load_voice_config(), voice_id=VOICE_ID, language_code="pt", stability=0.5,
-                  base_direction="calm, clear, friendly, natural conversational delivery")
-    audio = ElevenLabsVoice()._request(TEXT, threading.Event(), config)
-    DIRECTORY.mkdir(parents=True, exist_ok=True)
-    path = DIRECTORY / "service-error.wav"
-    temporary = path.with_suffix(".tmp")
-    temporary.write_bytes(audio)
-    temporary.replace(path)
-    metadata = dict(text=TEXT, voice_id=VOICE_ID, model=config["model"],
-                    sha256=hashlib.sha256(audio).hexdigest())
-    path = DIRECTORY / "service-error.json"
-    temporary = path.with_suffix(".tmp")
-    temporary.write_text(json.dumps(metadata, ensure_ascii=False, indent=2) + "\n")
-    temporary.replace(path)
-    print("Aviso masculino jovem salvo em data/system-audio/service-error.wav")
+    config = load_voice_config().copy()
+    config.update({"language_code": prefs.speech_code, "stability": 0.5,
+                  "base_direction": "calm, clear, friendly, natural conversational delivery"})
+    if cached and (cached["voice_id"], cached["model"]) == (config["voice_id"], config["model"]):
+        print("A validated announcement for the configured voice is already available.")
+        return
+    text = message("audio.error", spoken=True)
+    audio = validate_wav(ElevenLabsVoice()._request(text, threading.Event(), config))
+    directory.mkdir(parents=True, exist_ok=True)
+    metadata = dict(version=2, language=prefs.speech_language, text=text, voice_id=config["voice_id"],
+                    model=config["model"], sha256=hashlib.sha256(audio).hexdigest())
+    write_atomic(directory / f"service-error-{metadata['sha256']}.wav", audio)
+    write_atomic(directory / "service-error.json", (json.dumps(metadata, ensure_ascii=False, indent=2) + "\n").encode())
+    print(f"Service error announcement saved in {directory}")
 
 
 if __name__ == "__main__":

@@ -1,0 +1,38 @@
+# Configurar transcrição, respostas e voz
+
+Os comandos abaixo partem de uma [instalação com voz](installation.md). O detector funciona localmente. Escolha os serviços de acordo com o modo que pretende usar. O perfil público separa transcrição (STT), interpretação da intenção, redação da resposta e síntese (TTS). [Modelo de provedores](../../config/providers.example.json)
+
+## ElevenLabs
+
+A transcrição padrão usa o Scribe v3 Live. A síntese usa a voz escolhida no seu workspace ElevenLabs. Abra `config/tts.json`, informe seu `voice_id` e confira o perfil de voz. A variável `XUPON_TTS_VOICE_ID` permite fornecer o ID ao launcher. Os scripts Python executados diretamente recebem as variáveis exportadas no shell ou os valores dos arquivos locais da instalação. [Modelo de configuração](../../config/tts.example.json)
+
+Use uma chave com **Speech to Text: Access** para transcrever e identificar locutores, **Text to Speech: Access** para sintetizar e **Voices: Read** para verificar a voz. Você pode exportar `ELEVENLABS_API_KEY` ou guardar a chave no arquivo configurado, por padrão `~/.config/xupon/elevenlabs-api-key`. O comando abaixo cadastra a chave com entrada oculta e confere o acesso à voz.
+
+```sh
+.venv/bin/python scripts/setup-elevenlabs.py
+```
+
+Para verificar uma credencial existente, use `.venv/bin/python scripts/setup-elevenlabs.py --check`. O configurador consulta a voz sem gerar áudio e grava o arquivo de chave com permissão `600` após validar o acesso. A variável de ambiente tem prioridade. Reinicie a aplicação depois de alterar a configuração. Transcrição, identificação opcional pela Speaker Library e síntese usam a conta ElevenLabs. A [documentação das gravações de locutor](features.md#cadastro-e-autoria) explica o uso da Speaker Library. [Autenticação ElevenLabs](https://elevenlabs.io/docs/api-reference/authentication) · [Preços de API](https://elevenlabs.io/pricing/api)
+
+## Google e Gemini
+
+Configure `GOOGLE_CLOUD_PROJECT` ou o campo do projeto em `config/cloud.json`. `--cloud-project ID` escolhe o projeto para uma execução. Ative a API Vertex AI (`aiplatform.googleapis.com`), o faturamento e a permissão de inferência para **o modelo de intenção e o redator**. O perfil atual usa `gemini-3.5-flash-lite` para selecionar os ramos e suas ferramentas e `gemini-3.1-flash-lite` para produzir o texto. A escolha do roteador aceita `XUPON_ROUTER_PROVIDER` e `XUPON_ROUTER_MODEL`. [Modelo de configuração Google](../../config/cloud.example.json) · [Roteamento e chamadas aos modelos](../architecture.md#intent-routing)
+
+No ambiente de desenvolvimento com Google Cloud CLI, configure Application Default Credentials (ADC).
+
+```sh
+gcloud auth application-default login
+```
+
+O cliente procura ADC primeiro e pode usar o login do CLI quando ADC está ausente. Para esse login no WSL, use `gcloud auth login --no-launch-browser`. Tokens são renovados durante o uso. Se você fizer apenas transcrição com ElevenLabs, `bash scripts/run.sh --no-answer` dispensa a geração de respostas. [API de geração](https://docs.cloud.google.com/gemini-enterprise-agent-platform/reference/models/inference) · [Preços do Google](https://cloud.google.com/model-garden/pricing)
+
+Para transcrever com Google no lugar de ElevenLabs, configure `XUPON_STT_PROVIDER=google`, forneça um projeto com a API Speech-to-Text e credenciais Google. A troca de STT preserva a escolha de síntese. Para o reconhecimento local da palavra de ativação, use `--no-transcription`.
+
+## Verificar cada etapa
+
+1. Inicie em `--no-transcription` e verifique o nível do microfone e a ativação.
+2. Inicie em `--no-answer` e confira a transcrição final de uma frase curta. Esta etapa usa o serviço STT escolhido.
+3. Inicie em `--no-voice` e observe a resposta escrita. Erros sobre projeto, cota ou permissão aparecem no painel.
+4. Inicie sem essas opções para ouvir a voz. Uma falha de síntese ou reprodução ainda permite ler a resposta.
+
+[Controles da conversa](voice.md) · [Voz e avisos locais](audio.md) · [Pesquisa e jogos com OpenCode](integrations.md)

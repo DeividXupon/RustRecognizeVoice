@@ -1,0 +1,144 @@
+"""Exercise capability selection and a complete voice turn without credentials or devices."""
+
+import json
+from dataclasses import replace
+import sqlite3
+import httpx
+import tempfile
+import unittest
+from pathlib import Path
+
+from test_pipeline import FakeHost, Voice, wait_until
+from test_transcription import FakeApi, SILENCE, TaggedVad, VOICE, capture
+from xupon.bootstrap.providers import Modes, ProviderSettings, Providers
+from xupon.adapters.holidays.brasilapi.source import BrasilAPI
+from xupon.features.calendar.service import CalendarService, CalendarStore
+from xupon.conversation.memory import ConversationMemory
+from xupon.conversation.tool_dispatch import FUNCTION, stream_with_research
+from xupon.conversation.tools import ToolCall, ToolDecision, ToolServices
+from xupon.voice_interaction.capture.onset import SpeechOnset
+from xupon.voice_interaction.speech_input.transcription import CommandTranscriber
+from xupon.voice_interaction.turns.pipeline import Conversation
+from xupon.voice_interaction.wake_word.policy import WakePolicy
+
+
+class RecordedReply:
+    async def stream(self, text, history, **context):
+        yield "Recorded answer to " + text
+
+    async def aclose(self):
+        pass
+
+
+class PlaybackContractTests(unittest.TestCase):
+    def test_replacement_drives_a_full_turn_without_terminal_or_vendor_clients(self):
+        with tempfile.TemporaryDirectory() as directory:
+            (Path(directory) / "providers.json").write_text(json.dumps({
+                "stt": "recorded-mic", "llm": "recorded-answer", "tts": "unused",
+            }))
+            config = ProviderSettings.load(Path(directory), {"XUPON_TTS_PROVIDER": "recorded-voice"})
+            speech, host, voice = FakeApi(), FakeHost(), Voice()
+            selected = Providers(config, {"recorded-mic": lambda project, streaming: speech},
+                                 {"recorded-answer": Modes(lambda _: RecordedReply(), self.fail)},
+                                 {"recorded-voice": Modes(lambda: voice, self.fail)})
+            events = []
+            def emit(event, **fields):
+                events.append(dict(event=event, **fields))
+
+            conversation = Conversation(
+                emit, host, selected.recognizer(project=None, streaming=True),
+                selected.reply_generator(project=None, streaming=True, voice_enabled=True),
+                selected.synthesizer(streaming=True), memory=ConversationMemory(),
+                config=dict(followup_seconds=10, audio_queue_chunks=4,
+                            metrics_file=str(Path(directory) / "metrics.jsonl")),
+                onset=SpeechOnset(TaggedVad()),
+                transcriber_factory=lambda api, callback, **options: CommandTranscriber(api, callback, capture),
+            )
+            try:
+                wake = WakePolicy(.9, 2, 2000, emit)
+                for sequence, score in enumerate([.1, .95, .99, .99], 1):
+                    conversation.feed(sequence, SILENCE)
+                    if wake.update(score):
+                        self.assertTrue(conversation.wake(sequence))
+                conversation.feed(5, VOICE * 20)
+                conversation.feed(6, SILENCE * 32)
+                self.assertTrue(speech.streams[0].finished)
+                speech.streams[0].callback({"kind": "done", "text": "test question"})
+                def finished():
+                    conversation.poll()
+                    return conversation.followup_deadline is not None
+                self.assertTrue(wait_until(finished))
+                turns = [e for e in events if e["event"] == "turn_started"]
+                self.assertEqual([event["id"] for event in turns], [1])
+                self.assertEqual(host.begins, host.finishes)
+                self.assertTrue(host.writes)
+                self.assertIn("test question", "".join(voice.text))
+                self.assertTrue(any(e.get("phase") == "done" and e.get("text") == "Recorded answer to test question"
+                                    for e in events if e["event"] == "answer"))
+            finally:
+                conversation.close()
+
+    def test_llm_and_tts_can_be_switched_one_at_a_time(self):
+        speech, original, replacement = FakeApi(), RecordedReply(), RecordedReply()
+        first_voice, second_voice = Voice(), Voice()
+        settings = ProviderSettings(stt="stt", llm="model-a", tts="voice-a")
+        base = Providers(settings, {"stt": lambda *args: speech},
+                         {"model-a": Modes(lambda _: original, self.fail), "model-b": Modes(lambda _: replacement, self.fail)},
+                         {"voice-a": Modes(lambda: first_voice, self.fail), "voice-b": Modes(lambda: second_voice, self.fail)})
+        for overrides, reply, voice in (({"llm": "model-b"}, replacement, first_voice),
+                                        ({"tts": "voice-b"}, original, second_voice)):
+            with self.subTest(overrides):
+                selected = replace(base, settings=replace(settings, **overrides))
+                self.assertIs(selected.recognizer(project=None, streaming=True), speech)
+                self.assertIs(selected.reply_generator(project=None, streaming=True, voice_enabled=True), reply)
+                self.assertIs(selected.synthesizer(streaming=True), voice)
+
+    def test_disabled_capabilities_do_not_construct_or_validate_other_factories(self):
+        mode = ProviderSettings(stt="local", tts="unknown-voice")
+        marker = FakeApi()
+        providers = Providers(mode, {"local": lambda project, streaming: marker}, {}, {})
+        self.assertIs(providers.recognizer(project=None, streaming=False), marker)
+        with self.assertRaisesRegex(ValueError, "Unknown TTS provider"):
+            providers.synthesizer(streaming=False)
+
+
+class ToolContractTests(unittest.IsolatedAsyncioTestCase):
+    async def test_replacement_model_can_select_and_consume_a_tool_result(self):
+        requests = []
+        class RecordedModel:
+            complete = True
+            async def decide(self, instructions, declarations, token_limit):
+                self.names = [d["name"] for d in declarations]
+                return ToolDecision((ToolCall(FUNCTION, {"consulta": "public query"}, "request-1"),), (), True)
+
+            async def finish(self, call, result, instruction, reply_schema):
+                requests.append((call.identifier, result["text"]))
+                yield "Final reply"
+
+        class RecordedSearch:
+            async def search(self, query):
+                requests.append(query)
+                return {"text": "recorded result", "sources": []}
+
+        model = RecordedModel()
+        output = [item async for item in stream_with_research(ToolServices(research=RecordedSearch()), model)]
+        self.assertIn(FUNCTION, model.names)
+        self.assertEqual(output[-1], "Final reply")
+        self.assertEqual(requests, ["public query", ("request-1", "recorded result")])
+
+    async def test_replacement_model_creates_a_calendar_event_via_the_same_business_rules(self):
+        class CalendarModel:
+            complete = True
+            async def decide(self, instructions, declarations, token_limit):
+                call = ToolCall("calendario", {"acao": "criar", "data": "2031-05-16",
+                                              "titulo": "Community meeting", "hora": "10:30"})
+                return ToolDecision((call,), (), True)
+
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "calendar.sqlite3"
+            calendar = CalendarService(CalendarStore(path), BrasilAPI(httpx.MockTransport(lambda _: httpx.Response(200, json=[]))))
+            results = [item async for item in stream_with_research(ToolServices(calendar=calendar), CalendarModel())]
+            self.assertEqual([item["phase"] for item in results if isinstance(item, dict)], ["searching", "done"])
+            self.assertIn("Community meeting", results[-1])
+            with sqlite3.connect(path) as db:
+                self.assertEqual(db.execute("SELECT title FROM events").fetchall(), [("Community meeting",)])

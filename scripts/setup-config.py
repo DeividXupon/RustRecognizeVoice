@@ -1,17 +1,58 @@
 #!/usr/bin/env python3
-"""Cria configurações locais a partir dos exemplos sem sobrescrever as existentes."""
+"""Create missing household settings from the distribution's public templates."""
 
 import json
 import os
 from pathlib import Path
 
 
-def initialize(root):
+def preference_directory(root: Path) -> Path:
+    """Resolve the installation-specific location used to initialize household preferences."""
+    value = os.environ.get("XUPON_CONFIG_DIR")
+    dotenv = root / ".env"
+    if not value and dotenv.is_file():
+        for line in dotenv.read_text(encoding="utf-8").splitlines():
+            key, separator, raw = line.strip().partition("=")
+            if separator and key.strip() == "XUPON_CONFIG_DIR":
+                raw = raw.strip()
+                if raw.startswith(("'", '"')) and raw.endswith(raw[0]):
+                    raw = raw[1:-1]
+                value = raw
+    return root / Path(value or "config").expanduser()
+
+
+def initialize(root: Path, checkout: Path | None = None, preferences: Path | None = None) -> list[Path]:
+    """Install absent public templates and preserve the household's existing local configuration."""
+    templates = (checkout or root) / "config"
+    household = root / "config"
+    preferences = preferences or household
+    voice_path = household / "tts.json"
+    try:
+        language = json.loads(voice_path.read_text(encoding="utf-8")).get("language_code")
+    except (OSError, ValueError, AttributeError):
+        language = None
+    sources = sorted(templates.glob("*.example.json"))
+    # These checked-in defaults are read directly by the pipeline and audio banks.
+    if household.resolve() != templates.resolve():
+        sources.extend(templates / name for name in ("pipeline.json", "waiting-audio.json", "waiting-audio.en.json")
+                       if (templates / name).is_file())
     created = []
-    for source in sorted((Path(root) / "config").glob("*.example.json")):
+    for source in sources:
+        name = source.name.replace(".example.json", ".json")
+        directory = preferences if name in ("regional.json", "providers.json") else household
+        target = directory / name
+        if target.exists():
+            continue
         content = source.read_text(encoding="utf-8")
         json.loads(content)
-        target = source.with_name(source.name.replace(".example.json", ".json"))
+        if name == "regional.json" and language in ("pt", "pt-BR"):
+            legacy_profile = {
+                "ui_language": "pt-BR", "speech_language": "pt-BR",
+                "timezone": "America/Sao_Paulo", "holiday_region": "BR",
+                "weather_location": "São Paulo, BR", "units": "metric",
+            }
+            content = json.dumps(legacy_profile, ensure_ascii=False, indent=2) + "\n"
+        directory.mkdir(parents=True, exist_ok=True)
         try:
             descriptor = os.open(target, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
         except FileExistsError:
@@ -23,5 +64,7 @@ def initialize(root):
 
 
 if __name__ == "__main__":
-    for path in initialize(Path(__file__).resolve().parents[1]):
-        print(f"Criado config/{path.name}; configure seus dados locais.")
+    checkout = Path(__file__).resolve().parents[1]
+    root = Path(os.environ.get("XUPON_ROOT") or checkout).resolve()
+    for path in initialize(root, checkout, preference_directory(root)):
+        print(f"Created {path}.")

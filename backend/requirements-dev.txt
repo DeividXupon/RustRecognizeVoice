@@ -1,0 +1,5 @@
+mypy==1.20.2
+Pygments==2.19.2
+pyte==0.8.2
+markdown-it-py==4.3.0
+github-slugger==0.0.3

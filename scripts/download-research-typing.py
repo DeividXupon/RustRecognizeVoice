@@ -1,47 +1,51 @@
 #!/usr/bin/env python3
-"""Baixa o efeito exato da biblioteca ElevenLabs; não gera áudio nem usa créditos."""
+"""Download the published keyboard loop from the ElevenLabs sound effects library."""
+
+from __future__ import annotations
 
 import hashlib
 import io
 import json
 import math
 import os
-from pathlib import Path
 import sys
 import wave
+from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT / "python"))
+CHECKOUT = Path(__file__).resolve().parents[1]
+ROOT = Path(os.environ.get("XUPON_ROOT") or CHECKOUT).expanduser().resolve()
+sys.path.insert(0, str(CHECKOUT / "backend"))
 SOURCE_ID = "WXkdCsywkoqlYq3DC6Z0"
 SOURCE_URL = f"https://api.elevenlabs.io/v1/shared-sound-generations/{SOURCE_ID}/audio"
 
 
-def main():
+def main() -> None:
+    """Download and verify the configured keyboard loop before publishing its manifest entry."""
     import requests
-    from tts import validate_wav
-    from waiting_audio import cached_research_loop, load_settings
+
+    from xupon.voice_interaction.speech_output.audio import validate_wav
+    from xupon.voice_interaction.speech_output.waiting_audio import LoopSettings, cached_research_loop, load_settings
 
     os.chdir(ROOT)
     config = load_settings()
-    # Mantém o teclado original disponível mesmo quando o painel usa a mistura
-    # com cantarolar; este comando não modifica o áudio da voz.
-    settings = {**config["research_loop"], "enabled": True,
+    # Retain the standalone keyboard loop when the dashboard uses the mixed track.
+    settings: LoopSettings = {**config["research_loop"], "enabled": True,
                 "id": "research-typing", "file": "research-typing.wav"}
     folder = Path(config["directory"])
     folder.mkdir(parents=True, exist_ok=True)
     manifest_path = folder / "manifest.json"
     manifest = json.loads(manifest_path.read_text()) if manifest_path.exists() else {}
     if cached_research_loop(folder, settings, manifest):
-        print(f"Loop já disponível: {folder / settings['file']}")
+        print(f"Loop already available: {folder / settings['file']}")
         return
     try:
         import numpy as np
         import soundfile as sf
         from scipy.signal import resample_poly
     except ImportError:
-        raise SystemExit("Para converter o efeito: .venv/bin/python -m pip install soundfile") from None
+        raise SystemExit("To convert the effect, run: .venv/bin/python -m pip install soundfile") from None
 
-    # Rota pública usada pela biblioteca oficial. O painel usa somente o WAV local.
+    # The dashboard plays the local WAV after this download.
     with requests.get(SOURCE_URL, timeout=(5, 30), stream=True, allow_redirects=False) as response:
         response.raise_for_status()
         original = bytearray()
@@ -77,7 +81,7 @@ def main():
     temporary = manifest_path.with_suffix(".tmp")
     temporary.write_text(json.dumps(manifest, ensure_ascii=False, indent=2) + "\n")
     temporary.replace(manifest_path)
-    print(f"Loop disponível: {path} ({len(pcm) / 24000:.2f} s)")
+    print(f"Loop ready: {path} ({len(pcm) / 24000:.2f} s)")
 
 
 if __name__ == "__main__":

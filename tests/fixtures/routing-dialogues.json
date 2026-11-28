@@ -1,0 +1,243 @@
+[
+  [
+    {
+      "en": "What is today's weather in Paris?",
+      "pt": "Como está o tempo em Paris hoje?",
+      "routes": [
+        "tools.weather"
+      ],
+      "calls": [
+        [
+          "consultar_clima",
+          {
+            "local": "Paris",
+            "dias_a_frente": 0
+          }
+        ]
+      ],
+      "reply_en": "It is clear in Paris today.",
+      "reply_pt": "Hoje o céu está limpo em Paris."
+    },
+    {
+      "en": "And tomorrow?",
+      "pt": "E amanhã?",
+      "routes": [
+        "tools.weather"
+      ],
+      "calls": [
+        [
+          "consultar_clima",
+          {
+            "local": "Paris",
+            "dias_a_frente": 1
+          }
+        ]
+      ],
+      "reply_en": "Clear skies are expected tomorrow in Paris.",
+      "reply_pt": "A previsão para amanhã em Paris é céu limpo."
+    },
+    {
+      "en": "How are you?",
+      "pt": "Você está bem?",
+      "routes": [
+        "conversation.answer"
+      ],
+      "calls": [],
+      "reply_en": "I am well, thanks.",
+      "reply_pt": "Estou bem, obrigado."
+    }
+  ],
+  [
+    {
+      "en": "Launch Majora on my PC.",
+      "pt": "Abra Majora no meu PC.",
+      "routes": [
+        "home_automation.computer.games"
+      ],
+      "calls": [
+        [
+          "play_tv",
+          {
+            "jogo": "majora",
+            "destino": "pc"
+          }
+        ]
+      ],
+      "reply_en": "Majora started on the PC.",
+      "reply_pt": "Majora foi iniciado no PC."
+    },
+    {
+      "en": "Don't open it again.",
+      "pt": "Não abra de novo.",
+      "routes": [
+        "conversation.answer"
+      ],
+      "calls": [],
+      "reply_en": "Understood.",
+      "reply_pt": "Entendido."
+    },
+    {
+      "en": "How would I turn on my PC?",
+      "pt": "Como faço para ligar meu PC?",
+      "routes": [
+        "conversation.answer"
+      ],
+      "calls": [],
+      "reply_en": "You can press its power button.",
+      "reply_pt": "Você pode pressionar o botão de energia."
+    }
+  ],
+  [
+    {
+      "en": "Turn on the living room light.",
+      "pt": "Acenda a luz da sala.",
+      "routes": [
+        "unavailable"
+      ],
+      "calls": [],
+      "reply_en": "Lighting control is unavailable.",
+      "reply_pt": "O controle de luz está indisponível."
+    },
+    {
+      "en": "Are you doing well?",
+      "pt": "Tudo bem com você?",
+      "routes": [
+        "conversation.answer"
+      ],
+      "calls": [],
+      "reply_en": "I am well.",
+      "reply_pt": "Estou bem."
+    }
+  ],
+  [
+    {
+      "en": "Check today's weather in Paris and launch Majora on my PC.",
+      "pt": "Consulte o clima de Paris hoje e abra Majora no meu PC.",
+      "routes": [
+        "tools.weather",
+        "home_automation.computer.games"
+      ],
+      "calls": [
+        [
+          "consultar_clima",
+          {
+            "local": "Paris",
+            "dias_a_frente": 0
+          }
+        ],
+        [
+          "play_tv",
+          {
+            "jogo": "majora",
+            "destino": "pc"
+          }
+        ]
+      ],
+      "reply_en": "Paris is clear and Majora started on the PC.",
+      "reply_pt": "O céu está limpo em Paris e Majora foi iniciado no PC."
+    }
+  ],
+  [
+    {
+      "en": "Check today's weather in Paris and open my game on the PC.",
+      "pt": "Consulte o clima de Paris hoje e abra meu jogo no PC.",
+      "routes": [
+        "tools.weather",
+        "home_automation.computer.games"
+      ],
+      "clarify": true,
+      "calls": [
+        [
+          "consultar_clima",
+          {
+            "local": "Paris",
+            "dias_a_frente": 0
+          }
+        ]
+      ],
+      "reply_en": "Paris is clear. Which game?",
+      "reply_pt": "O céu está limpo em Paris. Qual jogo?"
+    },
+    {
+      "en": "Majora.",
+      "pt": "Majora.",
+      "routes": [
+        "home_automation.computer.games"
+      ],
+      "calls": [
+        [
+          "play_tv",
+          {
+            "jogo": "majora",
+            "destino": "pc"
+          }
+        ]
+      ],
+      "reply_en": "Majora started on the PC.",
+      "reply_pt": "Majora foi iniciado no PC."
+    }
+  ],
+  [
+    {
+      "en": "Turn on the computer.",
+      "pt": "Ligue meu computador.",
+      "routes": [
+        "unavailable"
+      ],
+      "calls": [],
+      "reply_en": "PC power control is unavailable.",
+      "reply_pt": "O controle de energia do PC está indisponível."
+    },
+    {
+      "en": "Yes.",
+      "pt": "Sim.",
+      "routes": [
+        "clarify"
+      ],
+      "clarify": true,
+      "calls": [],
+      "reply_en": "What would you like me to do?",
+      "reply_pt": "O que você gostaria que eu fizesse?"
+    }
+  ],
+  [
+    {
+      "en": "Tell me a short fact about Paris.",
+      "pt": "Diga uma curiosidade curta sobre Paris.",
+      "routes": [
+        "conversation.answer"
+      ],
+      "calls": [],
+      "reply_en": "Paris is the capital of France.",
+      "reply_pt": "Paris é a capital da França."
+    },
+    {
+      "en": "What is two plus two?",
+      "pt": "Quanto é dois mais dois?",
+      "routes": [
+        "conversation.answer"
+      ],
+      "calls": [],
+      "reply_en": "Four.",
+      "reply_pt": "Quatro."
+    },
+    {
+      "en": "What is the weather in that city today?",
+      "pt": "Como está o clima naquela cidade hoje?",
+      "routes": [
+        "tools.weather"
+      ],
+      "calls": [
+        [
+          "consultar_clima",
+          {
+            "local": "Paris",
+            "dias_a_frente": 0
+          }
+        ]
+      ],
+      "reply_en": "It is clear in Paris.",
+      "reply_pt": "O céu está limpo em Paris."
+    }
+  ]
+]
