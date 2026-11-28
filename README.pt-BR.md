@@ -41,3 +41,5 @@ codex mcp list
 ```
 
 [Índice da documentação](docs/index.md) · [Desenvolver no projeto](AGENTS.md) · [English](README.md)
+
+O código-fonte do Xupon é distribuído sob a [licença Apache 2.0](LICENSE).

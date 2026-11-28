@@ -36,3 +36,5 @@ codex mcp list
 ```
 
 [Documentation](docs/index.md) · [Developer guide](AGENTS.md) · [Português](README.pt-BR.md)
+
+Xupon’s source code is licensed under the [Apache License 2.0](LICENSE).
