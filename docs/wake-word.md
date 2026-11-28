@@ -4,7 +4,9 @@ The evaluated Xupon classifier takes float32 embeddings of shape `[batch, 16, 96
 
 ## Reproduce the detector settings
 
-With openWakeWord 0.6.0, the backend feeds mono PCM16 at 16 kHz in blocks of 1,280 samples. On initialization or reset it warms the model with 50 silent blocks and discards their scores. The evaluated policy accepts the first rising edge at **0.999622** with one confirming frame and a **2-second cooldown**. A crossing inside the cooldown is discarded. The score must drop below threshold and rise again to trigger another event.
+With openWakeWord 0.6.0, the backend feeds mono PCM16 at 16 kHz in blocks of 1,280 samples. At startup it feeds 50 silent blocks and discards their scores. Live resets after activation, playback or device changes restore a copy of this warmed state. This keeps prior speech out of the next prediction and lets the microphone continue delivering 20 ms blocks. The adapter snapshots the temporal buffers of the pinned ONNX implementation. On an openWakeWord upgrade, verify that successive resets still reproduce the original per-frame scores. [Reset regression](../tests/backend/wake/integration/test_detector_reset.py)
+
+The evaluated policy accepts the first rising edge at **0.999622** with one confirming frame and a **2-second cooldown**. A crossing inside the cooldown is discarded. The score must drop below threshold and rise again to trigger another event.
 
 The expected SHA-256 of the evaluated classifier is `59d2a29646b86de48d9443662fe18b2be7edac1c844dcbdff7ae46d6e104ea98`. From the repository root, check a local mono WAV against the reference implementation:
 

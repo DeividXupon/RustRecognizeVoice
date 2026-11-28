@@ -72,6 +72,20 @@ An isolated replay on a Raspberry Pi 3 B+ Rev 1.4 (64-bit Linux 6.18.50, Python 
 
 The highest sampled application PSS was 214.69 MiB. The kernel exposed CPU accounting and omitted the memory controller, so the 384 MiB turn budget remains unverified. Firmware readings stayed clear during this trial. The raw report ID is `63f53d009c3042d89c72b3ca64427845`. This single working-tree measurement is diagnostic evidence and is ineligible for calibration.
 
+### Capture reset on the Pi 3 B+
+
+The same offline turn on the same board reproduced the failure with 32 lost frames (39,040 samples). In a separate diagnostic run, the initial device connection and the accepted wake each triggered a synchronous openWakeWord reset. They occupied the capture thread for 2.78 s and 2.76 s respectively. Both input overruns occurred on the next read. The PortAudio queue holds 128 blocks of 20 ms, or 2.56 s. The second stall also encountered audio still waiting in the queue. Baseline report `b00756b159754733acbeace209d84c9a`, instrumented report `40675c7790394aa0a8019257c0f9c1cc`.
+
+The adapter now saves the model's temporal buffers immediately after the startup warm-up. Each live reset restores the saved state. The queue capacity, threshold, reference audio and replay clock are unchanged. The regression test checks repeated resets against the original score for every frame of the public wake recording. [Detector reset test](../../tests/backend/wake/integration/test_detector_reset.py)
+
+| Corrected replay report | Lost 80 ms frames | Highest sampled application PSS | End of speech to reply playback |
+| --- | ---: | ---: | ---: |
+| `fe5a8c825b5e462c90b71b74a5f8f6f8` | 0 | 192.67 MiB | 891 ms |
+| `b020065784a14f72ba27155135cab063` | 0 | 192.18 MiB | 815 ms |
+| `ccf161efea8a4a04b5063a360228f6c2` | 0 | 188.98 MiB | 892 ms |
+
+All three runs passed the turn behavior, including one calendar write, completed playback and one total dispatch after retry. They used software-paced audio on the physical board. The kernel booted with `cgroup_disable=memory`, leaving the 384 MiB budget unmeasured. Rerun `voice.turn` under `pi3bplus-384` after the memory controller is available. These working-tree runs establish the outcome for the short replay only.
+
 ## Comparing revisions
 
 Use one harness checkout, one virtual environment and the same model files for both application revisions. Prepare a clean baseline and candidate checkout, for example with `git worktree add --detach ../xupon-base <base-commit>` and a second worktree at `../xupon-candidate`. Keep the three checkouts fixed during collection. Choose the case affected by the change and give each series its own output directory.
