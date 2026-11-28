@@ -1,4 +1,4 @@
-"""Play collected samples and synthesized replies using the selected audio output."""
+"""Play synthesized replies and local audio cues using the selected audio output."""
 
 from __future__ import annotations
 
@@ -19,6 +19,7 @@ from numpy.typing import NDArray
 
 from xupon.bootstrap.regional import message as localized
 from xupon.voice_interaction.devices.ports import FloatSamples
+from xupon.voice_interaction.speech_output.windows_player_script import WINDOWS_PLAYER
 
 SAMPLE_RATE = 16000
 
@@ -29,11 +30,12 @@ class AudioEnvelope:
     def __init__(self, pcm: FloatSamples | NDArray[np.float64], rate: int) -> None:
         """Precompute dBFS windows and duration from mono samples and rate in Hz."""
         import numpy as np
-        size = max(1, round(rate * .04))
+
+        size = max(1, round(rate * 0.04))
         self.window_seconds = size / rate
         self.levels: list[float] = []
         for offset in range(0, len(pcm), size):
-            block = pcm[offset:offset + size]
+            block = pcm[offset : offset + size]
             power = float(np.mean(np.square(block, dtype=np.float64)))
             self.levels.append(max(-90.0, min(0.0, 10 * np.log10(max(power, 1e-9)))))
         self.duration = len(pcm) / rate
@@ -43,7 +45,9 @@ class AudioEnvelope:
         if seconds <= 0 or seconds > self.duration or not self.levels:
             return -90.0
         # The cursor points to the end of the frames already played.
-        index = min(len(self.levels) - 1, int(max(0, seconds - 1e-9) / self.window_seconds))
+        index = min(
+            len(self.levels) - 1, int(max(0, seconds - 1e-9) / self.window_seconds)
+        )
         return self.levels[index]
 
 
@@ -54,32 +58,47 @@ class PlaybackError(RuntimeError):
 class Playback:
     """Own a local system or PulseAudio playback and expose its audible position."""
 
-    def __init__(self, pcm: FloatSamples, rate: int = SAMPLE_RATE, force_pulse: bool = False) -> None:
+    def __init__(
+        self, pcm: FloatSamples, rate: int = SAMPLE_RATE, force_pulse: bool = False
+    ) -> None:
         """Start the chosen backend and retain playback timing adjusted for device latency."""
         self.process = None
         self.thread = None
         self.done = threading.Event()
         self.cancelled = threading.Event()
         self.error: str | None = None
-        self.warning: str | None = None
         self.label = "sistema"
         self.envelope = AudioEnvelope(pcm, rate)
         self.started_at = time.monotonic()
-        self.latency = .1
+        self.latency = 0.1
         if force_pulse or Path("/mnt/wslg/PulseServer").is_socket():
             self.label = "PulseAudio"
             local = Path(".runtime/audio/root/usr/bin/pacat").resolve()
             executable = str(local) if local.is_file() else shutil.which("pacat")
             if not executable:
-                raise PlaybackError(localized("playback.wsl_playback_requires_pacat_run_bash"))
+                raise PlaybackError(
+                    localized("playback.wsl_playback_requires_pacat_run_bash")
+                )
             server = os.environ.get("PULSE_SERVER")
             if not server and Path("/mnt/wslg/PulseServer").is_socket():
                 server = "unix:/mnt/wslg/PulseServer"
-            self.process = subprocess.Popen([
-                executable, *(["--server=" + server] if server else []),
-                "--playback", "--raw", "--format=float32le", f"--rate={rate}", "--channels=1",
-                "--latency-msec=100", "--client-name=Xupon", "--stream-name=Xupon Playback",
-            ], stdin=subprocess.PIPE, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
+            self.process = subprocess.Popen(
+                [
+                    executable,
+                    *(["--server=" + server] if server else []),
+                    "--playback",
+                    "--raw",
+                    "--format=float32le",
+                    f"--rate={rate}",
+                    "--channels=1",
+                    "--latency-msec=100",
+                    "--client-name=Xupon",
+                    "--stream-name=Xupon Playback",
+                ],
+                stdin=subprocess.PIPE,
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.PIPE,
+            )
 
             process = self.process
 
@@ -87,13 +106,21 @@ class Playback:
                 """Feed the PulseAudio subprocess and capture failure text for the owner."""
                 try:
                     # pacat exits after pa_stream_drain, which includes the trailing audio.
-                    _, error = process.communicate(pcm.astype("<f4", copy=False).tobytes(), timeout=len(pcm) / rate + 10)
+                    _, error = process.communicate(
+                        pcm.astype("<f4", copy=False).tobytes(),
+                        timeout=len(pcm) / rate + 10,
+                    )
                     if process.returncode and not self.cancelled.is_set():
-                        self.error = localized("legacy.playback_failed") + error.decode("utf-8", errors="replace").strip()[-500:]
+                        self.error = (
+                            localized("legacy.playback_failed")
+                            + error.decode("utf-8", errors="replace").strip()[-500:]
+                        )
                 except subprocess.TimeoutExpired:
                     process.kill()
                     process.communicate()
-                    self.error = localized("playback.audio_output_did_not_finish_playing")
+                    self.error = localized(
+                        "playback.audio_output_did_not_finish_playing"
+                    )
                 except Exception as error:
                     if not self.cancelled.is_set():
                         self.error = localized("playback.playback_failed", error=error)
@@ -104,6 +131,7 @@ class Playback:
             self.thread.start()
         else:
             import sounddevice as sd
+
             sd.play(pcm, samplerate=rate, blocking=False, latency=0.2)
             self.latency = float(sd.get_stream().latency)
             self.started_at = time.monotonic()
@@ -112,7 +140,7 @@ class Playback:
     def position_seconds(self) -> float:
         """Estimate audible seconds from the monotonic start and output latency."""
         # These players use the requested latency to estimate the playback cursor.
-        return max(0., time.monotonic() - self.started_at - self.latency)
+        return max(0.0, time.monotonic() - self.started_at - self.latency)
 
     @property
     def voice_level(self) -> float:
@@ -125,6 +153,7 @@ class Playback:
         if self.process is not None:
             return not self.done.is_set()
         import sounddevice as sd
+
         return bool(sd.get_stream().active)
 
     def completion_error(self) -> str | None:
@@ -132,7 +161,12 @@ class Playback:
         if self.process is not None:
             return self.error
         import sounddevice as sd
-        return localized("playback.audio_output_was_interrupted_try_playing") if sd.get_status() else None
+
+        return (
+            localized("playback.audio_output_was_interrupted_try_playing")
+            if sd.get_status()
+            else None
+        )
 
     def stop(self) -> None:
         """Interrupt the active backend and release playback resources."""
@@ -147,96 +181,8 @@ class Playback:
                 self.thread.join(timeout=2)
         else:
             import sounddevice as sd
+
             sd.stop()
-
-
-WINDOWS_PLAYER = r"""
-$ErrorActionPreference = 'Stop'
-[Console]::OutputEncoding = [Text.UTF8Encoding]::new($false)
-# Flush the event before playback continues so the UI receives transitions in order.
-function Emit([string]$event, [string]$message) {
-    [Console]::Out.WriteLine((@{event=$event; message=$message} | ConvertTo-Json -Compress))
-    [Console]::Out.Flush()
-}
-# The UI synchronizes its audio envelope to the playback cursor in seconds.
-function Progress([double]$position) {
-    [Console]::Out.WriteLine((@{event='progress'; position_seconds=$position} | ConvertTo-Json -Compress))
-    [Console]::Out.Flush()
-}
-$reader = $null
-$output = $null
-$device = $null
-$enumerator = $null
-$code = 0
-try {
-    $cfg = [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String('__CONFIG_BASE64__')) | ConvertFrom-Json
-    # .NET treats a WSL UNC path as remote. Load the installed DLL bytes in memory.
-    [void][Reflection.Assembly]::Load([IO.File]::ReadAllBytes($cfg.core))
-    [void][Reflection.Assembly]::Load([IO.File]::ReadAllBytes($cfg.wasapi))
-    $enumerator = [NAudio.CoreAudioApi.MMDeviceEnumerator]::new()
-    if ($cfg.device) {
-        try { $device = $enumerator.GetDevice($cfg.device) }
-        catch { throw $cfg.messages.unavailable }
-        if ($device.State -ne [NAudio.CoreAudioApi.DeviceState]::Active) {
-            throw ($cfg.messages.disconnected + $device.FriendlyName + $cfg.messages.check_output)
-        }
-    } else {
-        $device = $enumerator.GetDefaultAudioEndpoint([NAudio.CoreAudioApi.DataFlow]::Render, [NAudio.CoreAudioApi.Role]::Console)
-    }
-    if ($device.AudioEndpointVolume.Mute) {
-        throw ($cfg.messages.muted + $device.FriendlyName)
-    }
-    if ($device.AudioEndpointVolume.MasterVolumeLevelScalar -eq 0) {
-        throw ($cfg.messages.zero_volume + $device.FriendlyName)
-    }
-    $reader = [NAudio.Wave.WaveFileReader]::new($cfg.path)
-    $output = [NAudio.Wave.WasapiOut]::new($device, [NAudio.CoreAudioApi.AudioClientShareMode]::Shared, $true, 200)
-    $output.Init($reader)
-    $duration = $reader.TotalTime.TotalSeconds
-    $cancelled = Test-Path -LiteralPath $cfg.cancel
-    $started = $false
-    $played = 0.0
-    $lastReport = -1.0
-    $timer = [Diagnostics.Stopwatch]::StartNew()
-    if (-not $cancelled) { $output.Play() }
-    while ($output.PlaybackState -eq [NAudio.Wave.PlaybackState]::Playing) {
-        if (Test-Path -LiteralPath $cfg.cancel) {
-            $cancelled = $true
-            $output.Stop()
-            break
-        }
-        $position = $output.GetPosition() / [double]$output.OutputWaveFormat.AverageBytesPerSecond
-        $played = [Math]::Max($played, $position)
-        if (-not $started -and $played -gt 0) {
-            Emit 'started' $device.FriendlyName
-            $started = $true
-        }
-        if ($started -and $timer.Elapsed.TotalSeconds - $lastReport -ge 0.04) {
-            Progress $played
-            $lastReport = $timer.Elapsed.TotalSeconds
-        }
-        if ($timer.Elapsed.TotalSeconds -gt $duration + 5) { throw $cfg.messages.stalled }
-        Start-Sleep -Milliseconds 20
-    }
-    if ($cancelled) {
-        Emit 'cancelled' 'Reproducao parada.'
-    } else {
-        if (-not $started -or $played -lt [Math]::Max(0.05, $duration - 0.25)) {
-            throw $cfg.messages.stopped
-        }
-        Emit 'finished' 'Reproducao concluida.'
-    }
-} catch {
-    Emit 'error' $_.Exception.Message
-    $code = 1
-} finally {
-    if ($null -ne $output) { $output.Dispose() }
-    if ($null -ne $reader) { $reader.Dispose() }
-    if ($null -ne $device) { $device.Dispose() }
-    if ($null -ne $enumerator) { $enumerator.Dispose() }
-}
-exit $code
-"""
 
 
 def resolve_playback_backend(preference: str) -> str:
@@ -266,7 +212,9 @@ def windows_output_device(path: Path = Path("config/audio.json")) -> str | None:
             raise ValueError()
         return device.strip()
     except (OSError, ValueError, AttributeError) as error:
-        raise PlaybackError(localized("playback.check_windows_output_device_in_config")) from error
+        raise PlaybackError(
+            localized("playback.check_windows_output_device_in_config")
+        ) from error
 
 
 class WindowsPlayback:
@@ -283,7 +231,9 @@ class WindowsPlayback:
         libraries = Path(".runtime/windows-audio").resolve()
         for name in ("NAudio.Core.dll", "NAudio.Wasapi.dll"):
             if not (libraries / name).is_file():
-                raise PlaybackError(localized("playback.set_up_windows_playback_with_python3"))
+                raise PlaybackError(
+                    localized("playback.set_up_windows_playback_with_python3")
+                )
         controls = Path(".runtime/playback").resolve()
         controls.mkdir(parents=True, exist_ok=True)
         self.directory = tempfile.TemporaryDirectory(prefix="player-", dir=controls)
@@ -299,34 +249,71 @@ class WindowsPlayback:
         self.thread = None
         self.stderr = tempfile.TemporaryFile()
         try:
+
             def windows_path(value: Path) -> str:
                 """Translate a local path into the Windows form accepted by the helper."""
-                result = subprocess.run(["wslpath", "-w", str(value.resolve())], capture_output=True, text=True, check=True, timeout=3).stdout.strip()
+                result = subprocess.run(
+                    ["wslpath", "-w", str(value.resolve())],
+                    capture_output=True,
+                    text=True,
+                    check=True,
+                    timeout=3,
+                ).stdout.strip()
                 if not result:
-                    raise PlaybackError(localized("playback.unable_to_convert_the_path_to"))
+                    raise PlaybackError(
+                        localized("playback.unable_to_convert_the_path_to")
+                    )
                 return result
 
-            config: dict[str, object] = {"path": windows_path(path), "core": windows_path(libraries / "NAudio.Core.dll"),
-                      "wasapi": windows_path(libraries / "NAudio.Wasapi.dll"), "cancel": windows_path(self.cancel_path),
-                      "device": selected_device}
-            config["messages"] = {name: localized(f"audio.{name}") for name in (
-                    'unavailable', 'disconnected', 'check_output', 'muted',
-                    'zero_volume', 'stalled', 'stopped',
-            )}
+            config: dict[str, object] = {
+                "path": windows_path(path),
+                "core": windows_path(libraries / "NAudio.Core.dll"),
+                "wasapi": windows_path(libraries / "NAudio.Wasapi.dll"),
+                "cancel": windows_path(self.cancel_path),
+                "device": selected_device,
+            }
+            config["messages"] = {
+                name: localized(f"audio.{name}")
+                for name in (
+                    "unavailable",
+                    "disconnected",
+                    "check_output",
+                    "muted",
+                    "zero_volume",
+                    "stalled",
+                    "stopped",
+                )
+            }
             payload = base64.b64encode(json.dumps(config).encode()).decode("ascii")
             script = WINDOWS_PLAYER.replace("__CONFIG_BASE64__", payload)
             encoded = base64.b64encode(script.encode("utf-16-le")).decode("ascii")
             # Avoid stdin because the PowerShell host may consume or close redirected input.
-            self.process = subprocess.Popen([executable, "-NoLogo", "-NoProfile", "-NonInteractive", "-EncodedCommand", encoded],
-                                            stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=self.stderr)
+            self.process = subprocess.Popen(
+                [
+                    executable,
+                    "-NoLogo",
+                    "-NoProfile",
+                    "-NonInteractive",
+                    "-EncodedCommand",
+                    encoded,
+                ],
+                stdin=subprocess.DEVNULL,
+                stdout=subprocess.PIPE,
+                stderr=self.stderr,
+            )
             self.thread = threading.Thread(target=self._read_events, daemon=True)
             self.thread.start()
             deadline = time.monotonic() + 5
             while not self.ready.is_set() and not self.done.wait(0.02):
                 if time.monotonic() >= deadline:
-                    raise PlaybackError(localized("playback.windows_did_not_confirm_opening_audio"))
+                    raise PlaybackError(
+                        localized("playback.windows_did_not_confirm_opening_audio")
+                    )
             if self.error or not self.ready.is_set():
-                raise PlaybackError(self.error or localized("playback.the_windows_player_exited_before_starting"))
+                raise PlaybackError(
+                    self.error
+                    or localized("playback.the_windows_player_exited_before_starting")
+                )
             self.deadline = time.monotonic() + duration + 5
         except Exception:
             self.stop()
@@ -342,7 +329,10 @@ class WindowsPlayback:
                 kind, message = event.get("event"), str(event.get("message", ""))
                 if kind == "progress":
                     position = event.get("position_seconds")
-                    if isinstance(position, (int, float)) and self.position_seconds < position < 3600:
+                    if (
+                        isinstance(position, (int, float))
+                        and self.position_seconds < position < 3600
+                    ):
                         self.position_seconds = position
                         self.position_updated_at = time.monotonic()
                     continue
@@ -355,12 +345,20 @@ class WindowsPlayback:
                 elif kind == "error":
                     self.error = message
                 elif kind == "cancelled" and not self.cancelled.is_set():
-                    self.error = localized("playback.playback_was_cancelled_before_completion")
+                    self.error = localized(
+                        "playback.playback_was_cancelled_before_completion"
+                    )
             code = self.process.wait(timeout=2)
             self.stderr.seek(0)
             detail = self.stderr.read().decode("utf-8", errors="replace").strip()
-            if not self.cancelled.is_set() and not self.error and (code or not finished):
-                self.error = detail[-500:] or localized("playback.the_windows_player_exited_without_confirming")
+            if (
+                not self.cancelled.is_set()
+                and not self.error
+                and (code or not finished)
+            ):
+                self.error = detail[-500:] or localized(
+                    "playback.the_windows_player_exited_without_confirming"
+                )
         except Exception as error:
             if not self.cancelled.is_set():
                 self.error = localized("playback.windows_output_failed", error=error)
@@ -372,8 +370,11 @@ class WindowsPlayback:
     @property
     def voice_level(self) -> float:
         """Return the envelope at the confirmed playhead, falling back to silence if progress stalls."""
-        if (self.envelope is None or self.position_updated_at is None
-                or time.monotonic() - self.position_updated_at > .2):
+        if (
+            self.envelope is None
+            or self.position_updated_at is None
+            or time.monotonic() - self.position_updated_at > 0.2
+        ):
             return -90.0
         return self.envelope.at(self.position_seconds)
 
@@ -418,6 +419,7 @@ def play_wav(path: Path, backend: str = "auto") -> Playback | WindowsPlayback:
         pcm = reader.readframes(reader.getnframes())
     selected = resolve_playback_backend(backend)
     import numpy as np
+
     samples = np.frombuffer(pcm, dtype="<i2").astype(np.float32) / 32768.0
     if selected == "windows":
         # Report the failure so the user can diagnose it instead of silently using the glitch-prone

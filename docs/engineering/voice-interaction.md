@@ -4,7 +4,7 @@ Follow the recording through capture, recognition, response and playback. Use th
 
 ## From wake to a final transcript
 
-The worker feeds ordered frames to the classifier. A confirmed threshold crossing starts a backend turn. The wake decision has its own threshold, confirmation count and cooldown. Adjusting those settings changes false activations and missed calls. [Activation policy](../../backend/xupon/voice_interaction/wake_word/policy.py) · [Detector evaluation](../wake-word.md)
+The capture layer resamples device input to mono 16 kHz. Flushing the resampler returns its buffered tail so the result preserves the duration of the input. The worker feeds ordered frames to the classifier. A confirmed threshold crossing starts a backend turn. The wake decision has its own threshold, confirmation count and cooldown. Adjusting those settings changes false activations and missed calls. [Activation policy](../../backend/xupon/voice_interaction/wake_word/policy.py) · [Detector evaluation](../wake-word.md)
 
 After activation, the streaming pipeline waits for speech onset. It can send up to 320 ms of buffered audio so the recognizer receives the first phonemes. During a pause, Silero VAD and Smart Turn help decide when to finish. Smart Turn runs off the capture loop. Speech resuming invalidates an older completion decision. The recognizer publishes partials to the display and a final transcript to the conversation. Legacy also owns a local silence and transcript-progress timeout. Test both paths when changing their shared recognition interface. [Capture](../../backend/xupon/voice_interaction/capture/) · [Transcription](../../backend/xupon/voice_interaction/speech_input/transcription.py) · [Endpoint tests](../../tests/backend/voice/application/test_transcription__endpoints.py)
 
@@ -27,6 +27,12 @@ The tests use synthetic audio, clocks and providers for cancellation, stale resp
 The ElevenLabs adapter reads incoming audio independently of device playback. It can fall back from the dialogue WebSocket to sentence-level HTTP if the first transport fails before any audio arrives. Once audio has arrived, restarting synthesis could make the user hear part of the answer twice. Completion requires the provider's end marker and the player draining its output. A short device queue bounds cancellation delay. [Streaming adapter](../../backend/xupon/adapters/tts/elevenlabs/streaming.py) · [WebSocket buffers and timeouts](https://websockets.readthedocs.io/en/15.0.1/topics/keepalive.html)
 
 Local waiting sounds, attention cues and research confirmations share the same output as the reply. The waiting bank selects a preset by purpose. Filler waits for the router's intent and yields to a fast or clarifying reply. Check ordering with both slow and fast searches and cancel while the player is busy. [Waiting audio configuration](../../config/waiting-audio.en.json) · [Playback scenarios](../../tests/backend/voice/application/test_waiting_audio__presets.py)
+
+### Legacy playback
+
+The legacy player uses Windows output by default on WSL and system output elsewhere. An explicit PulseAudio selection uses the Linux sound server. PulseAudio playback completes when the output drains. Stopping playback interrupts the writer, and output failures are reported to the caller.
+
+The Windows helper opens the configured endpoint and confirms that audio has started. An invalid endpoint, startup error or missing confirmation fails playback. The helper accepts cancellation through a separate signal so closing standard input allows playback to continue. Stopping playback waits for the helper to exit. [Playback implementation](../../backend/xupon/voice_interaction/speech_output/playback.py)
 
 ## Measure audio delivery
 

@@ -12,7 +12,7 @@ To try Xupon immediately, [open the terminal demo](../README.md#try-the-demo). F
 | Operate the terminal and follow a conversation | [Modes and controls](reference/controls.md) | [Conversar com o Xupon](pt-BR/voice.md) · [Voz e avisos](pt-BR/audio.md) |
 | Look up an environment setting or local profile | [Configuration reference](reference/configuration.md) | [Configuração da instalação](pt-BR/installation.md) |
 | Diagnose the microphone, Windows host or Linux audio | [Troubleshooting](guides/troubleshooting.md) | [Diagnóstico de áudio](pt-BR/troubleshooting.md) |
-| Collect training examples and evaluate the detector | [Wake-word model](wake-word.md) | [Coletar amostras](pt-BR/collection.md) · [Treinar o detector](treinamento.md) |
+| Train and evaluate the wake-word classifier | [Wake-word model](wake-word.md) | [Treinar o detector](treinamento.md) |
 
 ## Develop Xupon
 

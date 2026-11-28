@@ -13,7 +13,6 @@ Xupon runs as one local installation. The Rust terminal owns controls and presen
 | History, intent recognition, text replies and tool dispatch | [Conversation](../backend/xupon/conversation/) |
 | Calendar, people, reminders, weather, research and media rules | [Features](../backend/xupon/features/) |
 | External implementations and provider selection | [Adapters by capability and provider](../backend/xupon/adapters/) and [bootstrap](../backend/xupon/bootstrap/) |
-| Wake-word sample recording, retention and replay | [Training](../backend/xupon/training/) |
 | WASAPI capture, output and DSP | [Native audio host](../native/audio-host/src/) |
 
 A feature owns its rules, persistence and the interfaces it needs. A provider adapter implements the interface. Bootstrap connects the selected adapter at startup. For example, SQLite transactions and migrations belong to calendar, while its holiday adapter translates BrasilAPI responses into calendar records. The same feature can handle a panel command or a voice request. Rust, Python, Ratatui and SQLite are project choices. [Clean Architecture](https://blog.cleancoder.com/uncle-bob/2012/08/13/the-clean-architecture.html) · [Ports and adapters](https://alistair.cockburn.us/hexagonal-architecture)

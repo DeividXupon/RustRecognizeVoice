@@ -165,13 +165,13 @@ fn answer_timeout_and_api_failure_keep_microphone_available() {
 }
 
 /// Given a terminal displaying a voice response,
-/// When the terminal runs transcription-only, local, collection or demo mode,
+/// When the terminal runs transcription-only, local or demo mode,
 /// Then answer generation remains disabled.
 ///
 /// Source: https://github.com/DeividXupon/RustRecognizeVoice/blob/5d88fa0ba9d681c17b6924c17508cea378e36016/frontend/src/interaction/app/tests/replies.rs#L153
 #[test]
-fn answer_is_disabled_in_transcription_only_local_collection_and_demo_modes() {
-    for flag in ["--no-answer", "--no-transcription", "--collect", "--demo"] {
+fn answer_is_disabled_in_transcription_only_local_and_demo_modes() {
+    for flag in ["--no-answer", "--no-transcription", "--demo"] {
         let mut app = App::new(&Args::parse_from(["xupon", flag]));
         assert!(!app.answer_enabled);
         app.speech_phase = TranscriptionPhase::Capturing;

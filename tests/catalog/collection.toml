@@ -1,7 +1,0 @@
-[suites]
-"frontend/src/interaction/app/tests/collection.rs" = "frontend/src/interaction/app.rs"
-"frontend/src/panels/collection.rs" = "frontend/src/panels/collection.rs"
-"tests/backend/collection/application/test_collector__dataset.py" = "backend/xupon/training/collector.py"
-"tests/backend/collection/application/test_collector__playback.py" = "backend/xupon/training/collector.py"
-"tests/backend/collection/application/test_collector__resamplingtail.py" = "backend/xupon/training/collector.py"
-"tests/backend/collection/integration/test_collector__windowsplayback.py" = "backend/xupon/training/collector.py"

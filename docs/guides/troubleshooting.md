@@ -17,14 +17,14 @@ Start at the first stage that fails. The local demo checks the terminal. Offline
 
 The streaming host follows the Windows default console devices and handles their reconnection. If the microphone cannot use a clean loopback reference during playback, press **Space** to stop the current speech before calling Xupon again. Device changes invalidate queued audio from the previous devices.
 
-The legacy pipeline and sample collector can use WSLg's audio server. Inspect `PULSE_SERVER` and the WSLg Pulse socket, normally `/mnt/wslg/PulseServer`. On Ubuntu you can install `libasound2-plugins` and `pulseaudio-utils`. On Ubuntu 24.04/WSLg x86-64, the following prepares the project-local audio dependencies and launches with them. [Audio bootstrap script](../../scripts/setup-audio-wsl.sh)
+The legacy pipeline can use WSLg's audio server. Inspect `PULSE_SERVER` and the WSLg Pulse socket, normally `/mnt/wslg/PulseServer`. On Ubuntu you can install `libasound2-plugins` and `pulseaudio-utils`. On Ubuntu 24.04/WSLg x86-64, the following prepares the project-local audio dependencies and launches with them. [Audio bootstrap script](../../scripts/setup-audio-wsl.sh)
 
 ```sh
 bash scripts/setup-audio-wsl.sh
 bash scripts/run.sh --pipeline legacy
 ```
 
-For legacy Windows playback or sample playback, `python3 scripts/setup-windows-audio.py` prepares the NAudio libraries. Use `--collect --playback-backend windows` to test this path or `--playback-backend pulse` to use the Linux sound server. A collector with unresponsive mouse buttons can be operated entirely from the keyboard. [Collector controls](../reference/controls.md#sample-collection)
+For Windows playback in the legacy pipeline, run `python3 scripts/setup-windows-audio.py` to prepare the NAudio libraries. Select the output with `--playback-backend windows` or use `--playback-backend pulse` for the Linux sound server.
 
 ## Wake-word sensitivity
 

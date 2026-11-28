@@ -1,4 +1,4 @@
-"""Behavior tests for collector."""
+"""Verify audio frame resampling across device sample rates."""
 
 import unittest
 import numpy as np
@@ -11,7 +11,7 @@ class ResamplingTailTests(unittest.TestCase):
         When recording stops with buffered samples,
         Then resampling includes the final audio tail.
 
-        Source: https://github.com/DeividXupon/RustRecognizeVoice/blob/5d88fa0ba9d681c17b6924c17508cea378e36016/tests/backend/test_collector.py#L127-L136
+        Source: docs/engineering/voice-interaction.md#from-wake-to-a-final-transcript
         """
         for rate in (16000, 44100, 48000):
             with self.subTest(rate=rate):

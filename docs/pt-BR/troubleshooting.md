@@ -2,7 +2,7 @@
 
 ## Ver qual dispositivo está em uso
 
-Rode estes comandos a partir da raiz da instalação. O primeiro mostra a entrada e a saída que o Windows escolheu para o streaming no WSL. O segundo lista os dispositivos PortAudio usados na coleta ou quando você informa um índice.
+Rode estes comandos a partir da raiz da instalação. O primeiro mostra a entrada e a saída que o Windows escolheu para o streaming no WSL. O segundo lista os dispositivos PortAudio disponíveis no modo legacy.
 
 ```sh
 bash scripts/run.sh --list-devices
@@ -17,9 +17,9 @@ Se faltar o host, execute `bash scripts/setup-audio-host.sh` no WSL Ubuntu x86_6
 
 No streaming, o cancelamento de eco (AEC3) usa o loopback da saída para tratar a captura. O Xupon só aceita a palavra de ativação durante a própria fala quando dispõe da referência e dos timestamps. Use Espaço para interromper se essa condição faltar. A qualidade do cancelamento depende do microfone, dos alto-falantes e do ambiente. [Implementação Sonora](https://docs.rs/sonora/0.3.0/sonora/)
 
-No modo legacy, o detector pausa durante a reprodução e por mais 350 ms. O player pode usar Windows/NAudio ou PulseAudio. Para configurar os dispositivos que a coleta e o player antigo usam, consulte o [modelo de áudio](../../config/audio.example.json).
+No modo legacy, o detector pausa durante a reprodução e por mais 350 ms. O player pode usar Windows/NAudio ou PulseAudio. Para configurar os dispositivos de saída do player Windows, consulte o [modelo de áudio](../../config/audio.example.json).
 
-## Preparar a coleta e o modo legacy no WSL
+## Preparar o modo legacy no WSL
 
 No Ubuntu 24.04/WSLg x86_64, você pode instalar as bibliotecas apenas para o projeto.
 
@@ -28,7 +28,7 @@ bash scripts/setup-audio-wsl.sh
 bash scripts/run.sh --pipeline legacy
 ```
 
-O instalador extrai as bibliotecas para `.runtime/audio/`. O launcher usa a fonte padrão do PulseAudio do WSLg neste processo. O assistente legacy sem um índice de dispositivo usa `pacat --record`. A coleta e a seleção explícita usam SoundDevice/PortAudio. [Captura SoundDevice](https://python-sounddevice.readthedocs.io/en/latest/api/streams.html) · [Reamostragem SoXR](https://python-soxr.readthedocs.io/en/latest/soxr.html)
+O instalador extrai as bibliotecas para `.runtime/audio/`. O launcher usa a fonte padrão do PulseAudio do WSLg neste processo. O assistente legacy sem um índice de dispositivo usa `pacat --record`. A seleção explícita de uma entrada usa SoundDevice/PortAudio. [Captura SoundDevice](https://python-sounddevice.readthedocs.io/en/latest/api/streams.html) · [Reamostragem SoXR](https://python-soxr.readthedocs.io/en/latest/soxr.html)
 
 Se preferir as bibliotecas do sistema, os comandos abaixo as instalam e listam as fontes de entrada.
 
@@ -47,18 +47,7 @@ ctl.!default { type pulse }
 
 Use `bash scripts/run.sh --device 2` para selecionar uma entrada pelo índice exibido e iniciar o modo legacy. Reinicie para trocar manualmente de índice. Nesse modo, perder dados, encerrar a conexão ou ficar 1,5 s sem amostras inicia a reconexão. O painel volta a indicar a entrada ativa quando recebe áudio. São até três falhas consecutivas, com 500 ms entre tentativas. Dez segundos de captura estável renovam o limite. O watchdog da interface aguarda até 15 s. Repita a frase cuja transcrição foi interrompida.
 
-### Conferir a saída da coleta
-
-No WSL, `--playback-backend auto` tenta reproduzir a amostra pela saída padrão de multimídia do Windows. `python3 scripts/setup-windows-audio.py` prepara as bibliotecas NAudio 2.2.1 em `.runtime/windows-audio/`. O Windows precisa ter acesso ao caminho devolvido por `wslpath`. Se o player não iniciar na coleta, o painel informa o fallback para PulseAudio. Veja linhas iniciadas por `Playback:` em `logs/worker.log`. [Licença NAudio](../../licenses/NAudio.txt)
-
-Para comparar as duas saídas, reproduza a mesma amostra nas duas sessões abaixo.
-
-```sh
-bash scripts/run.sh --collect --playback-backend windows
-bash scripts/run.sh --collect --playback-backend pulse
-```
-
-O caminho Pulse usa `pacat`, espera esvaziar o buffer e aplica uma transição de 5 ms nas pontas sem regravar o WAV. O monitor do servidor mede o sinal antes da saída física do Windows. Fora do WSL, a saída padrão da coleta usa SoundDevice.
+Para usar a saída do Windows no modo legacy, execute `python3 scripts/setup-windows-audio.py` e inicie com `bash scripts/run.sh --pipeline legacy --playback-backend windows`. Para usar o servidor de áudio do Linux, selecione `--playback-backend pulse`. [Licença NAudio](../../licenses/NAudio.txt)
 
 ## Há volume no medidor, mas o chamado não funciona
 

@@ -13,7 +13,7 @@ class PackagingTests(unittest.TestCase):
 
     def test_packaged_startup(self) -> None:
         """Given a built terminal and a disposable installation with synthetic devices,
-        When streaming, legacy, device listing, collection and the bilingual demo launch,
+        When streaming, legacy, device listing and the bilingual demo launch,
         Then each mode shows its expected output and shutdown removes the extracted worker.
 
         Source: docs/engineering/frontend-worker.md#native-host-and-distribution

@@ -5,7 +5,7 @@
     {"command":"waiting_chime","id":27,"reason":"hesitation"},
     {"command":"calendar_view","request":1,"date":"2026-01-01"},
     {"command":"ntfy_settings","request":2,"action":"view","person_id":""},
-    {"command":"delete_sample","name":"sample-1.wav"},
+    {"command":"stop_speaking"},
     {"command":"shutdown"}
   ],
   "invalid_commands": [
