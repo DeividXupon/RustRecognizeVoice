@@ -46,6 +46,15 @@ Follow the [commit conventions](docs/engineering/commits.md) for atomic local co
 - Use public templates and synthetic fixtures in examples and tests. A contributor supplies their own classifier, credentials, recordings and household settings. When behavior changes, update its guide in the same change. [Documentation index](docs/index.md)
 - Ask the owner for explicit permission before connecting to their benchmark hardware over SSH. Describe the commands or measurements and keep connection details outside the repository.
 
+## Timeless Documentation
+
+Technical documentation describes the current state of the system.
+
+- Explain how the system behaves. Keep implementation narratives out of technical guides.
+- Replace obsolete instructions in place and delete references to behavior the system no longer supports.
+- Avoid before-and-after comparisons and accounts of how a feature changed.
+- Keep historical context in changelogs, commits, migration guides or architecture decision records (ADRs) when relevant.
+
 ## Verify a change
 
 After installing the system prerequisites, run setup from the checkout to install the development dependencies and register Lefthook. [Installation guide](docs/guides/installation.md)
