@@ -12,6 +12,8 @@ help:
 		'make test CASE=routing.retry_after_dispatch  Run one case' \
 		'make test MODULE=voice              Run the affected module' \
 		'make test-e2e FLOW=voice_interruption  Run a packaged terminal journey' \
+		'make test-live-list                  List network and physical device contracts' \
+		'make test-live CASE=stt.elevenlabs   Exercise one real network adapter' \
 		'make test-catalog                   Validate test discovery and evidence' \
 		'make bench-list MODULE=voice        Find Linux voice workloads and budgets' \
 		'make bench CASE=voice.turn          Measure the packaged Linux assistant' \
@@ -74,3 +76,15 @@ bench-pair:
 
 bench-calibrate:
 	@bash scripts/bench.sh calibrate
+
+.PHONY: test-live-list test-live test-hardware
+export DEVICE GAME
+
+test-live-list:
+	@.venv/bin/python scripts/live.py list
+
+test-live:
+	@.venv/bin/python scripts/live.py network
+
+test-hardware:
+	@PYTHONPATH=backend .venv/bin/python scripts/live.py hardware

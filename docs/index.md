@@ -19,6 +19,7 @@ To try Xupon immediately, [open the terminal demo](../README.md#try-the-demo). F
 Start with the [development instructions and checks](../AGENTS.md) or the [architecture map](architecture.md). Each guide below links to the code and tests for its area.
 
 - [Find and run a behavior test](engineering/testing.md) links product evidence, owners, tests and reproduction commands.
+- [Test real providers and devices](engineering/live-tests.md) lists network contracts, CI credentials and local hardware trials.
 - [Benchmark the Linux assistant](engineering/benchmarks.md) covers the offline voice workloads, Raspberry Pi resource budgets and comparisons between revisions.
 - [Replace a provider](engineering/providers.md) covers the STT, router, writer and TTS contracts.
 - [Write and validate a commit](engineering/commits.md) covers message syntax, atomic scope, agent staging and performance evidence.

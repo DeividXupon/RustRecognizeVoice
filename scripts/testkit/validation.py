@@ -50,6 +50,9 @@ def validate_source(source: str, root: Path = ROOT) -> None:
 
 def validate(cases: list[Case]) -> None:
     """Ensure new suites cannot silently escape the catalog, including colocated Rust tests."""
+    from livekit.catalog import validate_coverage
+
+    validate_coverage()
     paths = {c.path for c in cases}
     discovered = set(Path("tests").glob("**/test_*.py"))
     discovered.update(

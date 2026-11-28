@@ -1,0 +1,53 @@
+name: Live providers
+on:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+
+jobs:
+  catalog:
+    runs-on: ubuntu-latest
+    outputs:
+      google: ${{ steps.matrix.outputs.google }}
+      other: ${{ steps.matrix.outputs.other }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - id: matrix
+        run: |
+          python3 scripts/live.py matrix > "$RUNNER_TEMP/live.json"
+          for group in google other; do
+            cases=$(jq -c --arg group "$group" '{include: [.include[] | select((.account == "google") == ($group == "google"))]}' "$RUNNER_TEMP/live.json")
+            echo "$group=$cases" >> "$GITHUB_OUTPUT"
+          done
+
+  google:
+    needs: catalog
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.catalog.outputs.google) }}
+    permissions:
+      contents: read
+      id-token: write
+    uses: ./.github/workflows/live-case.yml
+    with:
+      selector: ${{ matrix.case }}
+      account: ${{ matrix.account }}
+
+  other:
+    needs: catalog
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.catalog.outputs.other) }}
+    uses: ./.github/workflows/live-case.yml
+    with:
+      selector: ${{ matrix.case }}
+      account: ${{ matrix.account }}
+    secrets:
+      eleven_key: ${{ matrix.account == 'elevenlabs' && secrets.XUPON_LIVE_ELEVENLABS_KEY || '' }}
+      voice_id: ${{ matrix.case == 'tts.elevenlabs' && secrets.XUPON_LIVE_VOICE_ID || '' }}
+      speaker_id: ${{ matrix.case == 'speaker_identification.elevenlabs' && secrets.XUPON_LIVE_SPEAKER_ID || '' }}
+      research_key: ${{ matrix.account == 'opencode' && secrets.XUPON_LIVE_OPENCODE_KEY || '' }}
+      topic: ${{ matrix.account == 'ntfy' && secrets.XUPON_LIVE_NTFY_TOPIC || '' }}
