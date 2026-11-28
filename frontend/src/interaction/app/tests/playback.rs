@@ -399,13 +399,7 @@ fn voice_playback_blocks_wake_but_keeps_audio_meter_alive() {
     assert_eq!(app.detections, 1);
     assert!(app.listening);
     assert_eq!(app.level_db, -20.0);
-    for flag in [
-        "--no-voice",
-        "--no-answer",
-        "--no-transcription",
-        "--collect",
-        "--demo",
-    ] {
+    for flag in ["--no-voice", "--no-answer", "--no-transcription", "--demo"] {
         let mut app = App::new(&Args::parse_from(["xupon", flag]));
         assert!(!app.voice_enabled);
         app.answer_phase = AnswerPhase::Done;

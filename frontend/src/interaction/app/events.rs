@@ -84,7 +84,7 @@ impl App {
                 }
             }
             WorkerEvent::TurnStarted { id, trigger } => {
-                if self.collection.is_some() || id <= self.detections {
+                if id <= self.detections {
                     return;
                 }
                 self.begin_turn(id, now);
@@ -113,7 +113,6 @@ impl App {
             WorkerEvent::ContextReset { session_id } => {
                 if self.transcription_enabled
                     && !self.demo
-                    && self.collection.is_none()
                     && self.context_active
                     && !session_id.is_empty()
                     && session_id == self.context_session_id
@@ -126,43 +125,10 @@ impl App {
                     self.ntfy = None;
                 }
             }
-            WorkerEvent::CollectionState {
-                samples,
-                undo,
-                directory,
-            } => {
-                self.on_collection_state(samples, undo, directory);
-            }
-            WorkerEvent::CaptureState { recording, device } => {
-                self.device = device;
-                self.listening = false;
-                self.last_frame = None;
-                self.level_db = -90.0;
-                if recording {
-                    self.level_history.clear();
-                }
-                if let Some(c) = &mut self.collection {
-                    c.recording_since = recording.then_some(now);
-                    c.pending = c.saving;
-                }
-            }
-            WorkerEvent::PlaybackState { playing } => {
-                if let Some(c) = &mut self.collection {
-                    c.playing = playing;
-                    c.pending = false;
-                }
-            }
             WorkerEvent::Notice { message, error } => {
                 self.detail = message;
                 if error {
                     self.last_chime_reason = None;
-                }
-                if let Some(c) = &mut self.collection {
-                    c.notice_error = error;
-                    c.pending = c.saving;
-                    if error {
-                        c.play_after_save = None;
-                    }
                 }
             }
             WorkerEvent::Stopped => {
@@ -263,11 +229,7 @@ impl App {
                 speaker_id,
                 message,
             } => {
-                if id != self.detections
-                    || !self.transcription_enabled
-                    || self.demo
-                    || self.collection.is_some()
-                {
+                if id != self.detections || !self.transcription_enabled || self.demo {
                     return;
                 }
                 // An identity applies only to this turn's utterance. Identification failures leave
@@ -282,9 +244,7 @@ impl App {
                 score,
                 sequence: _,
             } => {
-                if self.microphone_recovering
-                    || self.collection.as_ref().is_some_and(|c| !c.recording())
-                {
+                if self.microphone_recovering {
                     return;
                 }
                 self.listening = true;

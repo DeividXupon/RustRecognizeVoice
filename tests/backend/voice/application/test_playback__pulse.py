@@ -1,10 +1,10 @@
-"""Behavior tests for collector."""
+"""Verify PulseAudio playback completion and interruption."""
 
 import threading
 import unittest
 from unittest.mock import patch
 import numpy as np
-from xupon.training.collector import Playback
+from xupon.voice_interaction.speech_output.playback import Playback
 
 
 class PlaybackTests(unittest.TestCase):
@@ -56,11 +56,11 @@ class PlaybackTests(unittest.TestCase):
         return player
 
     def test_completion_waits_until_sound_has_drained(self) -> None:
-        """Given a sample player with a synthetic speaker,
+        """Given a PulseAudio player with a synthetic speaker,
         When all data is written but sound is still draining,
         Then completion is withheld until drain.
 
-        Source: https://github.com/DeividXupon/RustRecognizeVoice/blob/5d88fa0ba9d681c17b6924c17508cea378e36016/tests/backend/test_collector.py#L176-L187
+        Source: docs/engineering/voice-interaction.md#legacy-playback
         """
         process = self.OutputProcess()
         player = self.start(process)
@@ -75,11 +75,11 @@ class PlaybackTests(unittest.TestCase):
             player.stop()
 
     def test_stop_interrupts_playback_and_reaps_writer(self) -> None:
-        """Given a sample player with a synthetic speaker,
+        """Given a PulseAudio player with a synthetic speaker,
         When playback is stopped,
         Then the output is interrupted and its writer reaped.
 
-        Source: https://github.com/DeividXupon/RustRecognizeVoice/blob/5d88fa0ba9d681c17b6924c17508cea378e36016/tests/backend/test_collector.py#L189-L194
+        Source: docs/engineering/voice-interaction.md#legacy-playback
         """
         player = self.start(self.OutputProcess())
         player.stop()
@@ -88,11 +88,11 @@ class PlaybackTests(unittest.TestCase):
         self.assertIsNone(player.completion_error())
 
     def test_output_failure_is_reported_instead_of_success(self) -> None:
-        """Given a sample player with a synthetic speaker,
+        """Given a PulseAudio player with a synthetic speaker,
         When the output process fails,
         Then playback reports failure.
 
-        Source: https://github.com/DeividXupon/RustRecognizeVoice/blob/5d88fa0ba9d681c17b6924c17508cea378e36016/tests/backend/test_collector.py#L196-L204
+        Source: docs/engineering/voice-interaction.md#legacy-playback
         """
         process = self.OutputProcess(code=1, message=b"Connection refused")
         player = self.start(process)

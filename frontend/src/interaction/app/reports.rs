@@ -11,7 +11,7 @@ impl App {
         message: String,
         data: Option<crate::ntfy::Report>,
     ) {
-        if id != self.detections || !self.answer_enabled || self.collection.is_some() {
+        if id != self.detections || !self.answer_enabled {
             return;
         }
         let origin = crate::ntfy::Origin::Voice(id);
@@ -51,7 +51,7 @@ impl App {
         data: Option<crate::calendar::CalendarReport>,
         now: Instant,
     ) {
-        if id != self.detections || !self.answer_enabled || self.collection.is_some() {
+        if id != self.detections || !self.answer_enabled {
             return;
         }
         let origin = crate::calendar::Origin::Voice(id);
@@ -99,7 +99,7 @@ impl App {
         message: String,
         data: Option<crate::weather::WeatherReport>,
     ) {
-        if id != self.detections || !self.answer_enabled || self.collection.is_some() {
+        if id != self.detections || !self.answer_enabled {
             return;
         }
         if phase == ResearchPhase::Searching {
@@ -120,34 +120,6 @@ impl App {
         });
     }
 
-    /// Refresh sample selection and undo availability from the worker's dataset.
-    pub(super) fn on_collection_state(
-        &mut self,
-        samples: Vec<crate::collection::Sample>,
-        undo: Option<String>,
-        directory: String,
-    ) {
-        if let Some(c) = &mut self.collection {
-            let previous = c.samples.get(c.selected).map(|sample| sample.name.clone());
-            c.selected = previous
-                .and_then(|name| samples.iter().position(|sample| sample.name == name))
-                .unwrap_or_else(|| {
-                    let last = samples.len().saturating_sub(1);
-                    if c.show_list {
-                        c.selected.min(last)
-                    } else {
-                        last
-                    }
-                });
-            c.samples = samples;
-            c.undo = undo;
-            c.directory = directory;
-            c.ready = true;
-            c.pending = false;
-            c.saving = false;
-        }
-    }
-
     /// Update the displayed conversation lifetime and retained turn count.
     pub(super) fn on_context(
         &mut self,
@@ -157,7 +129,7 @@ impl App {
         active: bool,
         message: String,
     ) {
-        if self.transcription_enabled && !self.demo && self.collection.is_none() {
+        if self.transcription_enabled && !self.demo {
             // Context belongs to the persisted conversation. Restarting capture keeps its existing
             // expiry.
             if session_id != self.context_session_id || !active {

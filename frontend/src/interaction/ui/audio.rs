@@ -67,10 +67,8 @@ pub(crate) fn draw_audio_strip(frame: &mut Frame, app: &App, header: Rect) {
 }
 
 /// Arrange the detailed input, output and activation meters.
-pub(crate) fn draw_audio(frame: &mut Frame, app: &App, area: Rect) {
-    let (title, accent) = if app.collection.is_some() {
-        (crate::tr!("MICROPHONE", "MICROFONE"), CYAN)
-    } else if app.error {
+pub(super) fn draw_audio(frame: &mut Frame, app: &App, area: Rect) {
+    let (title, accent) = if app.error {
         (crate::tr!("MICROPHONE · ERROR", "MICROFONE · ERRO"), RED)
     } else if app.demo {
         (crate::tr!("MICROPHONE · DEMO", "MICROFONE · DEMO"), AMBER)
@@ -96,12 +94,8 @@ pub(crate) fn draw_audio(frame: &mut Frame, app: &App, area: Rect) {
             MUTED,
         )
     };
-    let inner = if app.collection.is_some() {
-        panel(frame, area, title, accent)
-    } else {
-        let area = surface(frame, area, AUDIO_BACKGROUND);
-        section(frame, area, title, accent)
-    };
+    let area = surface(frame, area, AUDIO_BACKGROUND);
+    let inner = section(frame, area, title, accent);
     let device = if app.microphone_recovering {
         app.microphone_message.as_str()
     } else if app.listening {
@@ -110,11 +104,6 @@ pub(crate) fn draw_audio(frame: &mut Frame, app: &App, area: Rect) {
         crate::tr!(
             "Capture disabled in demo mode",
             "Captura desativada no modo demo"
-        )
-    } else if app.collection.is_some() {
-        crate::tr!(
-            "Stopped · left-click anywhere",
-            "Parado · esquerdo em qualquer ponto"
         )
     } else {
         crate::tr!("Waiting for audio input", "Aguardando entrada de áudio")
@@ -130,8 +119,7 @@ pub(crate) fn draw_audio(frame: &mut Frame, app: &App, area: Rect) {
         device.to_owned()
     };
     line_at(frame, Line::from(device).fg(TEXT), inner, 0);
-    let output_line =
-        !app.output_device.is_empty() && inner.height >= 6 && app.collection.is_none();
+    let output_line = !app.output_device.is_empty() && inner.height >= 6;
     if output_line {
         line_at(
             frame,
@@ -141,55 +129,20 @@ pub(crate) fn draw_audio(frame: &mut Frame, app: &App, area: Rect) {
         );
     }
 
-    let roomy = app.collection.is_some() && inner.height >= 7;
-    let top = if roomy {
-        3
-    } else if output_line {
-        2
-    } else {
-        1
-    };
-    if roomy {
-        line_at(
-            frame,
-            Line::from(crate::tr!("RECENT VOLUME", "VOLUME RECENTE")).fg(MUTED),
-            inner,
-            2,
-        );
-    }
-    let bottom = if roomy { 2 } else { 1 };
+    let top = if output_line { 2 } else { 1 };
     let graph = Rect::new(
         inner.x,
         inner.y + top,
         inner.width,
-        inner.height.saturating_sub(top + bottom),
+        inner.height.saturating_sub(top + 1),
     );
     draw_envelope(frame, app, graph);
-    let meter_y = inner.height.saturating_sub(bottom);
+    let meter_y = inner.height.saturating_sub(1);
     draw_meter(
         frame,
         app,
         Rect::new(inner.x, inner.y + meter_y, inner.width, 1),
     );
-    if roomy {
-        let [left, right] =
-            Layout::horizontal([Constraint::Percentage(50), Constraint::Percentage(50)])
-                .areas(Rect::new(inner.x, inner.bottom() - 1, inner.width, 1));
-        line_at(
-            frame,
-            Line::from(crate::tr!("low", "baixo")).fg(MUTED),
-            left,
-            0,
-        );
-        line_at(
-            frame,
-            Line::from(crate::tr!("high", "alto"))
-                .fg(MUTED)
-                .right_aligned(),
-            right,
-            0,
-        );
-    }
 }
 
 /// Plot the received RMS history against the available terminal width.

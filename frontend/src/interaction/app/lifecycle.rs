@@ -51,14 +51,6 @@ impl App {
             )
             .into();
         }
-        if let Some(c) = &mut self.collection {
-            c.recording_since = None;
-            c.playing = None;
-            c.ready = false;
-            c.pending = false;
-            c.saving = false;
-            c.play_after_save = None;
-        }
     }
 
     /// Advance time-driven presentation state using the supplied monotonic instant.
@@ -113,19 +105,6 @@ impl App {
             }
             self.answer_started = None;
             self.answer_scroll_pending = true;
-        }
-        if let Some(c) = &self.collection {
-            // Idle time is expected in collection mode. The backend monitors capture health.
-            if !c.ready && now.duration_since(self.started) > Duration::from_secs(30) {
-                self.fail(
-                    crate::tr!(
-                        "Collector failed to start. Check logs/worker.log.",
-                        "O coletor não iniciou. Consulte logs/worker.log."
-                    )
-                    .into(),
-                );
-            }
-            return;
         }
         if let Some(started) = self.microphone_recovery_started {
             if now.duration_since(started) > Duration::from_secs(15) {

@@ -40,7 +40,7 @@ xupon_native=true
 xupon_previous=""
 for xupon_argument in "$@"; do
     case "$xupon_argument" in
-        --demo|--collect|--help|-h|--version|-V|--device|--device=*) xupon_native=false ;;
+        --demo|--help|-h|--version|-V|--device|--device=*) xupon_native=false ;;
         --pipeline=legacy|--playback-backend=pulse) xupon_native=false ;;
     esac
     if [[ "$xupon_previous" == --pipeline && "$xupon_argument" == legacy ]] ||

@@ -1,17 +1,12 @@
-"""Behavior tests for collector."""
+"""Verify output selection and playback acknowledgements for the Windows player."""
 
 import tempfile
 import unittest
 from unittest.mock import patch
 from pathlib import Path
-import numpy as np
-from xupon.training.collector import (
-    Dataset,
-    WindowsPlayback,
-    play,
-    resolve_playback_backend,
-)
 from xupon.voice_interaction.speech_output.playback import (
+    WindowsPlayback,
+    resolve_playback_backend,
     PlaybackError,
     windows_output_device,
 )
@@ -71,11 +66,11 @@ class WindowsPlaybackTests(unittest.TestCase):
             return WindowsPlayback(Path("sample.wav"), 1.0)
 
     def test_selected_output_reaches_native_player_and_is_confirmed(self) -> None:
-        """Given a synthetic Windows sample player,
+        """Given a synthetic Windows player,
         When a named output is selected,
         Then the native player receives the selection and confirms startup.
 
-        Source: https://github.com/DeividXupon/RustRecognizeVoice/blob/5d88fa0ba9d681c17b6924c17508cea378e36016/tests/backend/test_collector.py#L234-L241
+        Source: docs/engineering/voice-interaction.md#legacy-playback
         """
         player = self.start(
             "assert cfg['device']=='headset-endpoint'\nemit('started','Logitech PRO X')\ntime.sleep(.05)\nemit('finished','done')",
@@ -91,11 +86,11 @@ class WindowsPlaybackTests(unittest.TestCase):
     def test_output_configuration_is_explicit_and_invalid_settings_do_not_select_another_device(
         self,
     ) -> None:
-        """Given a synthetic Windows sample player,
+        """Given a synthetic Windows player,
         When the configured endpoint is invalid,
         Then the selection error is explicit and no other endpoint is used.
 
-        Source: https://github.com/DeividXupon/RustRecognizeVoice/blob/5d88fa0ba9d681c17b6924c17508cea378e36016/tests/backend/test_collector.py#L243-L255
+        Source: docs/engineering/voice-interaction.md#legacy-playback
         """
         import json
 
@@ -116,11 +111,11 @@ class WindowsPlaybackTests(unittest.TestCase):
                     windows_output_device(path)
 
     def test_closed_standard_input_does_not_cancel_playback(self) -> None:
-        """Given a synthetic Windows sample player,
+        """Given a synthetic Windows player,
         When standard input closes,
         Then ongoing playback can still finish.
 
-        Source: https://github.com/DeividXupon/RustRecognizeVoice/blob/5d88fa0ba9d681c17b6924c17508cea378e36016/tests/backend/test_collector.py#L257-L265
+        Source: docs/engineering/voice-interaction.md#legacy-playback
         """
         player = self.start(
             "assert sys.stdin.read()==''\nemit('started','Test Speaker')\ntime.sleep(.15)\nemit('finished','done')"
@@ -134,11 +129,11 @@ class WindowsPlaybackTests(unittest.TestCase):
             player.stop()
 
     def test_stop_is_sent_to_native_player_and_process_exits(self) -> None:
-        """Given a synthetic Windows sample player,
+        """Given a synthetic Windows player,
         When the user stops playback,
         Then the native player receives stop and exits.
 
-        Source: https://github.com/DeividXupon/RustRecognizeVoice/blob/5d88fa0ba9d681c17b6924c17508cea378e36016/tests/backend/test_collector.py#L267-L275
+        Source: docs/engineering/voice-interaction.md#legacy-playback
         """
         player = self.start(
             "emit('started','Test Speaker')\nwhile not Path(cfg['cancel']).exists(): time.sleep(.01)\nemit('cancelled','stopped')"
@@ -152,31 +147,31 @@ class WindowsPlaybackTests(unittest.TestCase):
         player.stop()
 
     def test_missing_start_confirmation_is_an_error(self) -> None:
-        """Given a synthetic Windows sample player,
+        """Given a synthetic Windows player,
         When the process misses its start acknowledgement,
         Then playback reports an error.
 
-        Source: https://github.com/DeividXupon/RustRecognizeVoice/blob/5d88fa0ba9d681c17b6924c17508cea378e36016/tests/backend/test_collector.py#L277-L279
+        Source: docs/engineering/voice-interaction.md#legacy-playback
         """
         with self.assertRaisesRegex(RuntimeError, "sem confirmar|sem iniciar"):
             self.start("pass")
 
     def test_native_failure_is_reported_before_indicating_playback(self) -> None:
-        """Given a synthetic Windows sample player,
+        """Given a synthetic Windows player,
         When the native player fails before startup,
         Then the UI receives failure before any playing indication.
 
-        Source: https://github.com/DeividXupon/RustRecognizeVoice/blob/5d88fa0ba9d681c17b6924c17508cea378e36016/tests/backend/test_collector.py#L281-L283
+        Source: docs/engineering/voice-interaction.md#legacy-playback
         """
         with self.assertRaisesRegex(RuntimeError, "audio unavailable"):
             self.start("emit('error','audio unavailable')\nsys.exit(1)")
 
     def test_wsl_defaults_to_windows_and_explicit_pulse_is_respected(self) -> None:
-        """Given a synthetic Windows sample player,
+        """Given a synthetic Windows player,
         When WSL uses defaults or explicitly requests PulseAudio,
         Then the default selects Windows and the explicit choice uses PulseAudio.
 
-        Source: https://github.com/DeividXupon/RustRecognizeVoice/blob/5d88fa0ba9d681c17b6924c17508cea378e36016/tests/backend/test_collector.py#L285-L291
+        Source: docs/engineering/voice-interaction.md#legacy-playback
         """
         with (
             patch(
@@ -195,63 +190,3 @@ class WindowsPlaybackTests(unittest.TestCase):
             return_value=False,
         ):
             self.assertEqual(resolve_playback_backend("auto"), "system")
-
-    def test_windows_receives_original_wave_without_loading_linux_audio(self) -> None:
-        """Given a synthetic Windows sample player,
-        When a WAV is sent to the Windows player,
-        Then the original file is passed through without Linux audio dependencies.
-
-        Source: https://github.com/DeividXupon/RustRecognizeVoice/blob/5d88fa0ba9d681c17b6924c17508cea378e36016/tests/backend/test_collector.py#L293-L306
-        """
-        with tempfile.TemporaryDirectory() as folder:
-            dataset = Dataset(folder)
-            try:
-                name = dataset.save(np.zeros(16000, dtype=np.int16))
-                path = dataset.directory / name
-                original = path.read_bytes()
-                with (
-                    patch.dict(sys.modules, {"sounddevice": None}),
-                    patch("xupon.training.collector.WindowsPlayback") as native,
-                ):
-                    result = play(dataset, name, "windows")
-                    native.assert_called_once_with(path, 1.0)
-                    self.assertIs(result, native.return_value)
-                self.assertEqual(path.read_bytes(), original)
-            finally:
-                dataset.close()
-
-    def test_auto_falls_back_with_visible_warning_when_windows_fails(self) -> None:
-        """Given a synthetic Windows sample player,
-        When automatic Windows output fails,
-        Then the fallback reports a visible warning.
-
-        Source: https://github.com/DeividXupon/RustRecognizeVoice/blob/5d88fa0ba9d681c17b6924c17508cea378e36016/tests/backend/test_collector.py#L308-L326
-        """
-        from unittest.mock import Mock
-
-        with tempfile.TemporaryDirectory() as folder:
-            dataset = Dataset(folder)
-            try:
-                name = dataset.save(np.zeros(16000, dtype=np.int16))
-                sd = Mock()
-                sd.query_devices.return_value = {"default_samplerate": 16000}
-                with (
-                    patch(
-                        "xupon.training.collector.resolve_playback_backend",
-                        return_value="windows",
-                    ),
-                    patch(
-                        "xupon.training.collector.WindowsPlayback",
-                        side_effect=RuntimeError("native failed"),
-                    ),
-                    patch.dict(sys.modules, {"sounddevice": sd}),
-                    patch("xupon.training.collector.Playback") as pulse,
-                ):
-                    player = play(dataset, name, "auto")
-                    self.assertIs(player, pulse.return_value)
-                    self.assertIn("Windows indisponível", player.warning)
-                    self.assertTrue(pulse.call_args.kwargs["force_pulse"])
-                    with self.assertRaisesRegex(RuntimeError, "native failed"):
-                        play(dataset, name, "windows")
-            finally:
-                dataset.close()

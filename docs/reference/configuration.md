@@ -32,7 +32,7 @@ To set overrides, copy `.env.example` to `.env` at the installation root and ena
 | [Cloud template](../../config/cloud.example.json) and [voice template](../../config/tts.example.json) | Project ID, voice ID, synthesis model, stability, base direction and key-file location. |
 | [Speakers template](../../config/speakers.example.json) | Optional identification model and allowed Speaker Library IDs. |
 | [Research template](../../config/research.example.json) and [games template](../../config/play-tv.example.json) | Opt-in switches, research timeouts and sessions, Windows game paths and skill location. |
-| [Audio template](../../config/audio.example.json) | Optional output selection for the legacy Windows player and collector. The streaming host follows the Windows defaults. |
+| [Audio template](../../config/audio.example.json) | Optional output selection for the legacy Windows player. The streaming host follows the Windows defaults. |
 | [Pipeline settings](../../config/pipeline.json) | Follow-up and hesitation windows, memory lifetime and location, playback buffering and metrics output. |
 | [English feedback bank](../../config/waiting-audio.en.json) and [Portuguese feedback bank](../../config/waiting-audio.json) | Waiting and listening audio settings, delay and preset definitions. |
 
@@ -41,7 +41,6 @@ To set overrides, copy `.env.example` to `.env` at the installation root and ena
 | Location | Contents |
 | --- | --- |
 | `models/` | Shared ONNX assets and the selected wake classifier. |
-| `data/xupon/` | Collector recordings and their session metadata. |
 | `data/people/` | Profile Markdown, enrollment samples, secret verifiers and notification test state. |
 | `data/calendar/calendar.sqlite3` | Calendar events, reminder state and holiday cache. |
 | `data/conversation.json` | Saved text of the active conversation and its expiration. |
