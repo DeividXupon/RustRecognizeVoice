@@ -10,7 +10,7 @@ from testkit.catalog import ROOT, Case
 
 # Frozen GitHub line links are the record of previously validated cases moved in this migration.
 PERMALINK = re.compile(
-    r"https://github\.com/DeividXupon/RustRecognizeVoice/blob/([0-9a-f]{40})/([^#]+)#L(\d+)(?:-L(\d+))?"
+    r"https://github\.com/DeividXupon/(?:xupon-assistant|RustRecognizeVoice)/blob/([0-9a-f]{40})/([^#]+)#L(\d+)(?:-L(\d+))?"
 )
 
 

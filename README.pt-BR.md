@@ -27,7 +27,7 @@ Instale a ferramenta e inicialize o índice na sua cópia do projeto. Quando o a
 
 ```sh
 pipx install 'cocoindex-code[full]'
-cd ~/projects/RustRecognizeVoice  # Use o caminho da sua cópia do projeto.
+cd ~/projects/xupon-assistant  # Use o caminho da sua cópia do projeto.
 ccc init
 ccc index
 ccc search "audio processing and microphone"
