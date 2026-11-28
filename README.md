@@ -22,7 +22,7 @@ Install the CLI and initialize it in your checkout. When prompted, choose the lo
 
 ```sh
 pipx install 'cocoindex-code[full]'
-cd ~/projects/RustRecognizeVoice  # Use the path to your checkout.
+cd ~/projects/xupon-assistant  # Use the path to your checkout.
 ccc init
 ccc index
 ccc search "audio processing and microphone"
