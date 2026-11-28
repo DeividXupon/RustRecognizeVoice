@@ -1,6 +1,4 @@
 {
   "backend/xupon/adapters/research/opencode/client.py": 597,
-  "native/audio-host/src/windows_audio.rs": 721,
-  "tests/backend/test_pipeline.py": 1236,
-  "tests/backend/test_transcription.py": 557
+  "native/audio-host/src/windows_audio.rs": 721
 }

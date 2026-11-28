@@ -34,7 +34,7 @@ The Python worker owns the threshold crossing and publishes each accepted wake. 
 cargo test --locked detection_reference
 ```
 
-These tests verify event timing, cooldown and repeat behavior against known frames. To evaluate recognition quality, use independent recordings with deliberate calls at different distances and volumes, then run negative audio such as conversation and TV. Report missed calls, hours of negative audio, false activations per hour and detection latency with the chosen threshold. Keep the speaker and original recording together when splitting data. [Policy regression tests](../tests/backend/test_wake_policy.py) · [Rust parity tests](../frontend/src/interaction/detection_reference.rs)
+These tests verify event timing, cooldown and repeat behavior against known frames. To evaluate recognition quality, use independent recordings with deliberate calls at different distances and volumes, then run negative audio such as conversation and TV. Report missed calls, hours of negative audio, false activations per hour and detection latency with the chosen threshold. Keep the speaker and original recording together when splitting data. [Policy regression tests](../tests/backend/wake/domain/test_wake_policy__wakepolicy.py) · [Rust parity tests](../frontend/src/interaction/detection_reference.rs)
 
 ## Record and train
 

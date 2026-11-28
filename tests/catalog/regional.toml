@@ -1,0 +1,3 @@
+[suites]
+"frontend/src/settings_env.rs" = "frontend/src/settings_env.rs"
+"tests/backend/regional/integration/test_regional.py" = "backend/xupon/bootstrap/regional.py"

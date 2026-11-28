@@ -64,6 +64,11 @@ impl EchoProcessor {
 #[cfg(test)]
 mod tests {
     use super::*;
+    /// Given synthetic speaker reference and capture PCM,
+    /// When the capture contains delayed echo and independent near-end speech,
+    /// Then echo is attenuated while near-end speech survives.
+    ///
+    /// Source: https://github.com/DeividXupon/RustRecognizeVoice/blob/5d88fa0ba9d681c17b6924c17508cea378e36016/native/audio-host/src/dsp.rs#L68
     #[test]
     fn cancels_delayed_echo_and_preserves_independent_near_end_speech() {
         let mut aec = EchoProcessor::new(16000, 16000);
@@ -115,6 +120,11 @@ mod tests {
         );
     }
 
+    /// Given synthetic speaker reference and capture PCM,
+    /// When 48 kHz capture and reference are resampled,
+    /// Then both produce aligned 16 kHz data.
+    ///
+    /// Source: https://github.com/DeividXupon/RustRecognizeVoice/blob/5d88fa0ba9d681c17b6924c17508cea378e36016/native/audio-host/src/dsp.rs#L119
     #[test]
     fn native_48khz_capture_and_reference_resample_to_16khz() {
         let mut aec = EchoProcessor::new(48000, 48000);

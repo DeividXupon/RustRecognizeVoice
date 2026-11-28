@@ -6,6 +6,8 @@ mod i18n;
 mod interaction;
 mod panels;
 mod settings_env;
+#[cfg(test)]
+mod test_screen;
 
 use backend_client as worker;
 use interaction::{app, eyes, ui};

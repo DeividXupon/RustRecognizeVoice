@@ -1,0 +1,7 @@
+[suites]
+"frontend/src/panels/ntfy/tests/interaction.rs" = "frontend/src/panels/ntfy"
+"frontend/src/panels/ntfy/tests/render.rs" = "frontend/src/panels/ntfy"
+"tests/backend/reminders/application/test_ntfy_settings__panel.py" = "backend/xupon/features/reminders"
+"tests/backend/reminders/application/test_ntfy_settings__voice.py" = "backend/xupon/features/reminders"
+"tests/backend/reminders/domain/test_calendar_reminders__remindertimes.py" = "backend/xupon/features/reminders/scheduler.py"
+"tests/backend/reminders/integration/test_calendar_reminders__scheduler.py" = "backend/xupon/features/reminders/scheduler.py"

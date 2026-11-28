@@ -1,0 +1,7 @@
+[suites]
+"frontend/src/panels/weather/tests/interaction.rs" = "frontend/src/panels/weather"
+"frontend/src/panels/weather/tests/render.rs" = "frontend/src/panels/weather"
+"frontend/src/panels/weather/tests/contract.rs" = "frontend/src/panels/weather"
+"tests/backend/adapters/weather/open_meteo/test_weather__weatherapi.py" = "backend/xupon/adapters/weather/open_meteo"
+"tests/backend/weather/integration/test_weather__weatherpipeline.py" = "backend/xupon/features/weather"
+"tests/backend/weather/integration/test_weather__weatherrouting.py" = "backend/xupon/features/weather"

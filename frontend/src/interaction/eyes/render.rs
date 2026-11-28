@@ -293,6 +293,11 @@ mod tests {
     use super::*;
     use crate::eyes::animation::Animation;
 
+    /// Given an eye renderer with a synthetic frame,
+    /// When a neutral frame is drawn,
+    /// Then two violet eyes have a recessed edge.
+    ///
+    /// Source: https://github.com/DeividXupon/RustRecognizeVoice/blob/5d88fa0ba9d681c17b6924c17508cea378e36016/frontend/src/interaction/eyes/render.rs#L297
     #[test]
     fn neutral_frame_has_two_violet_eyes_with_a_recessed_edge() {
         let scene = Animation::new(fastrand::Rng::with_seed(1)).advance(0.);
@@ -314,6 +319,11 @@ mod tests {
         }
     }
 
+    /// Given an eye renderer with a synthetic frame,
+    /// When speech changes to silence,
+    /// Then the filaments move below the eyes and disappear on silence.
+    ///
+    /// Source: https://github.com/DeividXupon/RustRecognizeVoice/blob/5d88fa0ba9d681c17b6924c17508cea378e36016/frontend/src/interaction/eyes/render.rs#L318
     #[test]
     fn voice_filaments_move_below_the_eyes_and_disappear_on_silence() {
         let scene = Animation::new(fastrand::Rng::with_seed(1)).advance(0.);
@@ -340,6 +350,11 @@ mod tests {
         assert_ne!(speaking[bottom..], next[bottom..]);
     }
 
+    /// Given an eye renderer with a synthetic frame,
+    /// When dots occupy the lower left and upper right cells,
+    /// Then the braille renderer selects the matching bits.
+    ///
+    /// Source: https://github.com/DeividXupon/RustRecognizeVoice/blob/5d88fa0ba9d681c17b6924c17508cea378e36016/frontend/src/interaction/eyes/render.rs#L344
     #[test]
     fn braille_places_the_lower_left_and_upper_right_dots() {
         let mut c = Cell::default();

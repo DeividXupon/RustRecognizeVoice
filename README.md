@@ -4,15 +4,15 @@ Xupon is a voice assistant for the terminal. Say its wake word to ask a question
 
 ## Try the demo
 
-From the checkout, run this in an interactive terminal with Rust and Cargo installed. The demo works without a microphone, models or service accounts.
+From the checkout, run this in an interactive terminal with Make, Bash and the Rust toolchain installed. The demo works without a microphone, models or service accounts.
 
 ```sh
-cargo run --locked -- --demo
+make run ARGS=--demo
 ```
 
-Press **Space** to simulate a wake and **Q** to quit.
+Press **Space** to simulate a wake and **Q** to quit. You can also start the demo directly with `cargo run --locked -- --demo`.
 
-To speak to Xupon, follow the [voice installation guide](docs/guides/installation.md). The Xupon wake-word classifier is supplied separately.
+After voice setup, start Xupon with `make run` on WSL or `make run ARGS="--pipeline legacy"` on native Linux, including Raspberry Pi. The Xupon wake-word classifier is supplied separately. [Voice installation guide](docs/guides/installation.md)
 
 ## Semantic code search with Codex
 

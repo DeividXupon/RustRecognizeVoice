@@ -1,0 +1,5 @@
+[suites]
+"frontend/src/interaction/app/tests/conversation.rs" = "frontend/src/interaction/app.rs"
+"tests/backend/memory/application/test_conversation_memory__memory.py" = "backend/xupon/conversation/memory.py"
+"tests/backend/memory/application/test_worker_memory.py" = "backend/xupon/conversation/memory.py"
+"tests/backend/memory/integration/test_conversation_memory__persistence.py" = "backend/xupon/conversation/memory.py"

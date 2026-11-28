@@ -1,5 +1,10 @@
 use super::*;
 
+/// Given a terminal rendered at multiple sizes,
+/// When a reset notification arrives,
+/// Then both compact and wide layouts show the new context.
+///
+/// Source: https://github.com/DeividXupon/RustRecognizeVoice/blob/5d88fa0ba9d681c17b6924c17508cea378e36016/frontend/src/interaction/ui/tests/conversation.rs#L4
 #[test]
 fn context_reset_is_visible_in_compact_and_wide_layouts() {
     crate::i18n::use_portuguese_for_test();
@@ -13,7 +18,7 @@ fn context_reset_is_visible_in_compact_and_wide_layouts() {
         app.context_turns = 1;
         app.context_reset_at = Some(now);
         app.last_chime_reason = Some("Aviso antigo".into());
-        let mut terminal = Terminal::new(TestBackend::new(width, height)).unwrap();
+        let mut terminal = crate::test_screen::TestScreen::new(width, height);
         terminal
             .draw(|frame| {
                 draw(frame, &mut app, now);
@@ -37,6 +42,11 @@ fn context_reset_is_visible_in_compact_and_wide_layouts() {
     }
 }
 
+/// Given a terminal rendered at multiple sizes,
+/// When a timer or storage warning is displayed,
+/// Then speaker identity and transcript remain visible.
+///
+/// Source: https://github.com/DeividXupon/RustRecognizeVoice/blob/5d88fa0ba9d681c17b6924c17508cea378e36016/frontend/src/interaction/ui/tests/conversation.rs#L41
 #[test]
 fn context_timer_and_storage_warning_fit_without_hiding_speaker_or_transcript() {
     crate::i18n::use_portuguese_for_test();
@@ -47,7 +57,7 @@ fn context_timer_and_storage_warning_fit_without_hiding_speaker_or_transcript() 
         app.transcript = "Minha pergunta".into();
         app.speaker_phase = SpeakerPhase::Known;
         app.speaker_id = "locutor-teste".into();
-        let mut terminal = Terminal::new(TestBackend::new(width, height)).unwrap();
+        let mut terminal = crate::test_screen::TestScreen::new(width, height);
         let render = |terminal: &mut Terminal<TestBackend>, app: &mut App| {
             terminal
                 .draw(|frame| {
@@ -103,6 +113,11 @@ fn context_timer_and_storage_warning_fit_without_hiding_speaker_or_transcript() 
     }
 }
 
+/// Given a terminal rendered at multiple sizes,
+/// When the answer scrolls beside an identified speaker,
+/// Then the speaker stays visible in both layouts.
+///
+/// Source: https://github.com/DeividXupon/RustRecognizeVoice/blob/5d88fa0ba9d681c17b6924c17508cea378e36016/frontend/src/interaction/ui/tests/conversation.rs#L107
 #[test]
 fn speaker_identity_stays_visible_while_answer_scrolls_in_both_layouts() {
     crate::i18n::use_portuguese_for_test();
@@ -113,7 +128,7 @@ fn speaker_identity_stays_visible_while_answer_scrolls_in_both_layouts() {
         app.transcript = "Um pedido longo. ".repeat(20);
         app.answer_phase = AnswerPhase::Done;
         app.answer_text = "Uma resposta longa. ".repeat(20);
-        let mut terminal = Terminal::new(TestBackend::new(width, height)).unwrap();
+        let mut terminal = crate::test_screen::TestScreen::new(width, height);
         for (phase, speaker_id, expected) in [
             (SpeakerPhase::Idle, "", "Voz · aguardando fala"),
             (SpeakerPhase::Identifying, "", "Voz · identificando…"),
@@ -161,6 +176,11 @@ fn speaker_identity_stays_visible_while_answer_scrolls_in_both_layouts() {
     }
 }
 
+/// Given a terminal rendered at multiple sizes,
+/// When an answer arrives in a small terminal,
+/// Then the new text is visible and the earlier question can be reached by scrolling.
+///
+/// Source: https://github.com/DeividXupon/RustRecognizeVoice/blob/5d88fa0ba9d681c17b6924c17508cea378e36016/frontend/src/interaction/ui/tests/conversation.rs#L165
 #[test]
 fn new_answer_is_visible_in_small_terminal_and_question_can_be_scrolled_back() {
     crate::i18n::use_portuguese_for_test();
@@ -170,7 +190,7 @@ fn new_answer_is_visible_in_small_terminal_and_question_can_be_scrolled_back() {
         app.speech_phase = TranscriptionPhase::Done;
         app.transcript = "Estou falando sobre a França. ".repeat(12);
         app.last_chime_reason = Some("Pausa sem fala · 512ms".into());
-        let mut terminal = Terminal::new(TestBackend::new(width, height)).unwrap();
+        let mut terminal = crate::test_screen::TestScreen::new(width, height);
         for (phase, expected) in [
             (AnswerPhase::Generating, "Gerando resposta"),
             (AnswerPhase::Done, "Paris"),
@@ -217,6 +237,11 @@ fn new_answer_is_visible_in_small_terminal_and_question_can_be_scrolled_back() {
     }
 }
 
+/// Given a terminal rendered at multiple sizes,
+/// When the user scrolls a long transcript,
+/// Then both layouts keep the text readable and bound the scroll offset.
+///
+/// Source: https://github.com/DeividXupon/RustRecognizeVoice/blob/5d88fa0ba9d681c17b6924c17508cea378e36016/frontend/src/interaction/ui/tests/conversation.rs#L221
 #[test]
 fn transcript_remains_readable_and_scroll_is_clamped_in_both_layouts() {
     crate::i18n::use_portuguese_for_test();
@@ -226,7 +251,7 @@ fn transcript_remains_readable_and_scroll_is_clamped_in_both_layouts() {
         app.speech_phase = TranscriptionPhase::Done;
         app.transcript = "Acenda a luz da sala. ".repeat(40);
         app.transcript_scroll = u16::MAX;
-        let mut terminal = Terminal::new(TestBackend::new(width, height)).unwrap();
+        let mut terminal = crate::test_screen::TestScreen::new(width, height);
         terminal
             .draw(|frame| {
                 draw(frame, &mut app, Instant::now());

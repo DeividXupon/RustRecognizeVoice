@@ -14,6 +14,7 @@ To set overrides, copy `.env.example` to `.env` at the installation root and ena
 | `XUPON_WEATHER_LOCATION`, `XUPON_UNITS` | empty, `metric` | City used when a forecast omits a place, and weather display units. `imperial` is also supported. |
 | `XUPON_HOLIDAY_REGION` | empty | Optional holiday calendar. `BR` selects Brazilian national holidays. |
 | `XUPON_STT_PROVIDER` | `elevenlabs` | Speech recognition. `google` is also available. |
+| `XUPON_SPEAKER_IDENTIFICATION_PROVIDER` | `elevenlabs` | Speaker identity in both pipelines. Choose `none` to skip identification while keeping transcription. |
 | `XUPON_LLM_PROVIDER` | `gemini` | Reply writer. The current Gemini adapter uses `gemini-3.1-flash-lite`. |
 | `XUPON_ROUTER_PROVIDER`, `XUPON_ROUTER_MODEL` | `gemini`, `gemini-3.5-flash-lite` | Independent model for intent decisions. It needs access to structured output and function calling. |
 | `XUPON_TTS_PROVIDER`, `XUPON_TTS_VOICE_ID` | `elevenlabs`, empty | Synthesis provider and your chosen voice. Supply a voice ID for spoken replies. |

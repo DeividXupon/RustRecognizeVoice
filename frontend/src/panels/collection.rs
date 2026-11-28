@@ -191,6 +191,11 @@ impl HitMap {
 mod tests {
     use super::*;
 
+    /// Given a terminal collecting wake samples,
+    /// When the user clicks the panel while browsing,
+    /// Then the click is handled without recording in the browser.
+    ///
+    /// Source: https://github.com/DeividXupon/RustRecognizeVoice/blob/5d88fa0ba9d681c17b6924c17508cea378e36016/frontend/src/panels/collection.rs#L195
     #[test]
     fn left_click_is_global_on_panel_but_does_not_record_while_browsing() {
         let hits = HitMap {
@@ -215,6 +220,11 @@ mod tests {
         ));
     }
 
+    /// Given a terminal collecting wake samples,
+    /// When the user requests deletion twice,
+    /// Then only the latest eligible sample can be deleted and duplicate input is ignored.
+    ///
+    /// Source: https://github.com/DeividXupon/RustRecognizeVoice/blob/5d88fa0ba9d681c17b6924c17508cea378e36016/frontend/src/panels/collection.rs#L219
     #[test]
     fn only_latest_sample_is_deletable_and_double_click_is_ignored() {
         let mut c = Collection::new("test".into());
@@ -243,6 +253,11 @@ mod tests {
         assert!(c.command(Action::DeleteLast).is_none());
     }
 
+    /// Given a terminal collecting wake samples,
+    /// When a selected sample is deleted,
+    /// Then the exact filename is sent once and capture cannot overlap deletion.
+    ///
+    /// Source: https://github.com/DeividXupon/RustRecognizeVoice/blob/5d88fa0ba9d681c17b6924c17508cea378e36016/frontend/src/panels/collection.rs#L247
     #[test]
     fn selected_deletion_uses_exact_name_and_blocks_capture_or_repeated_commands() {
         let mut c = Collection::new("test".into());
@@ -281,6 +296,11 @@ mod tests {
         ));
     }
 
+    /// Given a terminal collecting wake samples,
+    /// When a capture or collection goal is active,
+    /// Then capture blocks playback and reaching the goal blocks further recording.
+    ///
+    /// Source: https://github.com/DeividXupon/RustRecognizeVoice/blob/5d88fa0ba9d681c17b6924c17508cea378e36016/frontend/src/panels/collection.rs#L285
     #[test]
     fn capture_blocks_playback_and_goal_blocks_new_samples() {
         let mut c = Collection::new("test".into());

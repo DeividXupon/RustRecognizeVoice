@@ -52,6 +52,11 @@ fn parse_settings(content: &str) -> Result<BTreeMap<String, String>> {
 mod tests {
     use super::*;
 
+    /// Given a household environment settings file,
+    /// When values contain shell syntax or an entry is invalid,
+    /// Then values stay literal and diagnostics exclude secrets.
+    ///
+    /// Source: https://github.com/DeividXupon/RustRecognizeVoice/blob/5d88fa0ba9d681c17b6924c17508cea378e36016/frontend/src/settings_env.rs#L56
     #[test]
     fn values_are_literal_and_secrets_are_excluded_from_errors() {
         let entries =

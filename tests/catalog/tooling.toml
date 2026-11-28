@@ -1,2 +1,12 @@
 [suites]
 "tests/tooling/test_commit_messages.py" = "scripts/check-commit-msg.py"
+"tests/tooling/test_benchmark_comparison.py" = "scripts/benchkit/comparison.py"
+"tests/tooling/test_benchmarks.py" = "scripts/benchkit"
+"tests/tooling/test_documentation_links.py" = "scripts/check-docs.py"
+"tests/tooling/test_provider_dependencies.py" = "scripts/check-architecture.py"
+"tests/tooling/test_setup_config.py" = "scripts/setup-config.py"
+"tests/tooling/test_source_size.py" = "scripts/check-size.py"
+"tests/tooling/test_catalog.py" = "scripts/testkit"
+"tests/tooling/test_terminal_diagnostics.py" = "tests/support/terminal.py"
+"tests/tooling/test_runner_reports.py" = "scripts/testkit/results.py"
+"tests/tooling/test_rust_discovery.py" = "scripts/testkit/runners.py"

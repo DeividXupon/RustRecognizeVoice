@@ -1,0 +1,3 @@
+[suites]
+"tests/backend/adapters/media_control/opencode/test_opencode_play_tv.py" = "backend/xupon/adapters/media_control/opencode"
+"tests/backend/media_control/integration/test_play_tv.py" = "backend/xupon/features/media_control"

@@ -95,6 +95,11 @@ impl Detector {
 mod tests {
     use super::*;
 
+    /// Given the calibrated wake reference,
+    /// When shared frame sequences are replayed,
+    /// Then activation agrees with the original detector.
+    ///
+    /// Source: contracts/wake-policy.json
     #[test]
     fn backend_fixtures_match_the_original_detector() {
         #[derive(serde::Deserialize)]
@@ -122,6 +127,11 @@ mod tests {
         }
     }
 
+    /// Given the calibrated wake reference,
+    /// When two-frame confirmation and cooldown are configured,
+    /// Then another wake requires a new utterance after cooldown.
+    ///
+    /// Source: contracts/wake-policy.json
     #[test]
     fn requires_two_frames_and_a_new_utterance_after_cooldown() {
         let mut d = Detector::new(0.5, 2, Duration::from_secs(2));
@@ -134,6 +144,11 @@ mod tests {
         assert!(d.update(0.8, t + Duration::from_secs(4)));
     }
 
+    /// Given the calibrated wake reference,
+    /// When an isolated spike, invalid score or early repeat arrives,
+    /// Then no wake is accepted.
+    ///
+    /// Source: contracts/wake-policy.json
     #[test]
     fn ignores_isolated_spikes_invalid_scores_and_early_repeats() {
         let mut d = Detector::new(0.5, 2, Duration::from_secs(2));
@@ -147,6 +162,11 @@ mod tests {
         }
     }
 
+    /// Given the calibrated wake reference,
+    /// When a stricter filter receives moderate scores or brief peaks,
+    /// Then these inputs are rejected.
+    ///
+    /// Source: contracts/wake-policy.json
     #[test]
     fn stricter_filter_rejects_moderate_scores_and_short_peaks() {
         let mut d = Detector::new(0.8, 3, Duration::from_secs(2));
@@ -163,6 +183,11 @@ mod tests {
         assert_eq!(d.progress(), 0);
     }
 
+    /// Given the calibrated wake reference,
+    /// When high frames arrive during cooldown,
+    /// Then they cannot count toward the next confirmation.
+    ///
+    /// Source: contracts/wake-policy.json
     #[test]
     fn cooldown_frames_do_not_count_towards_the_next_confirmation() {
         let mut d = Detector::new(0.8, 3, Duration::from_secs(2));
@@ -184,6 +209,11 @@ mod tests {
         assert!(d.update(0.9, ready));
     }
 
+    /// Given the calibrated wake reference,
+    /// When the threshold is adjusted mid-confirmation,
+    /// Then pending frames clear and repeat protection survives.
+    ///
+    /// Source: contracts/wake-policy.json
     #[test]
     fn adjustment_discards_pending_frames_and_preserves_repeat_lock() {
         let mut d = Detector::new(0.8, 3, Duration::from_secs(2));
@@ -223,6 +253,11 @@ mod tests {
         assert_eq!(d.threshold(), 0.99);
     }
 
+    /// Given the calibrated wake reference,
+    /// When the score returns to threshold or crosses during cooldown,
+    /// Then rearming and consumed edges match the calibration.
+    ///
+    /// Source: contracts/wake-policy.json
     #[test]
     fn colab_rule_rearms_at_threshold_and_consumes_edges_during_cooldown() {
         let mut d = Detector::new(0.999622, 1, Duration::from_secs(2));
@@ -240,6 +275,11 @@ mod tests {
         assert!(d.update(1.0, t + Duration::from_secs(6)));
     }
 
+    /// Given the calibrated wake reference,
+    /// When the threshold is displayed and adjusted,
+    /// Then the recommended decimal precision is retained.
+    ///
+    /// Source: contracts/wake-policy.json
     #[test]
     fn threshold_precision_and_adjustments_preserve_recommended_decimal() {
         let mut d = Detector::new(0.999622, 1, Duration::from_secs(2));

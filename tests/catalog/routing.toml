@@ -1,0 +1,13 @@
+[suites]
+"tests/backend/adapters/intent_routing/gemini/test_intent_router__routerhttp.py" = "backend/xupon/adapters/intent_routing/gemini"
+"tests/backend/routing/application/test_route_coordinator__ownership.py" = "backend/xupon/conversation/routing/coordinator.py"
+"tests/backend/routing/application/test_route_coordinator__routing.py" = "backend/xupon/conversation/routing/coordinator.py"
+"tests/backend/routing/integration/test_context_reset.py" = "backend/xupon/conversation/routing"
+"tests/backend/routing/integration/test_routed_identity.py" = "backend/xupon/conversation/routing"
+"tests/backend/routing/integration/test_routed_replies.py" = "backend/xupon/conversation/routing/replies.py"
+"tests/backend/routing/integration/test_routed_turns.py" = "backend/xupon/conversation/routing"
+"tests/backend/routing/integration/test_routing_evaluation.py" = "scripts/routing_evaluation.py"
+"tests/contracts/routing/test_intent_router__routingcontracts.py" = "backend/xupon/conversation/routing/contracts.py"
+
+[aliases]
+"tests.backend.routing.application.test_route_coordinator__routing.RouteCoordinatorTests.test_duplicate_after_failed_writer_or_cancel_does_not_call_device_again" = "retry_after_dispatch"

@@ -1,0 +1,4 @@
+[suites]
+"frontend/src/interaction/detection_reference.rs" = "frontend/src/interaction/detection_reference.rs"
+"tests/backend/wake/domain/test_wake_policy__wakepolicy.py" = "backend/xupon/voice_interaction/wake_word"
+"tests/backend/wake/integration/test_wake_policy__headlesswake.py" = "backend/xupon/bootstrap/worker.py"

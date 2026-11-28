@@ -1,0 +1,76 @@
+.DEFAULT_GOAL := help
+
+.PHONY: help setup run build architecture check
+export REPOMIX COCOINDEX
+
+help:
+	@printf '%s\n' 'make setup                         Install development tools and Git hooks' \
+		'make setup REPOMIX=1 COCOINDEX=1    Also set up and refresh local code indexes' \
+		'make run                           Start Xupon in the terminal' \
+		'make run ARGS="--demo"             Pass command-line options to Xupon' \
+		'make test-list MODULE=routing        List behavior, owner, test and reproduction command' \
+		'make test CASE=routing.retry_after_dispatch  Run one case' \
+		'make test MODULE=voice              Run the affected module' \
+		'make test-e2e FLOW=voice_interruption  Run a packaged terminal journey' \
+		'make test-catalog                   Validate test discovery and evidence' \
+		'make bench-list MODULE=voice        Find Linux voice workloads and budgets' \
+		'make bench CASE=voice.turn          Measure the packaged Linux assistant' \
+		'make build                         Compile the worker and build both Rust executables' \
+		'make architecture                  Check source dependency boundaries' \
+		'make check                         Run project checks and tests'
+
+setup:
+	bash scripts/setup.sh --dev
+
+run:
+	@bash scripts/run.sh $(value ARGS)
+
+build:
+	bash scripts/build-check.sh
+
+architecture:
+	.venv/bin/python scripts/check-architecture.py
+
+check:
+	bash scripts/check.sh
+
+.PHONY: test-list test test-e2e
+export MODULE CASE FLOW
+
+test-list:
+	@bash scripts/test-scope.sh list
+
+test:
+	@bash scripts/test-scope.sh run
+
+test-e2e:
+	@bash scripts/test-scope.sh e2e
+
+.PHONY: test-catalog
+test-catalog:
+	@bash scripts/test-scope.sh validate
+
+.PHONY: bench bench-list bench-build bench-catalog bench-compare bench-pair bench-calibrate
+export PROFILE AUDIO OUTPUT BASE CANDIDATE CALIBRATION CONFIRM_BASE CONFIRM_CANDIDATE ENFORCE PAIRS BASE_TREE CANDIDATE_TREE STARTUP
+export TARGET DEST BENCH_RELEASE BASE_RELEASE CANDIDATE_RELEASE
+
+bench:
+	@bash scripts/bench.sh run
+
+bench-list:
+	@bash scripts/bench.sh list
+
+bench-build:
+	@bash scripts/bench.sh build
+
+bench-catalog:
+	@bash scripts/bench.sh validate
+
+bench-compare:
+	@bash scripts/bench.sh compare
+
+bench-pair:
+	@bash scripts/bench.sh pair
+
+bench-calibrate:
+	@bash scripts/bench.sh calibrate
