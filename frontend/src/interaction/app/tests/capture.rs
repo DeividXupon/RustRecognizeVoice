@@ -1,5 +1,10 @@
 use super::*;
 
+/// Given a dashboard receiving live capture events,
+/// When a streamed reply and follow-up arrive,
+/// Then partial answers can play and the worker owns activation and follow-up IDs.
+///
+/// Source: https://github.com/DeividXupon/RustRecognizeVoice/blob/5d88fa0ba9d681c17b6924c17508cea378e36016/frontend/src/interaction/app/tests/capture.rs#L4
 #[test]
 fn streaming_plays_partial_answer_and_backend_owns_wake_and_followup_ids() {
     let mut app = ready_speech_app();
@@ -83,6 +88,11 @@ fn streaming_plays_partial_answer_and_backend_owns_wake_and_followup_ids() {
     assert_eq!(app.conversation_remaining, 0);
 }
 
+/// Given a dashboard receiving live capture events,
+/// When warnings arrive for old and new activations,
+/// Then obsolete cues are ignored and cooldown spans activations.
+///
+/// Source: https://github.com/DeividXupon/RustRecognizeVoice/blob/5d88fa0ba9d681c17b6924c17508cea378e36016/frontend/src/interaction/app/tests/capture.rs#L87
 #[test]
 fn waiting_beep_ignores_stale_ids_and_keeps_cooldown_across_activations() {
     let mut app = ready_speech_app();
@@ -109,6 +119,11 @@ fn waiting_beep_ignores_stale_ids_and_keeps_cooldown_across_activations() {
     assert!(app.take_waiting_beep(ready).is_some());
 }
 
+/// Given a dashboard receiving live capture events,
+/// When the worker confirms a wake frame,
+/// Then one capture starts at that frame and its result is displayed.
+///
+/// Source: https://github.com/DeividXupon/RustRecognizeVoice/blob/5d88fa0ba9d681c17b6924c17508cea378e36016/frontend/src/interaction/app/tests/capture.rs#L113
 #[test]
 fn wake_starts_one_capture_at_the_confirmed_frame_and_displays_its_result() {
     let mut app = ready_speech_app();
@@ -161,6 +176,11 @@ fn wake_starts_one_capture_at_the_confirmed_frame_and_displays_its_result() {
     assert_eq!(app.speech_phase, TranscriptionPhase::Done);
 }
 
+/// Given a dashboard receiving live capture events,
+/// When a cloud error occurs or detection runs offline,
+/// Then another activation remains possible and offline audio is never uploaded.
+///
+/// Source: https://github.com/DeividXupon/RustRecognizeVoice/blob/5d88fa0ba9d681c17b6924c17508cea378e36016/frontend/src/interaction/app/tests/capture.rs#L165
 #[test]
 fn cloud_error_allows_a_new_activation_and_offline_mode_never_uploads() {
     let mut app = ready_speech_app();
@@ -204,6 +224,11 @@ fn cloud_error_allows_a_new_activation_and_offline_mode_never_uploads() {
     assert_eq!(offline.detections, 1);
 }
 
+/// Given a dashboard receiving live capture events,
+/// When the classifier is missing or frame updates stop,
+/// Then no model-free wake occurs and stale input leaves the listening state.
+///
+/// Source: https://github.com/DeividXupon/RustRecognizeVoice/blob/5d88fa0ba9d681c17b6924c17508cea378e36016/frontend/src/interaction/app/tests/capture.rs#L208
 #[test]
 fn no_model_cannot_activate_and_stale_audio_stops_listening() {
     let mut app = App::new(&Args::parse_from(["xupon"]));
@@ -242,6 +267,11 @@ fn no_model_cannot_activate_and_stale_audio_stops_listening() {
     assert!(!app.listening);
 }
 
+/// Given a dashboard receiving live capture events,
+/// When frame telemetry precedes the worker's turn decision,
+/// Then only an authoritative turn can activate and pending confirmation expires.
+///
+/// Source: https://github.com/DeividXupon/RustRecognizeVoice/blob/5d88fa0ba9d681c17b6924c17508cea378e36016/frontend/src/interaction/app/tests/capture.rs#L246
 #[test]
 fn frame_telemetry_waits_for_authoritative_turn_and_confirmation_expires() {
     let mut app = App::new(&Args::parse_from(["xupon"]));
@@ -272,6 +302,11 @@ fn frame_telemetry_waits_for_authoritative_turn_and_confirmation_expires() {
     assert!(!app.confirming(now + Duration::from_secs(2)));
 }
 
+/// Given a dashboard receiving live capture events,
+/// When the threshold changes or scores go missing,
+/// Then pending confirmation restarts.
+///
+/// Source: https://github.com/DeividXupon/RustRecognizeVoice/blob/5d88fa0ba9d681c17b6924c17508cea378e36016/frontend/src/interaction/app/tests/capture.rs#L276
 #[test]
 fn live_threshold_adjustment_and_missing_scores_restart_confirmation() {
     let mut app = App::new(&Args::parse_from([

@@ -1,17 +1,20 @@
 """Keep a routing window and single-use turn IDs within one active voice session."""
 
-from collections import deque
+from asyncio import CancelledError
+from collections import OrderedDict, deque
 from dataclasses import dataclass, field
 from threading import RLock
-from uuid import uuid4
 
+from xupon.conversation.identifiers import issue_id, sequence
 from xupon.conversation.routing.contracts import RouteStep
+from xupon.conversation.routing.replay import RECEIPTS, ReplayFence
 from xupon.conversation.routing.steps import Prepared
 
 
 @dataclass(slots=True)
 class Pending:
     """Retain the route, owner and missing slot needed to resume a single clarification."""
+
     record: dict[str, object]
     owner: str
     tail: tuple[RouteStep, ...]
@@ -24,6 +27,7 @@ class Pending:
 @dataclass(slots=True)
 class Lease:
     """Identify one turn and generation so a late callback cannot affect its successor."""
+
     session: str
     turn: str
     # Claim a position before entering an executor. A cancelled or timed-out request may
@@ -33,10 +37,12 @@ class Lease:
     active: bool = True
     completed: bool = False
     uncertain: bool = False
+    expired: bool = False
 
 
 class RoutingState:
     """Bound session-local route history and enforce ownership of pending work."""
+
     def __init__(self, limit: int) -> None:
         """Configure the retained history length and initialize turn ownership."""
         if limit not in (0, 1, 2):
@@ -44,9 +50,11 @@ class RoutingState:
         self.limit = limit
         self.lock = RLock()
         self.session = ""
-        self.retired: set[str] = set()
+        self._sessions = ReplayFence()
+        self._turns = ReplayFence()
+        self._closed = False
         self.lease: Lease | None = None
-        self.seen: dict[str, Lease] = {}
+        self.seen: OrderedDict[str, Lease] = OrderedDict()
         self.records: deque[tuple[str, dict[str, object]]] = deque(maxlen=limit)
         self.pending: Pending | None = None
 
@@ -56,52 +64,94 @@ class RoutingState:
             if self.lease:
                 self.lease.active = False
             self.lease = None
-            if self.session:
-                self.retired.add(self.session)
             self.session = ""
             self.records.clear()
             self.pending = None
             self.seen.clear()
+            self._turns.clear()
+
+    def close(self) -> None:
+        """Retire the coordinator permanently and release any opaque-ID storage."""
+        with self.lock:
+            self._closed = True
+            self.reset()
+            self._sessions.clear()
+
+    def _remember(self, key: str, lease: Lease) -> None:
+        """Keep recent outcomes for replies. Admission remains protected after eviction."""
+        self.seen[key] = lease
+        if len(self.seen) > RECEIPTS:
+            self.seen.popitem(last=False)
 
     def begin(self, session: str | None, turn: str | int | None) -> tuple[Lease, bool]:
         """Claim a turn in the requested session and identify repeated work."""
         with self.lock:
-            session = session or uuid4().hex
-            key = str(turn) if turn is not None else uuid4().hex
-            if session in self.retired:
-                return Lease(session, key, active=False, completed=True), False
+            key = str(turn) if turn is not None else issue_id()
+            prefix, separator, suffix = key.rpartition(":")
+            ordinal = sequence(suffix)
+            qualified = bool(separator) and ordinal is not None
+            if not session:
+                # An explicit anonymous turn gets a single-turn scope, so its retry also deduplicates.
+                session = key if ordinal is not None else f"anonymous:{key}"
+                if qualified:
+                    session = prefix
+            if self._closed or not session or (qualified and prefix != session):
+                return Lease(session, key, active=False, expired=True), False
             if self.session != session:
+                if not self._sessions.claim(session):
+                    return Lease(session, key, active=False, expired=True), False
                 self.reset()
                 self.session = session
-            if key in self.seen:
-                return self.seen[key], False
+            admission = suffix if qualified else key
+            if admission in self.seen:
+                return self.seen[admission], False
+            if not self._turns.claim(admission):
+                return Lease(session, key, active=False, expired=True), False
             if self.lease:
                 self.lease.active = False
             active = Lease(session, key)
-            self.seen[key] = active
+            self._remember(admission, active)
             self.lease = active
             return active, True
 
     def rotate(self, lease: Lease) -> str:
         """Rotate session ownership after a conversation reset."""
         with self.lock:
+            if self.lease is not lease or not lease.active:
+                raise CancelledError
             prior = lease.session
-            self.retired.add(prior)
-            self.session = lease.session = uuid4().hex
+            new = issue_id()
+            if not self._sessions.claim(new):
+                raise RuntimeError("Could not claim a fresh routing session")
+            self.session = lease.session = new
             self.records.clear()
             self.pending = None
-            self.seen = {lease.turn: lease}
-            if lease.turn.startswith(prior + ":"):
-                self.seen[self.session + lease.turn[len(prior):]] = lease
+            self._turns.clear()
+            self.seen.clear()
+            original = lease.turn
+            if original.startswith(prior + ":"):
+                lease.turn = new + original[len(prior) :]
+            _, separator, suffix = lease.turn.rpartition(":")
+            keys = [original]
+            if separator and sequence(suffix) is not None:
+                # ConversationMemory.restart_turn preserves this suffix on every rotation.
+                keys = [suffix]
+            elif original != lease.turn:
+                keys.append(lease.turn)
+            for key in keys:
+                self._turns.claim(key)
+                self._remember(key, lease)
             return self.session
 
     def context(self, owner: str) -> tuple[dict[str, object], ...]:
         """Return a snapshot restricted to the requested owner."""
         with self.lock:
-            records = [record for user, record in self.records if not user or owner == user]
+            records = [
+                record for user, record in self.records if not user or owner == user
+            ]
             if self.pending and (not self.pending.owner or self.pending.owner == owner):
                 records.append(self.pending.record)
-            return tuple(records[-self.limit:]) if self.limit else ()
+            return tuple(records[-self.limit :]) if self.limit else ()
 
     def current_pending(self, lease: Lease) -> Pending | None:
         """Read a pending clarification only for a valid lease."""

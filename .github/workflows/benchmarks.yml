@@ -1,0 +1,42 @@
+name: Voice benchmark smoke
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - '.github/workflows/benchmarks.yml'
+      - 'Cargo.*'
+      - 'frontend/**'
+      - 'backend/**'
+      - 'config/**'
+      - 'contracts/**'
+      - 'benchmarks/**'
+      - 'scripts/bench*'
+      - 'scripts/benchkit/**'
+      - 'scripts/download-models.py'
+      - 'scripts/project-*.sh'
+      - 'Makefile'
+permissions:
+  contents: read
+jobs:
+  offline-turn:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: sudo apt-get update && sudo apt-get install -y libportaudio2 libspeexdsp1 pulseaudio-utils
+      - run: |
+          python -m venv .venv
+          .venv/bin/python -m pip install -r backend/requirements.txt
+          .venv/bin/python -m pip install --no-deps openwakeword==0.6.0
+          .venv/bin/python scripts/download-models.py --test-model
+      - run: make bench CASE=voice.turn PROFILE=smoke
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: arm64-voice-turn
+          path: logs/benchmarks/
+          if-no-files-found: warn
+          retention-days: 7

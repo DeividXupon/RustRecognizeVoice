@@ -3,7 +3,9 @@ python_version = "3.11"
 strict = true
 disallow_any_explicit = true
 mypy_path = ["backend", "backend/stubs"]
-files = ["backend/xupon", "scripts", "native/audio-host/test_wake_echo.py", "tests/package_smoke.py"]
+files = ["backend/xupon", "scripts", "native/audio-host/test_wake_echo.py", "tests/package_smoke.py", "tests/e2e", "tests/support/terminal.py",
+         "tests/support/terminal_flow.py", "tests/support/screen_capture.py", "tests/fixtures/terminal/voice_worker.py",
+         "tests/fixtures/terminal/host.py", "tests/fixtures/terminal/portaudio.py"]
 follow_imports = "normal"
 show_error_codes = true
 pretty = false
@@ -11,7 +13,13 @@ pretty = false
 [[tool.mypy.overrides]]
 # These third-party modules do not ship typing information in the supported environment.
 module = [
-    "github_slugger", "jsonschema", "librosa", "onnxruntime", "openwakeword.*",
+    "github_slugger", "imageio_ffmpeg", "jsonschema", "librosa", "onnxruntime", "openwakeword.*",
     "pygments", "pygments.*", "scipy.signal", "sounddevice", "soundfile", "soxr",
 ]
 ignore_missing_imports = true
+
+[tool.ruff]
+target-version = "py311"
+
+[tool.ruff.lint]
+select = ["E4", "E7", "E9", "F"]

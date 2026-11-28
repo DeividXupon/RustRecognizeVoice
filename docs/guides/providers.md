@@ -2,6 +2,8 @@
 
 After [installing the worker](installation.md), choose the capabilities you need. The default spoken conversation uses ElevenLabs for transcription and synthesis and Google Vertex AI for intent routing and writing. Each provider charges its own account for live usage. Local wake detection and the terminal demo can run without credentials.
 
+Use `XUPON_SPEAKER_IDENTIFICATION_PROVIDER=none` to turn off identification independently of transcription, replies and speech output.
+
 ## Connect ElevenLabs
 
 1. In your ElevenLabs workspace, choose a voice you can access and copy its voice ID. Put the ID in `voice_id` in your local `config/tts.json`. The launcher also accepts `XUPON_TTS_VOICE_ID`. If you set that only in the launcher's `.env`, export it in the shell before running a Python setup utility directly. [Voice configuration template](../../config/tts.example.json)

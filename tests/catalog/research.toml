@@ -1,0 +1,10 @@
+[suites]
+"tests/backend/adapters/research/opencode/test_opencode_free_chain.py" = "backend/xupon/adapters/research/opencode"
+"tests/backend/adapters/research/opencode/test_opencode_research__settings.py" = "backend/xupon/adapters/research/opencode"
+"tests/backend/adapters/research/opencode/test_opencode_research__credentials.py" = "backend/xupon/adapters/research/opencode"
+"tests/backend/adapters/research/opencode/test_opencode_research__requests.py" = "backend/xupon/adapters/research/opencode"
+"tests/backend/adapters/research/opencode/test_opencode_sessions__recovery.py" = "backend/xupon/adapters/research/opencode"
+"tests/backend/adapters/research/opencode/test_opencode_sessions__reuse.py" = "backend/xupon/adapters/research/opencode"
+"tests/backend/research/integration/test_answers_research.py" = "backend/xupon/conversation/tool_dispatch.py"
+"tests/backend/research/integration/test_research_routing__dispatch.py" = "backend/xupon/conversation/tool_dispatch.py"
+"tests/backend/research/integration/test_research_routing__results.py" = "backend/xupon/conversation/tool_dispatch.py"

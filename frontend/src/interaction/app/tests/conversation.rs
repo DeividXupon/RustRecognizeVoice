@@ -1,5 +1,10 @@
 use super::*;
 
+/// Given a terminal with an active voice session,
+/// When research continues as the writer and speaker finish,
+/// Then current-turn research status remains visible.
+///
+/// Source: https://github.com/DeividXupon/RustRecognizeVoice/blob/5d88fa0ba9d681c17b6924c17508cea378e36016/frontend/src/interaction/app/tests/conversation.rs#L4
 #[test]
 fn research_belongs_to_current_turn_and_remains_visible_after_answer_and_voice() {
     for streaming in [false, true] {
@@ -50,6 +55,11 @@ fn research_belongs_to_current_turn_and_remains_visible_after_answer_and_voice()
     }
 }
 
+/// Given a terminal with an active voice session,
+/// When repeated research events arrive during a long search,
+/// Then valid work can continue but duplicates cannot extend the watchdog.
+///
+/// Source: https://github.com/DeividXupon/RustRecognizeVoice/blob/5d88fa0ba9d681c17b6924c17508cea378e36016/frontend/src/interaction/app/tests/conversation.rs#L54
 #[test]
 fn research_watchdog_allows_search_but_does_not_renew_for_repeated_events() {
     crate::i18n::use_portuguese_for_test();
@@ -86,6 +96,11 @@ fn research_watchdog_allows_search_but_does_not_renew_for_repeated_events() {
     assert!(!app.error);
 }
 
+/// Given a terminal with an active voice session,
+/// When the context resets and older updates arrive,
+/// Then one temporary reset notice appears and old or duplicate events are rejected.
+///
+/// Source: https://github.com/DeividXupon/RustRecognizeVoice/blob/5d88fa0ba9d681c17b6924c17508cea378e36016/frontend/src/interaction/app/tests/conversation.rs#L90
 #[test]
 fn explicit_context_reset_has_temporary_notice_and_rejects_old_or_duplicate_events() {
     let mut app = ready_speech_app();
@@ -122,6 +137,11 @@ fn explicit_context_reset_has_temporary_notice_and_rejects_old_or_duplicate_even
     assert!(app.context_reset_at.is_some());
 }
 
+/// Given a terminal with an active voice session,
+/// When capture restarts or the microphone recovers,
+/// Then the displayed context survives until worker expiry.
+///
+/// Source: https://github.com/DeividXupon/RustRecognizeVoice/blob/5d88fa0ba9d681c17b6924c17508cea378e36016/frontend/src/interaction/app/tests/conversation.rs#L126
 #[test]
 fn context_survives_new_capture_and_microphone_recovery_until_backend_expires_it() {
     let mut app = ready_speech_app();
@@ -189,6 +209,11 @@ fn context_survives_new_capture_and_microphone_recovery_until_backend_expires_it
     assert_eq!(app.speech_phase, TranscriptionPhase::Capturing);
 }
 
+/// Given a terminal with an active voice session,
+/// When a new turn begins before old identity results arrive,
+/// Then identity resets and previous-turn results are ignored.
+///
+/// Source: https://github.com/DeividXupon/RustRecognizeVoice/blob/5d88fa0ba9d681c17b6924c17508cea378e36016/frontend/src/interaction/app/tests/conversation.rs#L193
 #[test]
 fn speaker_identity_resets_each_turn_and_ignores_results_from_old_turns() {
     for streaming in [false, true] {

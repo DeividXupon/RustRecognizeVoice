@@ -38,6 +38,16 @@ Compare the previous combined model and the isolated router on paired English an
 
 Each cloud capability has a contract and a startup setting. [Implement and test a replacement](engineering/providers.md)
 
+The [worker entry point](../backend/xupon/bootstrap/worker.py) selects the batch or [streaming pipeline](../backend/xupon/bootstrap/streaming_worker.py). The router [plans validated steps](../backend/xupon/conversation/routing/planning.py) before the coordinator dispatches them. Both routing modes share [tool execution](../backend/xupon/conversation/tool_execution.py).
+
+## Automated checks
+
+Run `make architecture` to check the dependency boundaries and `make build` to compile the worker and build the Rust executables. CI runs both checks through the full project suite. See the [scoped testing workflow](engineering/testing.md) for local changes and commit checks. The build also compiles the Windows audio host from x86-64 WSL when Windows interoperability is available. [Architecture checker](../scripts/check-architecture.py) · [Build check](../scripts/build-check.sh)
+
+- Keep concrete adapters and the provider and HTTP packages listed by the checker out of `conversation`, `features` and `voice_interaction`. Pass providers in through feature contracts. These layers can share the worker protocol and regional settings.
+- Place adapter implementations under `adapters/<capability>/<provider>/`.
+- Keep path dependencies between the terminal and audio host out of their Cargo manifests. Use the process protocols for communication.
+
 ## Contributor conventions
 
 The repository’s [development instructions](../AGENTS.md) list coding conventions, checks and the guide for each kind of change.

@@ -1,5 +1,10 @@
 use super::*;
 
+/// Given a dashboard tracking worker playback,
+/// When an error notice starts or a stale notice arrives,
+/// Then the failure stays visible and only the current notice can play.
+///
+/// Source: https://github.com/DeividXupon/RustRecognizeVoice/blob/5d88fa0ba9d681c17b6924c17508cea378e36016/frontend/src/interaction/app/tests/playback.rs#L4
 #[test]
 fn error_notice_keeps_failure_and_accepts_only_current_notice_audio() {
     let now = Instant::now();
@@ -29,6 +34,11 @@ fn error_notice_keeps_failure_and_accepts_only_current_notice_audio() {
     assert!(!app.error_notice_started);
 }
 
+/// Given a dashboard tracking worker playback,
+/// When presets or spoken answers drive the output meter,
+/// Then microphone history stays separate.
+///
+/// Source: https://github.com/DeividXupon/RustRecognizeVoice/blob/5d88fa0ba9d681c17b6924c17508cea378e36016/frontend/src/interaction/app/tests/playback.rs#L33
 #[test]
 fn output_levels_keep_microphone_history_separate_for_presets_and_answers() {
     let now = Instant::now();
@@ -72,6 +82,11 @@ fn output_levels_keep_microphone_history_separate_for_presets_and_answers() {
     }
 }
 
+/// Given a dashboard tracking worker playback,
+/// When a farewell follows the reply,
+/// Then it does not replace the text or reopen the listening window.
+///
+/// Source: https://github.com/DeividXupon/RustRecognizeVoice/blob/5d88fa0ba9d681c17b6924c17508cea378e36016/frontend/src/interaction/app/tests/playback.rs#L76
 #[test]
 fn farewell_plays_after_reply_without_reopening_followup_or_replacing_text() {
     let now = Instant::now();
@@ -117,6 +132,11 @@ fn farewell_plays_after_reply_without_reopening_followup_or_replacing_text() {
     assert!(!app.voice_audio_active());
 }
 
+/// Given a dashboard tracking worker playback,
+/// When attention audio plays during capture,
+/// Then the meter can move without finishing capture or requiring an answer.
+///
+/// Source: https://github.com/DeividXupon/RustRecognizeVoice/blob/5d88fa0ba9d681c17b6924c17508cea378e36016/frontend/src/interaction/app/tests/playback.rs#L121
 #[test]
 fn attention_meter_does_not_finish_capture_or_require_an_answer() {
     let now = Instant::now();
@@ -131,6 +151,11 @@ fn attention_meter_does_not_finish_capture_or_require_an_answer() {
     assert_eq!(app.speech_phase, TranscriptionPhase::Capturing);
 }
 
+/// Given a dashboard tracking worker playback,
+/// When a cancelled or old turn reports levels,
+/// Then the meter cannot restart from its late events.
+///
+/// Source: https://github.com/DeividXupon/RustRecognizeVoice/blob/5d88fa0ba9d681c17b6924c17508cea378e36016/frontend/src/interaction/app/tests/playback.rs#L135
 #[test]
 fn output_meter_ignores_old_turns_and_cannot_restart_after_cancellation() {
     let now = Instant::now();
@@ -172,6 +197,11 @@ fn output_meter_ignores_old_turns_and_cannot_restart_after_cancellation() {
     assert!(!app.voice_audio_active());
 }
 
+/// Given a dashboard tracking worker playback,
+/// When an error, recovery or stop interrupts output,
+/// Then the output meter clears.
+///
+/// Source: https://github.com/DeividXupon/RustRecognizeVoice/blob/5d88fa0ba9d681c17b6924c17508cea378e36016/frontend/src/interaction/app/tests/playback.rs#L176
 #[test]
 fn interrupted_output_clears_meter_on_error_recovery_and_stop() {
     let now = Instant::now();
@@ -212,6 +242,11 @@ fn interrupted_output_clears_meter_on_error_recovery_and_stop() {
     }
 }
 
+/// Given a dashboard tracking worker playback,
+/// When voice fails after the writer has replied,
+/// Then the answer remains visible and obsolete voice cannot restart.
+///
+/// Source: https://github.com/DeividXupon/RustRecognizeVoice/blob/5d88fa0ba9d681c17b6924c17508cea378e36016/frontend/src/interaction/app/tests/playback.rs#L216
 #[test]
 fn voice_failure_preserves_answer_and_old_or_cancelled_voice_cannot_restart() {
     let mut app = ready_speech_app();
@@ -245,6 +280,11 @@ fn voice_failure_preserves_answer_and_old_or_cancelled_voice_cannot_restart() {
     assert_eq!(app.answer_text, "Oi!");
 }
 
+/// Given a dashboard tracking worker playback,
+/// When a streaming turn fails during audio,
+/// Then the dashboard releases its voice state.
+///
+/// Source: https://github.com/DeividXupon/RustRecognizeVoice/blob/5d88fa0ba9d681c17b6924c17508cea378e36016/frontend/src/interaction/app/tests/playback.rs#L249
 #[test]
 fn streaming_failure_during_audio_releases_voice_state() {
     let mut app = ready_speech_app();
@@ -272,6 +312,11 @@ fn streaming_failure_during_audio_releases_voice_state() {
     assert!(!app.error);
 }
 
+/// Given a dashboard tracking worker playback,
+/// When waiting speech precedes the answer,
+/// Then it can play without reactivating microphone capture.
+///
+/// Source: https://github.com/DeividXupon/RustRecognizeVoice/blob/5d88fa0ba9d681c17b6924c17508cea378e36016/frontend/src/interaction/app/tests/playback.rs#L276
 #[test]
 fn waiting_voice_can_play_before_answer_without_reactivating_microphone() {
     let mut app = ready_speech_app();
@@ -321,6 +366,11 @@ fn waiting_voice_can_play_before_answer_without_reactivating_microphone() {
     assert_eq!(app.answer_text, "Oi!");
 }
 
+/// Given a dashboard tracking worker playback,
+/// When speech playback blocks a wake,
+/// Then the live audio meter still receives frames.
+///
+/// Source: https://github.com/DeividXupon/RustRecognizeVoice/blob/5d88fa0ba9d681c17b6924c17508cea378e36016/frontend/src/interaction/app/tests/playback.rs#L325
 #[test]
 fn voice_playback_blocks_wake_but_keeps_audio_meter_alive() {
     let mut app = ready_speech_app();

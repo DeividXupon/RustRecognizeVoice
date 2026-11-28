@@ -1,5 +1,10 @@
 use super::*;
 
+/// Given the laughter eye animation,
+/// When the animation enters on a beat,
+/// Then the expected SVG contours survive the transition.
+///
+/// Source: https://github.com/DeividXupon/RustRecognizeVoice/blob/5d88fa0ba9d681c17b6924c17508cea378e36016/frontend/src/interaction/eyes/animation/tests.rs#L4
 #[test]
 fn laughter_keeps_the_svg_contours_while_entering_on_a_beat() {
     let mut animation = Animation::new(fastrand::Rng::with_seed(17));

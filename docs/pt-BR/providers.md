@@ -2,6 +2,8 @@
 
 Os comandos abaixo partem de uma [instalação com voz](installation.md). O detector funciona localmente. Escolha os serviços de acordo com o modo que pretende usar. O perfil público separa transcrição (STT), interpretação da intenção, redação da resposta e síntese (TTS). [Modelo de provedores](../../config/providers.example.json)
 
+Use `XUPON_SPEAKER_IDENTIFICATION_PROVIDER=none` para desativar a identificação de locutor independentemente da transcrição, das respostas e da síntese de voz.
+
 ## ElevenLabs
 
 A transcrição padrão usa o Scribe v3 Live. A síntese usa a voz escolhida no seu workspace ElevenLabs. Abra `config/tts.json`, informe seu `voice_id` e confira o perfil de voz. A variável `XUPON_TTS_VOICE_ID` permite fornecer o ID ao launcher. Os scripts Python executados diretamente recebem as variáveis exportadas no shell ou os valores dos arquivos locais da instalação. [Modelo de configuração](../../config/tts.example.json)

@@ -1,0 +1,6 @@
+[suites]
+"tests/contracts/providers/test_speaker_selection.py" = "backend/xupon/bootstrap/providers.py"
+"tests/backend/adapters/auth/google/test_cloud_auth.py" = "backend/xupon/adapters/auth/google"
+"tests/backend/adapters/llm/gemini/test_answers.py" = "backend/xupon/adapters/llm/gemini"
+"tests/backend/adapters/llm/gemini/test_streaming__gemini.py" = "backend/xupon/adapters/llm/gemini"
+"tests/contracts/providers/test_provider_contracts.py" = "backend/xupon/bootstrap/providers.py"

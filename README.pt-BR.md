@@ -4,15 +4,15 @@ O Xupon é um assistente de voz com interface de terminal. Ele ouve a palavra de
 
 ## Experimentar a interface
 
-Com Rust e Cargo instalados, inicie a demonstração em um terminal na raiz do projeto.
+Com Make, Bash e as ferramentas do Rust instaladas, inicie a demonstração em um terminal na raiz do projeto.
 
 ```sh
-cargo run --locked -- --demo
+make run ARGS=--demo
 ```
 
-Pressione **Espaço** para simular uma ativação e **Q** para sair. A demonstração funciona sem microfone, Python, modelos ou chaves de API.
+Pressione **Espaço** para simular uma ativação e **Q** para sair. A demonstração funciona sem microfone, Python, modelos ou chaves de API. Também é possível iniciá-la diretamente com `cargo run --locked -- --demo`.
 
-Para **conversar com voz**, siga o [guia de instalação em português](docs/pt-BR/installation.md). O classificador da palavra “Xupon” é fornecido separadamente.
+Depois de configurar a voz, use `make run` no WSL ou `make run ARGS="--pipeline legacy"` no Linux nativo, incluindo o Raspberry Pi. O classificador da palavra “Xupon” é fornecido separadamente. [Guia de instalação](docs/pt-BR/installation.md)
 
 <a id="respostas-com-gemini"></a>
 <a id="resposta-falada"></a>
@@ -41,3 +41,5 @@ codex mcp list
 ```
 
 [Índice da documentação](docs/index.md) · [Desenvolver no projeto](AGENTS.md) · [English](README.md)
+
+O código-fonte do Xupon é distribuído sob a [licença Apache 2.0](LICENSE).

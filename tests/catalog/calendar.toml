@@ -1,0 +1,9 @@
+[suites]
+"tests/e2e/test_calendar_navigation.py" = "frontend/src/panels/calendar"
+"frontend/src/panels/calendar/tests/dates.rs" = "frontend/src/panels/calendar"
+"frontend/src/panels/calendar/tests/interaction.rs" = "frontend/src/panels/calendar"
+"frontend/src/panels/calendar/tests/render.rs" = "frontend/src/panels/calendar"
+"tests/backend/adapters/holidays/brasilapi/test_holiday_sources.py" = "backend/xupon/adapters/holidays/brasilapi"
+"tests/backend/calendar/integration/test_calendar_batch.py" = "backend/xupon/features/calendar"
+"tests/backend/calendar/integration/test_calendar_remove.py" = "backend/xupon/features/calendar"
+"tests/backend/calendar/integration/test_calendar_service.py" = "backend/xupon/features/calendar"

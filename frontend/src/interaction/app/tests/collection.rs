@@ -1,5 +1,10 @@
 use super::*;
 
+/// Given the sample collection dashboard,
+/// When playback is requested while a save is pending,
+/// Then the saved sample plays once after confirmation.
+///
+/// Source: https://github.com/DeividXupon/RustRecognizeVoice/blob/5d88fa0ba9d681c17b6924c17508cea378e36016/frontend/src/interaction/app/tests/collection.rs#L4
 #[test]
 fn playback_waits_for_saved_sample_and_does_not_toggle_twice() {
     let mut app = App::new(&Args::parse_from(["xupon", "--collect"]));
@@ -46,6 +51,11 @@ fn playback_waits_for_saved_sample_and_does_not_toggle_twice() {
     assert!(app.collection.as_mut().unwrap().saved_playback().is_none());
 }
 
+/// Given the sample collection dashboard,
+/// When saving fails or playback is blocked,
+/// Then the prior sample stays silent and the reason is visible.
+///
+/// Source: https://github.com/DeividXupon/RustRecognizeVoice/blob/5d88fa0ba9d681c17b6924c17508cea378e36016/frontend/src/interaction/app/tests/collection.rs#L50
 #[test]
 fn failed_save_does_not_play_previous_sample_and_blocked_playback_explains_why() {
     crate::i18n::use_portuguese_for_test();

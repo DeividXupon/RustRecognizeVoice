@@ -1,0 +1,5 @@
+[suites]
+"frontend/src/interaction/app/tests/device.rs" = "frontend/src/interaction/app.rs"
+"native/audio-host/src/dsp.rs" = "native/audio-host/src/dsp.rs"
+"native/audio-host/src/protocol.rs" = "native/audio-host/src/protocol.rs"
+"tests/contracts/audio_host/test_audio_host.py" = "backend/xupon/adapters/audio/windows_host"

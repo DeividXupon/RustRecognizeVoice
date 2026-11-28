@@ -29,7 +29,7 @@ pub struct Args {
     #[arg(help = crate::tr!("Run local wake-word detection with cloud transcription disabled", "Mantém apenas a palavra de ativação local, sem transcrição na nuvem"), long)]
     pub no_transcription: bool,
     /// Transcribe speech with reply generation disabled
-    #[arg(help = crate::tr!("Transcribe speech with reply generation disabled", "Transcreve sem enviar o texto ao Gemini para gerar uma resposta"), long)]
+    #[arg(help = crate::tr!("Transcribe speech with reply generation disabled", "Transcreve a fala sem gerar uma resposta"), long)]
     pub no_answer: bool,
     /// Display replies as text with speech synthesis disabled
     #[arg(help = crate::tr!("Display replies as text with speech synthesis disabled", "Mostra a resposta em texto sem sintetizar nem reproduzir a voz"), long)]
@@ -113,6 +113,11 @@ fn threshold(text: &str) -> Result<f64, String> {
 mod tests {
     use super::*;
 
+    /// Given a terminal invocation,
+    /// When the caller supplies relative paths,
+    /// Then resolution uses the caller's directory.
+    ///
+    /// Source: https://github.com/DeividXupon/RustRecognizeVoice/blob/5d88fa0ba9d681c17b6924c17508cea378e36016/frontend/src/cli.rs#L117
     #[test]
     fn explicit_paths_remain_relative_to_the_callers_directory() {
         use clap::CommandFactory;
@@ -132,6 +137,11 @@ mod tests {
         assert_eq!(args.model, Path::new("models/xupon.onnx"));
     }
 
+    /// Given a terminal invocation,
+    /// When no calibration flags are supplied,
+    /// Then the shipped classifier settings are selected.
+    ///
+    /// Source: https://github.com/DeividXupon/RustRecognizeVoice/blob/5d88fa0ba9d681c17b6924c17508cea378e36016/frontend/src/cli.rs#L136
     #[test]
     fn defaults_match_the_colab_classifier() {
         let args = Args::try_parse_from(["xupon"]).unwrap();
@@ -141,6 +151,11 @@ mod tests {
         assert_eq!(args.cooldown_ms, 2000);
     }
 
+    /// Given a terminal invocation,
+    /// When confirmation or filter settings are overridden,
+    /// Then valid confirmation counts are accepted and invalid filters rejected.
+    ///
+    /// Source: https://github.com/DeividXupon/RustRecognizeVoice/blob/5d88fa0ba9d681c17b6924c17508cea378e36016/frontend/src/cli.rs#L145
     #[test]
     fn accepts_confirmation_override_and_rejects_invalid_filters() {
         let args =

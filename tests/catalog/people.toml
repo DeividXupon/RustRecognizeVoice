@@ -1,0 +1,8 @@
+[suites]
+"tests/backend/adapters/speaker_identification/elevenlabs/test_speakers__api.py" = "backend/xupon/adapters/speaker_identification/elevenlabs"
+"tests/backend/people/application/test_registration.py" = "backend/xupon/features/people"
+"tests/backend/people/application/test_speakers__identity.py" = "backend/xupon/features/people"
+"tests/backend/people/application/test_speakers__worker.py" = "backend/xupon/features/people"
+"tests/backend/people/integration/test_people_migration.py" = "backend/xupon/features/people"
+"tests/backend/people/integration/test_people_workflow__authorization.py" = "backend/xupon/features/people"
+"tests/backend/people/integration/test_people_workflow__profiles.py" = "backend/xupon/features/people"
