@@ -239,8 +239,14 @@ class LegacyTypingTests(unittest.TestCase):
         self.assertTrue(wait_until(lambda: len(self.players) == 4))
         self.assertTrue(wait_until(lambda: not path.exists()))
         self.players[-1].active = False
-        self.assertTrue(wait_until(lambda: not self.worker.output_active.is_set()))
-        self.worker.poll()
+
+        def finished() -> bool:
+            # The playback thread releases audio before cleanup publishes the terminal event.
+            self.worker.poll()
+            return self.worker.request_id is None
+
+        self.assertTrue(wait_until(finished))
+        self.assertFalse(self.worker.output_active.is_set())
         self.assertEqual(self.events[-1]["phase"], "done")
 
     def test_research_failure_stops_loop_without_waiting_for_an_answer(self) -> None:
