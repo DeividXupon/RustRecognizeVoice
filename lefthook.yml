@@ -1,0 +1,5 @@
+commit-msg:
+  jobs:
+    - name: commit-message
+      script: check-message.sh
+      runner: sh

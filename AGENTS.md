@@ -37,6 +37,8 @@ After Git creates a commit, the hook runs `repomix --compress` and `ccc index` t
 
 ## Conventions
 
+Follow the [commit conventions](docs/engineering/commits.md) for atomic local commits, type-specific emoji, safe staging and benchmark evidence. For complex changes, record the motivation, implementation and validation in the commit body.
+
 - Keep business decisions in the consuming feature. Place vendor SDKs, auth and transport under `backend/xupon/adapters/<capability>/<provider>/`. Wire the implementation in bootstrap. The [architecture map](docs/architecture.md) identifies the owners.
 - Use English for code and technical docs. Add types at public boundaries and validate external input. Explain units, failure behavior and the reason for a threshold where that knowledge affects a change. Keep user-facing language in the locale catalogs.
 - Split handwritten Rust, Python and shell files by responsibility. The checker warns above 250 implementation lines and enforces 400 for new files. Inherited ceilings shrink with the code. Run strict mypy on the entire worker, maintenance scripts and package diagnostics. Document modules, types and functions in English next to their definitions. Use signatures for types and prose for units, ownership, failure behavior and decision rationale. [Size check](scripts/check-size.py) · [Type check](scripts/check-types.py)

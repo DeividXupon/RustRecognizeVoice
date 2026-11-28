@@ -1,0 +1,2 @@
+[suites]
+"tests/tooling/test_commit_messages.py" = "scripts/check-commit-msg.py"
