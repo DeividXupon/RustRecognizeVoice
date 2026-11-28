@@ -150,6 +150,11 @@ pub fn list_devices(args: &Args) -> Result<()> {
 mod tests {
     use super::*;
 
+    /// Given a terminal decoding worker messages,
+    /// When the shared command and event fixtures are loaded,
+    /// Then the Rust wire types agree with the worker contract.
+    ///
+    /// Source: contracts/terminal-worker.json
     #[test]
     fn both_ends_share_the_wire_fixtures() {
         let data: serde_json::Value =
@@ -166,6 +171,11 @@ mod tests {
         }
     }
 
+    /// Given a terminal decoding worker messages,
+    /// When playback levels and microphone frames arrive,
+    /// Then they decode into distinct events.
+    ///
+    /// Source: https://github.com/DeividXupon/RustRecognizeVoice/blob/5d88fa0ba9d681c17b6924c17508cea378e36016/frontend/src/backend_client/mod.rs#L170
     #[test]
     fn playback_levels_decode_separately_from_microphone_frames() {
         let event = serde_json::from_str::<WorkerEvent>(
@@ -177,6 +187,11 @@ mod tests {
         );
     }
 
+    /// Given a terminal decoding worker messages,
+    /// When conversation context changes without a turn ID,
+    /// Then the update decodes as global state.
+    ///
+    /// Source: https://github.com/DeividXupon/RustRecognizeVoice/blob/5d88fa0ba9d681c17b6924c17508cea378e36016/frontend/src/backend_client/mod.rs#L181
     #[test]
     fn context_events_decode_without_a_runtime_turn_id() {
         let event = serde_json::from_str::<WorkerEvent>(
@@ -192,6 +207,11 @@ mod tests {
         assert!(matches!(reset, WorkerEvent::ContextReset { session_id } if session_id == "nova"));
     }
 
+    /// Given a terminal decoding worker messages,
+    /// When speaker identity includes optional information,
+    /// Then the ID and supplied fields survive decoding.
+    ///
+    /// Source: https://github.com/DeividXupon/RustRecognizeVoice/blob/5d88fa0ba9d681c17b6924c17508cea378e36016/frontend/src/backend_client/mod.rs#L196
     #[test]
     fn speaker_events_decode_identity_and_optional_fields() {
         let event = serde_json::from_str::<WorkerEvent>(

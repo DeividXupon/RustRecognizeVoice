@@ -8,11 +8,13 @@ No Ubuntu ou WSL, instale as dependências e prepare a aplicação.
 
 ```sh
 sudo apt update
-sudo apt install build-essential python3-venv libportaudio2 libspeexdsp1 pulseaudio-utils
+sudo apt install build-essential curl python3-venv libportaudio2 libspeexdsp1 pulseaudio-utils
 bash scripts/setup.sh
 ```
 
 Instale Rust pelo [rustup](https://rustup.rs/) se o comando `cargo` ainda não estiver disponível. O setup compila a interface, cria `.venv`, instala o openWakeWord com o runtime ONNX e baixa os extratores de áudio, Silero VAD e Smart Turn com verificação SHA-256. A aplicação usa a CPU para detecção local. As dependências Python ficam em [backend/requirements.txt](../../backend/requirements.txt).
+
+Para desenvolver, rode `make setup` depois de instalar os pacotes do sistema. Ele prepara o ambiente Python e as ferramentas Rust e ativa as verificações de commit neste clone. [Comandos de desenvolvimento](../../AGENTS.md#verify-a-change)
 
 **Forneça o classificador da palavra de ativação separadamente.** Para reconhecer “Xupon”, coloque `xupon.onnx` em `models/`, junto de `melspectrogram.onnx` e `embedding_model.onnx`. A ausência do classificador deixa o detector aguardando o modelo. Confira a procedência do pacote recebido e a [avaliação do detector](../wake-word.md).
 
@@ -22,10 +24,10 @@ Se você ainda não tem o classificador Xupon, pode verificar o reconhecimento c
 
 ```sh
 .venv/bin/python scripts/download-models.py --test-model
-bash scripts/run.sh --no-transcription --model models/hey_jarvis_v0.1.onnx --word 'hey jarvis'
+make run ARGS='--no-transcription --model models/hey_jarvis_v0.1.onnx --word "hey jarvis"'
 ```
 
-Diga a frase para a qual o classificador foi treinado. `--word` altera o rótulo da interface. Ajuste o limiar ao seu classificador e ao ambiente. No Linux sem Windows, acrescente `--pipeline legacy`. Para preparar os extratores em outra pasta, use `python3 scripts/download-models.py --output /pasta/dos/modelos`.
+Diga a frase para a qual o classificador foi treinado. `--word` altera o rótulo da interface. Ajuste o limiar ao seu classificador e ao ambiente. No Linux nativo, inclua `--pipeline legacy` dentro de `ARGS`. Para preparar os extratores em outra pasta, use `python3 scripts/download-models.py --output /pasta/dos/modelos`.
 
 ## Escolher idioma e serviços
 
@@ -50,14 +52,13 @@ Para conversar com voz, **configure a credencial e a voz ElevenLabs e o projeto 
 
 | O que você quer fazer | Comando a partir da raiz |
 | --- | --- |
-| Testar a ativação local com microfone | `bash scripts/run.sh --no-transcription` |
-| Conversar com voz usando a entrada e saída padrão do Windows no WSL | `bash scripts/run.sh` |
-| Conversar no Linux com PortAudio/PulseAudio | `bash scripts/run.sh --pipeline legacy` |
-| Transcrever um comando sem gerar resposta | `bash scripts/run.sh --no-answer` |
-| Ler a resposta escrita sem síntese de voz | `bash scripts/run.sh --no-voice` |
-| Conversar na tela dos olhos | `bash scripts/run.sh --eyes` |
-| Listar dispositivos | `bash scripts/run.sh --list-devices` |
-| Coletar gravações para treinar outro classificador | `bash scripts/run.sh --collect` |
+| Testar a ativação local com microfone | `make run ARGS=--no-transcription` |
+| Conversar com voz usando a entrada e saída padrão do Windows no WSL | `make run` |
+| Conversar no Linux com PortAudio/PulseAudio | `make run ARGS="--pipeline legacy"` |
+| Transcrever um comando sem gerar resposta | `make run ARGS=--no-answer` |
+| Ler a resposta escrita sem síntese de voz | `make run ARGS=--no-voice` |
+| Conversar na tela dos olhos | `make run ARGS=--eyes` |
+| Listar dispositivos | `make run ARGS=--list-devices` |
 
 O modo streaming usa um host WASAPI em Rust no Windows, executado a partir do WSL Ubuntu x86_64. O setup o prepara quando encontra a interoperabilidade do Windows. Para reconstruí-lo, execute `bash scripts/setup-audio-host.sh`. O script usa `curl`, `dpkg-deb` e `sha256sum`, compila com as dependências fixadas e grava o executável, seu hash e as licenças em `.runtime/audio-host/`. A opção `--device` ou `--playback-backend pulse` também seleciona o fluxo legacy.
 

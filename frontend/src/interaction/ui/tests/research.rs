@@ -1,5 +1,10 @@
 use super::*;
 
+/// Given a dashboard showing tool progress,
+/// When a media-control request starts,
+/// Then the tool bar shows its distinct status.
+///
+/// Source: https://github.com/DeividXupon/RustRecognizeVoice/blob/5d88fa0ba9d681c17b6924c17508cea378e36016/frontend/src/interaction/ui/tests/research.rs#L4
 #[test]
 fn play_tv_has_its_own_status_in_the_tool_bar() {
     crate::i18n::use_portuguese_for_test();
@@ -18,6 +23,11 @@ fn play_tv_has_its_own_status_in_the_tool_bar() {
     }
 }
 
+/// Given a dashboard showing tool progress,
+/// When research and a long answer share the screen,
+/// Then research status remains visible alongside context, speaker and scrolling text.
+///
+/// Source: https://github.com/DeividXupon/RustRecognizeVoice/blob/5d88fa0ba9d681c17b6924c17508cea378e36016/frontend/src/interaction/ui/tests/research.rs#L22
 #[test]
 fn research_status_stays_visible_with_answer_context_speaker_and_scroll() {
     crate::i18n::use_portuguese_for_test();
@@ -33,7 +43,7 @@ fn research_status_stays_visible_with_answer_context_speaker_and_scroll() {
         app.context_remaining_seconds = 3600;
         app.context_turns = 1;
         app.last_chime_reason = Some("Pausa sem fala · 512ms".into());
-        let mut terminal = Terminal::new(TestBackend::new(width, height)).unwrap();
+        let mut terminal = crate::test_screen::TestScreen::new(width, height);
         let render = |terminal: &mut Terminal<TestBackend>, app: &mut App| {
             terminal
                 .draw(|frame| {
@@ -100,6 +110,11 @@ fn research_status_stays_visible_with_answer_context_speaker_and_scroll() {
     }
 }
 
+/// Given a dashboard showing tool progress,
+/// When completed research reports a model and attempts,
+/// Then the wrapped result preserves both values.
+///
+/// Source: https://github.com/DeividXupon/RustRecognizeVoice/blob/5d88fa0ba9d681c17b6924c17508cea378e36016/frontend/src/interaction/ui/tests/research.rs#L104
 #[test]
 fn completed_research_shows_model_choice_and_attempt_count_with_wrapping() {
     crate::i18n::use_portuguese_for_test();
@@ -119,7 +134,7 @@ fn completed_research_shows_model_choice_and_attempt_count_with_wrapping() {
                 title: "Fonte".into(),
                 url: "https://example.org/".into(),
             }];
-            let mut terminal = Terminal::new(TestBackend::new(width, 16)).unwrap();
+            let mut terminal = crate::test_screen::TestScreen::new(width, 16);
             terminal
                 .draw(|frame| draw_transcript(frame, &mut app, frame.area()))
                 .unwrap();

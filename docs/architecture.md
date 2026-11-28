@@ -13,7 +13,6 @@ Xupon runs as one local installation. The Rust terminal owns controls and presen
 | History, intent recognition, text replies and tool dispatch | [Conversation](../backend/xupon/conversation/) |
 | Calendar, people, reminders, weather, research and media rules | [Features](../backend/xupon/features/) |
 | External implementations and provider selection | [Adapters by capability and provider](../backend/xupon/adapters/) and [bootstrap](../backend/xupon/bootstrap/) |
-| Wake-word sample recording, retention and replay | [Training](../backend/xupon/training/) |
 | WASAPI capture, output and DSP | [Native audio host](../native/audio-host/src/) |
 
 A feature owns its rules, persistence and the interfaces it needs. A provider adapter implements the interface. Bootstrap connects the selected adapter at startup. For example, SQLite transactions and migrations belong to calendar, while its holiday adapter translates BrasilAPI responses into calendar records. The same feature can handle a panel command or a voice request. Rust, Python, Ratatui and SQLite are project choices. [Clean Architecture](https://blog.cleancoder.com/uncle-bob/2012/08/13/the-clean-architecture.html) · [Ports and adapters](https://alistair.cockburn.us/hexagonal-architecture)
@@ -37,6 +36,16 @@ Compare the previous combined model and the isolated router on paired English an
 ## Replace a provider
 
 Each cloud capability has a contract and a startup setting. [Implement and test a replacement](engineering/providers.md)
+
+The [worker entry point](../backend/xupon/bootstrap/worker.py) selects the batch or [streaming pipeline](../backend/xupon/bootstrap/streaming_worker.py). The router [plans validated steps](../backend/xupon/conversation/routing/planning.py) before the coordinator dispatches them. Both routing modes share [tool execution](../backend/xupon/conversation/tool_execution.py).
+
+## Automated checks
+
+Run `make architecture` to check the dependency boundaries and `make build` to compile the worker and build the Rust executables. CI runs both checks through the full project suite. See the [scoped testing workflow](engineering/testing.md) for local changes and commit checks. The build also compiles the Windows audio host from x86-64 WSL when Windows interoperability is available. [Architecture checker](../scripts/check-architecture.py) · [Build check](../scripts/build-check.sh)
+
+- Keep concrete adapters and the provider and HTTP packages listed by the checker out of `conversation`, `features` and `voice_interaction`. Pass providers in through feature contracts. These layers can share the worker protocol and regional settings.
+- Place adapter implementations under `adapters/<capability>/<provider>/`.
+- Keep path dependencies between the terminal and audio host out of their Cargo manifests. Use the process protocols for communication.
 
 ## Contributor conventions
 

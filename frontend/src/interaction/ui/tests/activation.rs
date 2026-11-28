@@ -1,10 +1,15 @@
 use super::*;
 
+/// Given a dashboard rendered in memory,
+/// When enrollment or an identity challenge is active,
+/// Then the current spoken prompt is visible.
+///
+/// Source: https://github.com/DeividXupon/RustRecognizeVoice/blob/5d88fa0ba9d681c17b6924c17508cea378e36016/frontend/src/interaction/ui/tests/activation.rs#L4
 #[test]
 fn enrollment_and_identity_challenge_show_the_current_spoken_prompt() {
     crate::i18n::use_portuguese_for_test();
     let mut app = App::new(&crate::cli::Args::parse_from(["xupon"]));
-    let mut terminal = Terminal::new(TestBackend::new(50, 16)).unwrap();
+    let mut terminal = crate::test_screen::TestScreen::new(50, 16);
     for (verifying, title) in [(false, "Cadastro por voz"), (true, "Confirmar identidade")] {
         app.handle(
             crate::worker::WorkerEvent::Registration {
@@ -30,13 +35,18 @@ fn enrollment_and_identity_challenge_show_the_current_spoken_prompt() {
     }
 }
 
+/// Given a dashboard rendered in memory,
+/// When the calibrated threshold and score are displayed,
+/// Then both retain six decimal places.
+///
+/// Source: https://github.com/DeividXupon/RustRecognizeVoice/blob/5d88fa0ba9d681c17b6924c17508cea378e36016/frontend/src/interaction/ui/tests/activation.rs#L34
 #[test]
 fn calibrated_threshold_and_score_keep_six_decimals() {
     crate::i18n::use_portuguese_for_test();
     for (width, height) in [(36, 16), (66, 16), (100, 28)] {
         let mut app = App::new(&crate::cli::Args::parse_from(["xupon"]));
         app.score = Some(0.9997);
-        let mut terminal = Terminal::new(TestBackend::new(width, height)).unwrap();
+        let mut terminal = crate::test_screen::TestScreen::new(width, height);
         terminal
             .draw(|frame| {
                 draw(frame, &mut app, Instant::now());
@@ -54,6 +64,11 @@ fn calibrated_threshold_and_score_keep_six_decimals() {
     }
 }
 
+/// Given a dashboard rendered in memory,
+/// When spoken output starts then finishes,
+/// Then purple output levels yield to the cyan microphone meter.
+///
+/// Source: https://github.com/DeividXupon/RustRecognizeVoice/blob/5d88fa0ba9d681c17b6924c17508cea378e36016/frontend/src/interaction/ui/tests/activation.rs#L58
 #[test]
 fn spoken_output_uses_purple_real_levels_then_returns_to_cyan_microphone() {
     crate::i18n::use_portuguese_for_test();
@@ -136,7 +151,7 @@ fn spoken_output_uses_purple_real_levels_then_returns_to_cyan_microphone() {
                 ),
                 _ => {}
             }
-            let mut terminal = Terminal::new(TestBackend::new(width, height)).unwrap();
+            let mut terminal = crate::test_screen::TestScreen::new(width, height);
             terminal
                 .draw(|frame| {
                     draw(frame, &mut app, now);

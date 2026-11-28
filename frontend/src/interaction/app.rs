@@ -1,6 +1,5 @@
 //! Hold the terminal session state and expose commands appropriate for the active mode.
 
-use crate::collection::{Action, Collection};
 use crate::{
     cli::Args,
     worker::{
@@ -22,7 +21,6 @@ pub struct App {
     pub calendar: Option<crate::calendar::CalendarPanel>,
     calendar_view_sequence: u64,
     pub weather: Option<crate::weather::WeatherPanel>,
-    pub collection: Option<Collection>,
     pub stopped: bool,
     pub word: String,
     pub demo: bool,
@@ -108,9 +106,6 @@ impl App {
             calendar: None,
             calendar_view_sequence: 0,
             weather: None,
-            collection: args
-                .collect
-                .then(|| Collection::new(args.samples_dir.display().to_string())),
             stopped: false,
             word: args.word.clone(),
             demo: args.demo,
@@ -121,12 +116,7 @@ impl App {
             microphone_recovery_started: None,
             model_loaded: false,
             error: false,
-            detail: if args.collect {
-                crate::tr!(
-                    "Opening the sample collection…",
-                    "Abrindo a coleção de amostras…"
-                )
-            } else if args.demo {
+            detail: if args.demo {
                 crate::tr!(
                     "Demo mode keeps the microphone closed. Restart without --demo to listen.",
                     "O app não abre o microfone neste modo. Reinicie sem --demo para ouvir."
@@ -143,7 +133,7 @@ impl App {
             score: None,
             detections: 0,
             last_detection: None,
-            transcription_enabled: !args.no_transcription && !args.collect,
+            transcription_enabled: !args.no_transcription,
             speech_ready: false,
             speech_project: None,
             speech_provider: "STT".into(),
@@ -155,10 +145,7 @@ impl App {
             transcript_scroll: 0,
             speech_elapsed_ms: 0,
             speech_silence_ms: 0,
-            answer_enabled: !args.no_answer
-                && !args.no_transcription
-                && !args.collect
-                && !args.demo,
+            answer_enabled: !args.no_answer && !args.no_transcription && !args.demo,
             answer_phase: AnswerPhase::Idle,
             answer_text: String::new(),
             answer_message: String::new(),
@@ -173,7 +160,6 @@ impl App {
             voice_enabled: !args.no_voice
                 && !args.no_answer
                 && !args.no_transcription
-                && !args.collect
                 && !args.demo,
             voice_phase: VoicePhase::Idle,
             voice_message: String::new(),
@@ -237,7 +223,6 @@ impl App {
         if self.error
             || self.stopped
             || self.demo
-            || self.collection.is_some()
             || self.speech_phase != TranscriptionPhase::Capturing
             || self
                 .last_waiting_beep
@@ -267,7 +252,7 @@ impl App {
 
     /// Apply an interactive sensitivity change and construct the corresponding worker command.
     pub fn adjust_threshold(&mut self, increase: bool) -> Option<WorkerCommand> {
-        if self.error || self.collection.is_some() {
+        if self.error {
             return None;
         }
         if self.demo {
@@ -280,47 +265,6 @@ impl App {
             return None;
         }
         Some(WorkerCommand::AdjustThreshold { increase })
-    }
-
-    /// Convert an available collection action into a worker request.
-    pub fn collection_command(&mut self, action: Action) -> Option<WorkerCommand> {
-        let c = self.collection.as_mut()?;
-        let command = c.command(action);
-        if matches!(action, Action::PlayLast | Action::PlaySelected) {
-            if command.is_some() {
-                self.detail = crate::tr!("Preparing playback…", "Preparando reprodução…").into();
-            } else {
-                self.detail = if c.play_after_save.is_some() {
-                    crate::tr!(
-                        "Saving… the latest recording will play next.",
-                        "Salvando… a última gravação será reproduzida em seguida."
-                    )
-                } else if !c.ready {
-                    crate::tr!(
-                        "Collection is not ready for playback.",
-                        "A coleção ainda não está disponível para reproduzir."
-                    )
-                } else if c.recording() {
-                    crate::tr!(
-                        "Left-click to stop recording and save before playback.",
-                        "Clique esquerdo para parar e salvar antes de ouvir."
-                    )
-                } else if c.pending {
-                    crate::tr!(
-                        "Wait for the current operation to finish before playback.",
-                        "Aguarde a operação atual terminar para ouvir."
-                    )
-                } else {
-                    crate::tr!(
-                        "No saved recordings to play.",
-                        "Nenhuma gravação salva para reproduzir."
-                    )
-                }
-                .into();
-                c.notice_error = c.play_after_save.is_none();
-            }
-        }
-        command
     }
 }
 

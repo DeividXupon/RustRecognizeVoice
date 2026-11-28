@@ -1,0 +1,35 @@
+lefthook: .venv/bin/lefthook
+
+pre-commit:
+  jobs:
+    - name: secrets
+      run: .runtime/bin/gitleaks git --staged --redact=100 --no-banner
+    - name: ruff-lint
+      glob: "*.{py,pyi}"
+      run: .venv/bin/ruff check --force-exclude -- {staged_files}
+    - name: ruff-format
+      glob: "*.{py,pyi}"
+      run: .venv/bin/ruff format --check --force-exclude -- {staged_files}
+    - name: rust-format
+      glob: "*.rs"
+      run: bash scripts/format-staged-rust.sh {staged_files}
+    - name: routing-regression
+      glob: "{backend/xupon/conversation/routing/*.py,tests/backend/routing/**/*.py,tests/catalog/routing.toml}"
+      run: make test CASE=routing.retry_after_dispatch
+    - name: catalog-regression
+      glob: "{scripts/testkit/*.py,scripts/run-tests.py,scripts/test-backend.py,tests/tooling/test_catalog.py}"
+      run: .venv/bin/python scripts/test-backend.py test_catalog
+    - name: benchmark-contract
+      glob: "{benchmarks/**/*,benchmarks/*,scripts/benchkit/*.py,scripts/bench*.py,scripts/bench.sh,docs/engineering/benchmarks.md}"
+      run: make bench-catalog
+
+commit-msg:
+  jobs:
+    - name: commit-message
+      script: check-message.sh
+      runner: sh
+
+post-commit:
+  jobs:
+    - name: refresh-code-indexes
+      run: bash scripts/refresh-code-indexes.sh

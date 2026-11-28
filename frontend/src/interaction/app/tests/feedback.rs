@@ -1,5 +1,10 @@
 use super::*;
 
+/// Given a dashboard scheduling listening cues,
+/// When multiple requests overlap,
+/// Then they coalesce and physical playback stays at least 3500 ms apart.
+///
+/// Source: https://github.com/DeividXupon/RustRecognizeVoice/blob/5d88fa0ba9d681c17b6924c17508cea378e36016/frontend/src/interaction/app/tests/feedback.rs#L4
 #[test]
 fn waiting_beep_coalesces_requests_and_enforces_3500_ms_at_playback() {
     let mut app = ready_speech_app();
@@ -23,6 +28,11 @@ fn waiting_beep_coalesces_requests_and_enforces_3500_ms_at_playback() {
     assert!(app.take_waiting_beep(later).is_some());
 }
 
+/// Given a dashboard scheduling listening cues,
+/// When capture finishes or fails before its warning plays,
+/// Then the queued cue is dropped.
+///
+/// Source: https://github.com/DeividXupon/RustRecognizeVoice/blob/5d88fa0ba9d681c17b6924c17508cea378e36016/frontend/src/interaction/app/tests/feedback.rs#L27
 #[test]
 fn waiting_beep_is_discarded_if_capture_finishes_or_fails_before_playback() {
     for phase in [
@@ -41,6 +51,11 @@ fn waiting_beep_is_discarded_if_capture_finishes_or_fails_before_playback() {
     }
 }
 
+/// Given a dashboard scheduling listening cues,
+/// When playback reports a cue for an old or active turn,
+/// Then only the active cue shows its reason after playback.
+///
+/// Source: https://github.com/DeividXupon/RustRecognizeVoice/blob/5d88fa0ba9d681c17b6924c17508cea378e36016/frontend/src/interaction/app/tests/feedback.rs#L45
 #[test]
 fn chime_reason_is_shown_only_after_playback_and_ignores_old_activations() {
     let mut app = ready_speech_app();

@@ -3,3 +3,7 @@ Pygments==2.19.2
 pyte==0.8.2
 markdown-it-py==4.3.0
 github-slugger==0.0.3
+ruff==0.17.6
+lefthook==2.2.4
+Pillow==13.0.0
+imageio-ffmpeg==0.8.2

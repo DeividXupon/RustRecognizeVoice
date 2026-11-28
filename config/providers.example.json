@@ -1,5 +1,6 @@
 {
   "stt": "elevenlabs",
+  "speaker_identification": "elevenlabs",
   "llm": "gemini",
   "router": "gemini",
   "router_model": "gemini-3.5-flash-lite",

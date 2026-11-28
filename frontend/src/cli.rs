@@ -3,11 +3,11 @@
 use clap::{ArgMatches, FromArgMatches, Parser, parser::ValueSource};
 use std::path::{Path, PathBuf};
 
-/// Terminal launch options shared by interactive, collection and device-listing modes.
+/// Terminal launch options shared by interactive and device-listing modes.
 #[derive(Debug, Parser)]
 #[command(
     version,
-    about = crate::tr!("Listen for the wake word or collect voice samples with --collect", "Detecta a palavra de ativação ou coleta amostras de voz com --collect")
+    about = crate::tr!("Listen for the wake word", "Detecta a palavra de ativação")
 )]
 pub struct Args {
     /// openWakeWord ONNX classifier trained for the requested wake word
@@ -29,7 +29,7 @@ pub struct Args {
     #[arg(help = crate::tr!("Run local wake-word detection with cloud transcription disabled", "Mantém apenas a palavra de ativação local, sem transcrição na nuvem"), long)]
     pub no_transcription: bool,
     /// Transcribe speech with reply generation disabled
-    #[arg(help = crate::tr!("Transcribe speech with reply generation disabled", "Transcreve sem enviar o texto ao Gemini para gerar uma resposta"), long)]
+    #[arg(help = crate::tr!("Transcribe speech with reply generation disabled", "Transcreve a fala sem gerar uma resposta"), long)]
     pub no_answer: bool,
     /// Display replies as text with speech synthesis disabled
     #[arg(help = crate::tr!("Display replies as text with speech synthesis disabled", "Mostra a resposta em texto sem sintetizar nem reproduzir a voz"), long)]
@@ -50,14 +50,8 @@ pub struct Args {
     #[arg(help = crate::tr!("Preview the interface. Space simulates an activation while the microphone stays closed", "Testa apenas a interface; espaço simula uma ativação, sem abrir microfone"), long)]
     pub demo: bool,
     /// Display animated eyes. Combine with --demo for an offline preview
-    #[arg(help = crate::tr!("Display animated eyes. Combine with --demo for an offline preview", "Usa a tela dos olhos no assistente; com --demo, sorteia expressões sem microfone"), long, conflicts_with_all = ["collect", "list_devices"])]
+    #[arg(help = crate::tr!("Display animated eyes. Combine with --demo for an offline preview", "Usa a tela dos olhos no assistente; com --demo, sorteia expressões sem microfone"), long, conflicts_with = "list_devices")]
     pub eyes: bool,
-    /// Collect WAV samples for training without loading a wake-word model
-    #[arg(help = crate::tr!("Collect WAV samples for training without loading a wake-word model", "Coleta amostras WAV para treinamento, sem precisar de modelo"), long, conflicts_with_all = ["demo", "list_devices"])]
-    pub collect: bool,
-    /// Directory for saved training recordings
-    #[arg(help = crate::tr!("Directory for saved training recordings", "Pasta persistente das gravações de treinamento"), long, default_value = "data/xupon")]
-    pub samples_dir: PathBuf,
     /// Capture raw audio (default)
     #[arg(help = crate::tr!("Capture raw audio (default)", "Mantém áudio sem filtro (comportamento padrão)"), long)]
     pub raw_audio: bool,
@@ -78,13 +72,8 @@ impl Args {
         let mut args = Self::from_arg_matches(matches)?;
         // The worker changes directory to the installation. Only built-in defaults
         // are installation-relative. Paths explicitly supplied belong to the caller.
-        for (name, path) in [
-            ("model", &mut args.model),
-            ("samples_dir", &mut args.samples_dir),
-        ] {
-            if matches.value_source(name) == Some(ValueSource::CommandLine) {
-                *path = directory.join(&*path);
-            }
+        if matches.value_source("model") == Some(ValueSource::CommandLine) {
+            args.model = directory.join(args.model);
         }
         Ok(args)
     }
@@ -113,6 +102,11 @@ fn threshold(text: &str) -> Result<f64, String> {
 mod tests {
     use super::*;
 
+    /// Given a terminal invocation,
+    /// When the caller supplies relative paths,
+    /// Then resolution uses the caller's directory.
+    ///
+    /// Source: https://github.com/DeividXupon/RustRecognizeVoice/blob/5d88fa0ba9d681c17b6924c17508cea378e36016/frontend/src/cli.rs#L117
     #[test]
     fn explicit_paths_remain_relative_to_the_callers_directory() {
         use clap::CommandFactory;
@@ -122,16 +116,16 @@ mod tests {
             .unwrap();
         let args = Args::at_invocation(&matches, invocation).unwrap();
         assert_eq!(args.model, invocation.join("my/model.onnx"));
-        assert_eq!(args.samples_dir, Path::new("data/xupon"));
-
-        let matches = Args::command()
-            .try_get_matches_from(["xupon", "--collect", "--samples-dir", "recordings"])
-            .unwrap();
-        let args = Args::at_invocation(&matches, invocation).unwrap();
-        assert_eq!(args.samples_dir, invocation.join("recordings"));
+        let defaults = Args::command().try_get_matches_from(["xupon"]).unwrap();
+        let args = Args::at_invocation(&defaults, invocation).unwrap();
         assert_eq!(args.model, Path::new("models/xupon.onnx"));
     }
 
+    /// Given a terminal invocation,
+    /// When no calibration flags are supplied,
+    /// Then the shipped classifier settings are selected.
+    ///
+    /// Source: https://github.com/DeividXupon/RustRecognizeVoice/blob/5d88fa0ba9d681c17b6924c17508cea378e36016/frontend/src/cli.rs#L136
     #[test]
     fn defaults_match_the_colab_classifier() {
         let args = Args::try_parse_from(["xupon"]).unwrap();
@@ -141,6 +135,11 @@ mod tests {
         assert_eq!(args.cooldown_ms, 2000);
     }
 
+    /// Given a terminal invocation,
+    /// When confirmation or filter settings are overridden,
+    /// Then valid confirmation counts are accepted and invalid filters rejected.
+    ///
+    /// Source: https://github.com/DeividXupon/RustRecognizeVoice/blob/5d88fa0ba9d681c17b6924c17508cea378e36016/frontend/src/cli.rs#L145
     #[test]
     fn accepts_confirmation_override_and_rejects_invalid_filters() {
         let args =

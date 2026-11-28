@@ -6,64 +6,24 @@ import os
 import subprocess
 import sys
 import tomllib
-from html.parser import HTMLParser
 from pathlib import Path
 from urllib.parse import unquote, urlsplit
 
-from github_slugger import GithubSlugger
-from markdown_it import MarkdownIt
+from markdown_page import Page
 
 ROOT = Path(__file__).resolve().parents[1]
-MARKDOWN = MarkdownIt("commonmark").enable(["table", "strikethrough"])
-HEADINGS = {"h1", "h2", "h3", "h4", "h5", "h6"}
-
-
-class Page(HTMLParser):
-    """Collect rendered links and heading text, including explicit HTML anchors and reference links."""
-
-    def __init__(self, markdown: str) -> None:
-        """Parse rendered Markdown and retain links, anchors and heading text for the offline checker."""
-        super().__init__()
-        self.anchors: set[str] = set()
-        self.links: list[str] = []
-        self._slugger = GithubSlugger()
-        self._heading: list[str] | None = None
-        self.feed(MARKDOWN.render(markdown))
-        self.close()
-
-    def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
-        """Collect link targets and explicit anchors while tracking heading boundaries."""
-        fields = dict(attrs)
-        if tag in HEADINGS:
-            self._heading = []
-        if element_id := fields.get("id"):
-            self.anchors.add(element_id)
-        if tag == "a" and (name := fields.get("name")):
-            self.anchors.add(name)
-        if tag in ("a", "img"):
-            link = fields.get("href" if tag == "a" else "src")
-            if link:
-                self.links.append(link)
-
-    def handle_data(self, data: str) -> None:
-        """Accumulate visible text for the current heading slug."""
-        if self._heading is not None:
-            self._heading.append(data)
-
-    def handle_endtag(self, tag: str) -> None:
-        """Finalize the heading anchor when its closing tag is reached."""
-        if tag in HEADINGS and self._heading is not None:
-            self.anchors.add(self._slugger.slug("".join(self._heading).strip()))
-            self._heading = None
 
 
 def repository_paths(root: Path) -> set[Path]:
     """Include tracked files, publishable local additions and the directories they establish."""
     output = subprocess.check_output(
-        ["git", "ls-files", "--cached", "--others", "--exclude-standard", "-z"], cwd=root
+        ["git", "ls-files", "--cached", "--others", "--exclude-standard", "-z"],
+        cwd=root,
     )
     files = {Path(os.fsdecode(raw)) for raw in output.split(b"\0") if raw}
-    files = {path for path in files if (root / path).is_symlink() or (root / path).is_file()}
+    files = {
+        path for path in files if (root / path).is_symlink() or (root / path).is_file()
+    }
     return files | {parent for path in files for parent in path.parents}
 
 
@@ -113,7 +73,11 @@ def check(root: Path) -> tuple[int, list[str]]:
             target = public_target(root, Path(os.path.normpath(destination)), paths)
             if target is None:
                 errors.append(f"{source}: missing versionable target {link!r}")
-            elif url.fragment and target in pages and unquote(url.fragment) not in pages[target].anchors:
+            elif (
+                url.fragment
+                and target in pages
+                and unquote(url.fragment) not in pages[target].anchors
+            ):
                 errors.append(f"{source}: missing heading or anchor {link!r}")
     return len(pages), errors
 
@@ -136,13 +100,19 @@ def source_contracts(root: Path) -> tuple[int, list[str]]:
         if not ast.get_docstring(tree):
             errors.append(f"{path.relative_to(root)}:1: missing module documentation")
         for node in ast.walk(tree):
-            if not isinstance(node, (ast.ClassDef, ast.FunctionDef, ast.AsyncFunctionDef)):
+            if not isinstance(
+                node, (ast.ClassDef, ast.FunctionDef, ast.AsyncFunctionDef)
+            ):
                 continue
-            if any(isinstance(decorator, ast.Name) and decorator.id == "overload"
-                   for decorator in node.decorator_list):
+            if any(
+                isinstance(decorator, ast.Name) and decorator.id == "overload"
+                for decorator in node.decorator_list
+            ):
                 continue
             if not ast.get_docstring(node):
-                errors.append(f"{path.relative_to(root)}:{node.lineno}: missing documentation for {node.name}")
+                errors.append(
+                    f"{path.relative_to(root)}:{node.lineno}: missing documentation for {node.name}"
+                )
     return len(files), errors
 
 

@@ -253,6 +253,11 @@ mod live_tests {
     use crate::{cli::Args, worker::WorkerEvent};
     use clap::Parser;
 
+    /// Given idle expressive eyes,
+    /// When noise arrives or only conversation memory remains active,
+    /// Then the eyes stay closed.
+    ///
+    /// Source: https://github.com/DeividXupon/RustRecognizeVoice/blob/5d88fa0ba9d681c17b6924c17508cea378e36016/frontend/src/interaction/eyes/mod.rs#L257
     #[test]
     fn noise_does_not_open_the_eyes_and_memory_does_not_keep_them_open() {
         let mut app = App::new(&Args::parse_from(["xupon", "--eyes"]));

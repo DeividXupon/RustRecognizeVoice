@@ -94,7 +94,6 @@ fn research_event(id: u64, phase: ResearchPhase) -> WorkerEvent {
 }
 
 mod capture;
-mod collection;
 mod conversation;
 mod device;
 mod feedback;

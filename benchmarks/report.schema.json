@@ -1,0 +1,155 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "version",
+    "id",
+    "time_ns",
+    "case",
+    "profile",
+    "audio",
+    "startup",
+    "output_boundary",
+    "revision",
+    "environment",
+    "behavior",
+    "status",
+    "issues",
+    "metrics",
+    "samples",
+    "observations",
+    "disk_kib",
+    "budgets",
+    "command"
+  ],
+  "properties": {
+    "version": {
+      "const": 1
+    },
+    "id": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{32}$"
+    },
+    "time_ns": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "case": {
+      "enum": [
+        "voice.startup",
+        "voice.idle",
+        "voice.turn",
+        "voice.soak"
+      ]
+    },
+    "profile": {
+      "enum": [
+        "local",
+        "smoke",
+        "pi3bplus",
+        "pi3bplus-384"
+      ]
+    },
+    "audio": {
+      "enum": [
+        "replay",
+        "physical"
+      ]
+    },
+    "startup": {
+      "enum": [
+        "repeat",
+        "post-reboot"
+      ]
+    },
+    "output_boundary": {
+      "enum": [
+        "software replay clock",
+        "system audio software"
+      ]
+    },
+    "behavior": {
+      "enum": [
+        "passed",
+        "failed",
+        "not-run"
+      ]
+    },
+    "status": {
+      "enum": [
+        "measured",
+        "failed",
+        "inconclusive"
+      ]
+    },
+    "issues": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "metrics": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "array",
+        "minItems": 1,
+        "items": {
+          "type": "number"
+        }
+      }
+    },
+    "samples": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["elapsed_s", "app_bytes", "peak_bytes", "swap_bytes", "oom", "cpu_us", "mem_available_kib", "collector_bytes", "collector_maxrss_kib", "temp_millic", "cpu_khz"],
+        "properties": {
+          "elapsed_s": {"type": "number", "minimum": 0},
+          "app_bytes": {"$ref": "#/$defs/counter"},
+          "peak_bytes": {"$ref": "#/$defs/counter"},
+          "swap_bytes": {"$ref": "#/$defs/counter"},
+          "oom": {"$ref": "#/$defs/counter"},
+          "cpu_us": {"$ref": "#/$defs/counter"},
+          "mem_available_kib": {"$ref": "#/$defs/counter"},
+          "collector_bytes": {"$ref": "#/$defs/counter"},
+          "collector_maxrss_kib": {"$ref": "#/$defs/counter"},
+          "temp_millic": {"type": ["integer", "null"]},
+          "cpu_khz": {"$ref": "#/$defs/counter"}
+        }
+      }
+    },
+    "observations": {
+      "type": "object"
+    },
+    "revision": {
+      "type": "object"
+    },
+    "environment": {
+      "type": "object"
+    },
+    "disk_kib": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "integer",
+        "minimum": 0
+      }
+    },
+    "budgets": {
+      "type": "object",
+      "additionalProperties": {
+        "enum": [
+          "met",
+          "exceeded",
+          "unmeasured"
+        ]
+      }
+    },
+    "command": {
+      "type": "string"
+    }
+  },
+  "$defs": {
+    "counter": {"type": ["integer", "null"], "minimum": 0}
+  }
+}

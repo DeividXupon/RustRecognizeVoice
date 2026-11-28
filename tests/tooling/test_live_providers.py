@@ -1,0 +1,156 @@
+"""Offline regression checks for selecting, isolating and reporting live contracts."""
+
+import json
+import tempfile
+import unittest
+from pathlib import Path
+from unittest.mock import patch
+
+from livekit.catalog import CASES, ROOT, validate_coverage
+from livekit.checks import Outcome
+from livekit.hardware import validate_device
+from livekit.runner import environment, invoke, record, report
+
+
+class LiveProviderTests(unittest.TestCase):
+    """Protect the runner boundary without credentials, network access or hardware."""
+
+    def test_uncovered_adapter_rejected(self) -> None:
+        """Given a new provider with no evidence in the live catalog,
+        When the offline gate scans adapter directories,
+        Then it names the uncovered provider and fails validation.
+        Source: docs/engineering/live-tests.md#register-an-adapter
+        """
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            for path in (ROOT / "backend/xupon/adapters").glob("*/*/__init__.py"):
+                target = root / path.relative_to(ROOT / "backend/xupon/adapters")
+                target.parent.mkdir(parents=True)
+                target.touch()
+            validate_coverage(root)
+            new = root / "stt" / "new_api"
+            new.mkdir()
+            (new / "adapter.py").touch()
+            with self.assertRaisesRegex(ValueError, "stt/new_api"):
+                validate_coverage(root)
+
+    def test_provider_credentials_are_scoped(self) -> None:
+        """Given a shell with two provider keys and a private home,
+        When a transcription probe is prepared,
+        Then only the selected key is copied and config comes from public templates.
+        Source: docs/engineering/live-tests.md#network-contracts
+        """
+        with tempfile.TemporaryDirectory() as temp:
+            work = Path(temp)
+            env = environment(
+                CASES[0],
+                work,
+                {
+                    "HOME": "/private",
+                    "OPENCODE_API_KEY": "other",
+                    "ELEVENLABS_API_KEY": "chosen",
+                },
+            )
+            self.assertEqual(env["HOME"], temp)
+            self.assertNotIn("OPENCODE_API_KEY", env)
+            self.assertEqual(env["ELEVENLABS_API_KEY"], "chosen")
+            self.assertEqual(
+                (work / "config/tts.json").read_bytes(),
+                (ROOT / "config/tts.example.json").read_bytes(),
+            )
+
+    def test_missing_key_fails_without_contact(self) -> None:
+        """Given an explicitly requested paid service without its credential,
+        When the runner prepares the case,
+        Then it fails at setup before starting a child or contacting the provider.
+        Source: docs/engineering/live-tests.md#network-contracts
+        """
+        with (
+            patch.dict("os.environ", {}, clear=True),
+            patch("livekit.runner.subprocess.Popen") as popen,
+        ):
+            self.assertEqual(invoke(CASES[0]), (Outcome.configuration, "setup"))
+            popen.assert_not_called()
+
+    def test_hardware_requires_a_target(self) -> None:
+        """Given a media case with a game and no selected physical display,
+        When an operator requests it,
+        Then selection fails before opening the media session.
+        Source: docs/engineering/live-tests.md#hardware-contracts
+        """
+        with self.assertRaisesRegex(ValueError, "DEVICE"):
+            validate_device("media.opencode", "", "majora")
+
+    def test_report_only_exports_fixed_fields(self) -> None:
+        """Given an unsuccessful provider case with credentials in the environment,
+        When the run writes diagnostics,
+        Then it returns failure and exposes only bounded diagnostic fields.
+        Source: docs/engineering/live-tests.md#github-configuration
+        """
+        import time
+
+        with (
+            tempfile.TemporaryDirectory() as temp,
+            patch("livekit.runner.ROOT", Path(temp)),
+            patch.dict(
+                "os.environ", {"ELEVENLABS_API_KEY": "secret-marker"}, clear=True
+            ),
+        ):
+            rows = []
+            record(
+                rows,
+                "stt.elevenlabs",
+                time.monotonic(),
+                Outcome.authentication,
+                "probe",
+                "make test-live CASE=stt.elevenlabs",
+            )
+            self.assertEqual(report(rows), 1)
+            raw = next(Path(temp).rglob("summary.json")).read_text()
+            self.assertNotIn("secret-marker", raw)
+            self.assertEqual(
+                set(json.loads(raw)["cases"][0]),
+                {"case", "stage", "outcome", "seconds", "reproduce"},
+            )
+
+    def test_ntfy_cleanup_after_lost_receipt(self) -> None:
+        """Given a test topic and a schedule request with a lost acknowledgement,
+        When the live trial receives that error,
+        Then it cancels the same sequence once and the failed request stays visible.
+        Source: docs/engineering/live-tests.md#network-contracts
+        """
+        import asyncio
+        from livekit.services import notify
+
+        case = next(case for case in CASES if case.key == "notifications.ntfy")
+        with (
+            patch.dict(
+                "os.environ",
+                {"XUPON_LIVE_NTFY_TOPIC": "xupon-live-offline-test"},
+                clear=True,
+            ),
+            patch("xupon.adapters.notifications.ntfy.delivery.NtfyDelivery") as factory,
+        ):
+            client = factory.return_value
+            client.schedule.side_effect = RuntimeError("lost receipt")
+            with self.assertRaisesRegex(RuntimeError, "lost receipt"):
+                asyncio.run(notify(case))
+            client.schedule.assert_called_once()
+            topic, sequence = client.schedule.call_args.args[:2]
+            client.cancel.assert_called_once_with(topic, sequence)
+
+    def test_worker_refuses_checkout_environment(self) -> None:
+        """Given a contributor's regular checkout and environment,
+        When the private worker is invoked directly,
+        Then it exits before loading a provider or reading the household configuration.
+        Source: docs/engineering/live-tests.md#network-contracts
+        """
+        import asyncio
+        from livekit.runner import child
+
+        with (
+            patch.dict("os.environ", {}, clear=True),
+            patch("livekit.runner.importlib.import_module") as load,
+        ):
+            self.assertEqual(asyncio.run(child(CASES[0])), Outcome.configuration)
+            load.assert_not_called()

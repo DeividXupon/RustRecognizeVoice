@@ -12,10 +12,6 @@ Consulte o [relatório completo](detector-xupon.md) e as [métricas recebidas do
 
 Execute `bash scripts/run.sh`. Para validar um arquivo sem serviços na nuvem, use `.venv/bin/python scripts/usar_xupon.py arquivo.wav --assets models`.
 
-## Gravar seus exemplos neste projeto
-
-Abra o coletor com `bash scripts/run.sh --collect`. Os WAVs ficam em `data/xupon/` (mono, 16 bits, 16 kHz). Grave variações naturais de distância e entonação, mantendo a pronúncia pretendida. Reserve vozes e gravações independentes para a avaliação. O [guia de coleta](pt-BR/collection.md) explica como salvar, ouvir e excluir uma amostra e como continuar um lote.
-
 ## Criar variações locais das gravações
 
 `scripts/augment-wakeword-audio.py` transforma os originais sem efeitos do lote `data/xupon-1000-variacoes/`: 50 perfis por áudio, sendo 40 mais naturais e 10 experimentais. Combina velocidade, tom, ruídos sintetizados, filtros, reverberação, rádio e efeitos robóticos. Não chama a ElevenLabs, não consome créditos e não altera o modelo de ativação.
@@ -28,11 +24,7 @@ python3 -m venv --without-pip .runtime/audio-augmentation
 .runtime/audio-augmentation/bin/python scripts/augment-wakeword-audio.py --workers 4
 ```
 
-O destino padrão é `data/xupon-50000-variacoes/`. `--limit-sources 2` permite começar com 100 arquivos; executar novamente sem esse limite retoma o lote e verifica os arquivos já concluídos. Cada origem tem um registro de conclusão; alterações nos parâmetros, no gerador ou no manifesto de origem exigem outra pasta `--output`. Os áudios originais são preservados e suas cópias com efeito ficam em `naturais/<perfil>/` e `experimentais/<perfil>/`. A partir do projeto, é possível ouvir um perfil com:
-
-```bash
-bash scripts/run.sh --collect --word Xupon --samples-dir data/xupon-50000-variacoes/naturais/35_rapido_ventilador
-```
+O destino padrão é `data/xupon-50000-variacoes/`. `--limit-sources 2` permite começar com 100 arquivos; executar novamente sem esse limite retoma o lote e verifica os arquivos já concluídos. Cada origem tem um registro de conclusão; alterações nos parâmetros, no gerador ou no manifesto de origem exigem outra pasta `--output`. Os áudios originais são preservados e suas cópias com efeito ficam em `naturais/<perfil>/` e `experimentais/<perfil>/`.
 
 `manifest.jsonl` registra fonte, voz, efeito, parâmetros e hash de cada WAV. `split_by_voice.json` sugere uma divisão que mantém a mesma voz e todas as suas variantes no mesmo grupo. A divisão é apenas metadado; o script não treina modelos. Revise a pronúncia e a inteligibilidade, especialmente nos experimentais, e use gravações reais independentes para avaliação. Os efeitos não criam novos locutores, não representam distâncias físicas medidas e não mudam as condições de uso dos áudios de origem.
 

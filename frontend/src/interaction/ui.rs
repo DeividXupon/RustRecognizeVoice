@@ -1,4 +1,4 @@
-//! Compose the main terminal screen and overlays and return hit regions for the rendered frame.
+//! Compose the main terminal screen and overlays.
 
 use crate::app::App;
 use crate::worker::{AnswerPhase, ResearchPhase, SpeakerPhase, TranscriptionPhase, VoicePhase};
@@ -7,7 +7,7 @@ use ratatui::{
     layout::{Constraint, Layout, Rect},
     style::{Color, Style, Stylize},
     text::{Line, Span},
-    widgets::{Block, BorderType, Borders, Paragraph, Wrap},
+    widgets::{Block, Paragraph, Wrap},
 };
 use std::time::Instant;
 
@@ -26,11 +26,8 @@ pub(crate) const GREEN: Color = Color::Rgb(146, 230, 174);
 pub(crate) const AMBER: Color = Color::Rgb(244, 196, 112);
 pub(crate) const RED: Color = Color::Rgb(246, 133, 143);
 
-/// Render the active panel and return regions used to interpret collection clicks.
-pub fn draw(frame: &mut Frame, app: &mut App, now: Instant) -> crate::collection::HitMap {
-    if app.collection.is_some() {
-        return crate::collection_ui::draw(frame, app, now);
-    }
+/// Render the dashboard and visible panels.
+pub fn draw(frame: &mut Frame, app: &mut App, now: Instant) {
     let area = frame.area();
     frame.render_widget(Block::new().bg(BACKGROUND).fg(TEXT), area);
     if !app.registration.is_empty() && !app.error && !app.stopped {
@@ -72,7 +69,7 @@ pub fn draw(frame: &mut Frame, app: &mut App, now: Instant) -> crate::collection
             )
         };
         frame.render_widget(Paragraph::new(action).fg(MUTED), hint);
-        return crate::collection::HitMap::default();
+        return;
     }
     if area.width < 36 || area.height < 16 {
         frame.render_widget(
@@ -99,7 +96,7 @@ pub fn draw(frame: &mut Frame, app: &mut App, now: Instant) -> crate::collection
         {
             crate::ntfy::draw(frame, panel, app);
         }
-        return crate::collection::HitMap::default();
+        return;
     }
 
     let content = inset(
@@ -196,7 +193,6 @@ pub fn draw(frame: &mut Frame, app: &mut App, now: Instant) -> crate::collection
     {
         crate::ntfy::draw(frame, panel, app);
     }
-    crate::collection::HitMap::default()
 }
 
 /// Render a single line clipped to the supplied row and horizontal bounds.
@@ -212,19 +208,6 @@ pub(crate) fn line_at(frame: &mut Frame, line: Line<'_>, area: Rect, y: u16) {
 /// Shrink a rectangle while keeping it valid in narrow terminals.
 fn inset(area: Rect, horizontal: u16, vertical: u16) -> Rect {
     area.inner(ratatui::layout::Margin::new(horizontal, vertical))
-}
-
-/// Paint a titled panel and return its content rectangle.
-pub(crate) fn panel(frame: &mut Frame, area: Rect, title: &str, accent: Color) -> Rect {
-    let block = Block::new()
-        .borders(Borders::ALL)
-        .border_type(BorderType::Rounded)
-        .border_style(Style::new().fg(BORDER))
-        .title(Line::from(format!(" {title} ")).fg(accent))
-        .bg(PANEL);
-    let inner = block.inner(area);
-    frame.render_widget(block, area);
-    inset(inner, 1, 0)
 }
 
 /// Render a section heading and return the remaining inner area.
@@ -251,6 +234,7 @@ mod tests;
 mod transcript;
 
 use audio::draw_activation;
-pub(crate) use audio::{draw_audio, draw_audio_strip};
+use audio::draw_audio;
+pub(crate) use audio::draw_audio_strip;
 use status::*;
 use transcript::*;

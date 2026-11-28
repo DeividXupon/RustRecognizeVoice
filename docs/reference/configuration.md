@@ -14,6 +14,7 @@ To set overrides, copy `.env.example` to `.env` at the installation root and ena
 | `XUPON_WEATHER_LOCATION`, `XUPON_UNITS` | empty, `metric` | City used when a forecast omits a place, and weather display units. `imperial` is also supported. |
 | `XUPON_HOLIDAY_REGION` | empty | Optional holiday calendar. `BR` selects Brazilian national holidays. |
 | `XUPON_STT_PROVIDER` | `elevenlabs` | Speech recognition. `google` is also available. |
+| `XUPON_SPEAKER_IDENTIFICATION_PROVIDER` | `elevenlabs` | Speaker identity in both pipelines. Choose `none` to skip identification while keeping transcription. |
 | `XUPON_LLM_PROVIDER` | `gemini` | Reply writer. The current Gemini adapter uses `gemini-3.1-flash-lite`. |
 | `XUPON_ROUTER_PROVIDER`, `XUPON_ROUTER_MODEL` | `gemini`, `gemini-3.5-flash-lite` | Independent model for intent decisions. It needs access to structured output and function calling. |
 | `XUPON_TTS_PROVIDER`, `XUPON_TTS_VOICE_ID` | `elevenlabs`, empty | Synthesis provider and your chosen voice. Supply a voice ID for spoken replies. |
@@ -31,7 +32,7 @@ To set overrides, copy `.env.example` to `.env` at the installation root and ena
 | [Cloud template](../../config/cloud.example.json) and [voice template](../../config/tts.example.json) | Project ID, voice ID, synthesis model, stability, base direction and key-file location. |
 | [Speakers template](../../config/speakers.example.json) | Optional identification model and allowed Speaker Library IDs. |
 | [Research template](../../config/research.example.json) and [games template](../../config/play-tv.example.json) | Opt-in switches, research timeouts and sessions, Windows game paths and skill location. |
-| [Audio template](../../config/audio.example.json) | Optional output selection for the legacy Windows player and collector. The streaming host follows the Windows defaults. |
+| [Audio template](../../config/audio.example.json) | Optional output selection for the legacy Windows player. The streaming host follows the Windows defaults. |
 | [Pipeline settings](../../config/pipeline.json) | Follow-up and hesitation windows, memory lifetime and location, playback buffering and metrics output. |
 | [English feedback bank](../../config/waiting-audio.en.json) and [Portuguese feedback bank](../../config/waiting-audio.json) | Waiting and listening audio settings, delay and preset definitions. |
 
@@ -40,7 +41,6 @@ To set overrides, copy `.env.example` to `.env` at the installation root and ena
 | Location | Contents |
 | --- | --- |
 | `models/` | Shared ONNX assets and the selected wake classifier. |
-| `data/xupon/` | Collector recordings and their session metadata. |
 | `data/people/` | Profile Markdown, enrollment samples, secret verifiers and notification test state. |
 | `data/calendar/calendar.sqlite3` | Calendar events, reminder state and holiday cache. |
 | `data/conversation.json` | Saved text of the active conversation and its expiration. |

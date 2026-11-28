@@ -129,6 +129,11 @@ mod tests {
         bytes
     }
 
+    /// Given the native audio packet contract,
+    /// When large turn IDs and signed samples cross the pipe,
+    /// Then framing preserves their full values.
+    ///
+    /// Source: https://github.com/DeividXupon/RustRecognizeVoice/blob/5d88fa0ba9d681c17b6924c17508cea378e36016/native/audio-host/src/protocol.rs#L133
     #[test]
     fn full_width_ids_and_signed_pcm_survive_framing() {
         let (tx, rx) = crossbeam_channel::bounded(4);
@@ -154,6 +159,11 @@ mod tests {
         ));
     }
 
+    /// Given the native audio packet contract,
+    /// When a malformed packet declares an invalid length or payload,
+    /// Then the reader fails before unbounded allocation.
+    ///
+    /// Source: https://github.com/DeividXupon/RustRecognizeVoice/blob/5d88fa0ba9d681c17b6924c17508cea378e36016/native/audio-host/src/protocol.rs#L158
     #[test]
     fn malformed_packets_fail_before_unbounded_allocation() {
         for bytes in [
@@ -167,6 +177,11 @@ mod tests {
         }
     }
 
+    /// Given the native audio packet contract,
+    /// When the capture queue is full,
+    /// Then submission stays nonblocking and timing metadata survives.
+    ///
+    /// Source: https://github.com/DeividXupon/RustRecognizeVoice/blob/5d88fa0ba9d681c17b6924c17508cea378e36016/native/audio-host/src/protocol.rs#L171
     #[test]
     fn capture_backpressure_is_nonblocking_and_preserves_timing_metadata() {
         let (events, _events_rx) = crossbeam_channel::bounded(4);

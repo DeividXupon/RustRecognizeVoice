@@ -1,5 +1,10 @@
 use super::*;
 
+/// Given a terminal displaying a voice response,
+/// When the microphone reconnects,
+/// Then the answer and voice error survive without triggering an obsolete watchdog.
+///
+/// Source: https://github.com/DeividXupon/RustRecognizeVoice/blob/5d88fa0ba9d681c17b6924c17508cea378e36016/frontend/src/interaction/app/tests/replies.rs#L4
 #[test]
 fn microphone_reconnect_preserves_answer_and_voice_error_without_triggering_old_watchdog() {
     let mut app = ready_speech_app();
@@ -58,6 +63,11 @@ fn microphone_reconnect_preserves_answer_and_voice_error_without_triggering_old_
     assert_eq!(app.voice_phase, VoicePhase::Idle);
 }
 
+/// Given a terminal displaying a voice response,
+/// When final, duplicated and old transcripts arrive,
+/// Then only the current final text starts an answer.
+///
+/// Source: https://github.com/DeividXupon/RustRecognizeVoice/blob/5d88fa0ba9d681c17b6924c17508cea378e36016/frontend/src/interaction/app/tests/replies.rs#L62
 #[test]
 fn answers_only_final_text_and_ignores_duplicates_and_old_activations() {
     let mut app = ready_speech_app();
@@ -90,6 +100,11 @@ fn answers_only_final_text_and_ignores_duplicates_and_old_activations() {
     assert_eq!(app.answer_phase, AnswerPhase::Idle);
 }
 
+/// Given a terminal displaying a voice response,
+/// When the writer times out or returns an API failure,
+/// Then the microphone remains usable.
+///
+/// Source: https://github.com/DeividXupon/RustRecognizeVoice/blob/5d88fa0ba9d681c17b6924c17508cea378e36016/frontend/src/interaction/app/tests/replies.rs#L94
 #[test]
 fn answer_timeout_and_api_failure_keep_microphone_available() {
     let mut app = ready_speech_app();
@@ -149,9 +164,14 @@ fn answer_timeout_and_api_failure_keep_microphone_available() {
     assert_eq!(app.answer_phase, AnswerPhase::Idle);
 }
 
+/// Given a terminal displaying a voice response,
+/// When the terminal runs transcription-only, local or demo mode,
+/// Then answer generation remains disabled.
+///
+/// Source: https://github.com/DeividXupon/RustRecognizeVoice/blob/5d88fa0ba9d681c17b6924c17508cea378e36016/frontend/src/interaction/app/tests/replies.rs#L153
 #[test]
-fn answer_is_disabled_in_transcription_only_local_collection_and_demo_modes() {
-    for flag in ["--no-answer", "--no-transcription", "--collect", "--demo"] {
+fn answer_is_disabled_in_transcription_only_local_and_demo_modes() {
+    for flag in ["--no-answer", "--no-transcription", "--demo"] {
         let mut app = App::new(&Args::parse_from(["xupon", flag]));
         assert!(!app.answer_enabled);
         app.speech_phase = TranscriptionPhase::Capturing;

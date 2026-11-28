@@ -1,0 +1,23 @@
+[module]
+name = "voice"
+source = "docs/engineering/benchmarks.md#workloads"
+
+[startup]
+owner = "frontend/src/backend_client/launcher.rs"
+behavior = "Start the release terminal and wait for its embedded legacy worker, loaded detector and first input frame."
+metrics = ["ready_ms", "app_peak_mib", "installation_mib"]
+
+[idle]
+owner = "backend/xupon/voice_interaction/capture/frames.py"
+behavior = "Listen continuously for ten minutes, then recognize the public reference call exactly once."
+metrics = ["idle_peak_mib", "cpu_cores", "frame_gap_ms", "late_frames", "lost_frames"]
+
+[turn]
+owner = "backend/xupon/conversation/routing/coordinator.py"
+behavior = "Commit one calendar event through a spoken request, play the reply and retry the same routed turn."
+metrics = ["turn_peak_mib", "speech_to_play_ms", "speech_to_stt_ms", "stt_to_route_ms", "route_to_commit_ms", "commit_to_play_ms"]
+
+[soak]
+owner = "backend/xupon/voice_interaction/speech_output/legacy.py"
+behavior = "Alternate interrupted and completed replies for thirty minutes, then verify recovery and process cleanup."
+metrics = ["turn_peak_mib", "memory_growth_mib", "interrupt_ms", "frame_gap_ms", "lost_frames"]
