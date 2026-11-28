@@ -2,6 +2,7 @@
   "router.registration_alone": "Registration is an interview. Could you ask me to start it on its own?",
   "router.clarify": "Could you clarify what you would like me to do?",
   "router.unavailable": "That capability is unavailable on this installation.",
+  "router.stale_turn": "This request is no longer current. I took no action.",
   "router.already_handled": "I already received that request.",
   "router.uncertain": "I could not confirm the outcome of the action. I have not repeated it.",
   "router.reset": "I started a new conversation.",

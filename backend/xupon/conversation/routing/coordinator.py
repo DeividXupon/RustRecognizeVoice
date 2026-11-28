@@ -95,7 +95,7 @@ class RouteCoordinator:
 
     async def aclose(self) -> None:
         """Close the intent adapter and retire pending routing state."""
-        self.reset()
+        self.state.close()
         await self.router.aclose()
 
     async def stream(
@@ -114,6 +114,9 @@ class RouteCoordinator:
         """Deliver ordered replies and tool progress under the lease for this turn."""
         lease, fresh = self.state.begin(conversation_id, turn_id)
         if not fresh:
+            if lease.expired:
+                yield spoken("stale_turn")
+                return
             settled = not lease.uncertain and (
                 lease.completed or lease.dispatched <= lease.acknowledged
             )

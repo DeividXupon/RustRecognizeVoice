@@ -2,6 +2,7 @@
   "router.registration_alone": "O cadastro é uma entrevista. Pode pedir para eu começar o cadastro separadamente?",
   "router.clarify": "Pode esclarecer o que você quer que eu faça?",
   "router.unavailable": "Essa função está indisponível nesta instalação.",
+  "router.stale_turn": "Este pedido já expirou. Não executei nenhuma ação agora.",
   "router.already_handled": "Já recebi esse pedido.",
   "router.uncertain": "Não consegui confirmar o resultado da ação. Não repeti o pedido.",
   "router.reset": "Comecei uma nova conversa.",
