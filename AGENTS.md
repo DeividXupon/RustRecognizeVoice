@@ -5,6 +5,7 @@ Use the row for the behavior you are changing. The guide links to the implementa
 | Task | Read first | Verify |
 | --- | --- | --- |
 | Replace TTS, STT, the writer or the intent model | [Provider contracts and registration](docs/engineering/providers.md) | [Provider contract tests](tests/contracts/providers/test_provider_contracts.py) |
+| Add a provider or verify a real service or device | [Live contracts and credentials](docs/engineering/live-tests.md) | `make test-catalog` and the affected case from `make test-live-list` |
 | Change activation, sensitivity or the classifier | [Detector settings and false-activation evidence](docs/wake-word.md) | [Wake policy tests](tests/backend/wake/domain/test_wake_policy__wakepolicy.py) and the guide’s recording evaluation |
 | Change capture, interruption, memory or playback | [Voice interaction](docs/engineering/voice-interaction.md) | [Turn tests](tests/backend/voice/application/test_pipeline__interruption.py) and [memory tests](tests/backend/memory/application/test_conversation_memory__memory.py) |
 | Add a tool or change how a request resumes | [Intent routing](docs/engineering/intent-routing.md) | [Coordinator tests](tests/backend/routing/application/test_route_coordinator__routing.py) and [identity tests](tests/backend/routing/integration/test_routed_identity.py) |

@@ -53,7 +53,7 @@ Keep pure rules and use cases in the consuming feature. Substitute external serv
 
 Register each new suite with its implementation path in the feature's TOML file under `tests/catalog/`. The runner discovers individual cases from their definitions and reads the behavior from their documentation. CI also compares the catalog against native unittest and Rust test discovery. Use an explicit alias when two cases in a module would have the same selector. [Routing catalog](../../tests/catalog/routing.toml)
 
-During implementation, run the case, then the module. Pre-commit checks staged formatting, fast lint and secrets, and runs small routing or catalog tests when matching files change. CI runs the full build, type, architecture, contract and regression checks. Tests that require actual accounts, keys or physical hardware are an open design decision.
+During implementation, run the case, then the module. Pre-commit checks staged formatting, fast lint and secrets, and runs small routing or catalog tests when matching files change. CI runs the full build, type, architecture, contract and regression checks. Use the [live provider and hardware guide](live-tests.md) for checks that exercise external accounts, public endpoints or physical devices.
 
 ## Test diagnostics
 

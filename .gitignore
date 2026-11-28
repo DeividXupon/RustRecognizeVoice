@@ -24,6 +24,7 @@
 *service-account*.json
 auth.json
 application_default_credentials.json
+gha-creds-*.json
 secrets/
 credentials/
 *.pem

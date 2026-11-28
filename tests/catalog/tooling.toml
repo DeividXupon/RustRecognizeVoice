@@ -10,3 +10,4 @@
 "tests/tooling/test_terminal_diagnostics.py" = "tests/support/terminal.py"
 "tests/tooling/test_runner_reports.py" = "scripts/testkit/results.py"
 "tests/tooling/test_rust_discovery.py" = "scripts/testkit/runners.py"
+"tests/tooling/test_live_providers.py" = "scripts/livekit"
