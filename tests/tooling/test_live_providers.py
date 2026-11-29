@@ -72,6 +72,77 @@ class LiveProviderTests(unittest.TestCase):
             self.assertEqual(invoke(CASES[0]), (Outcome.configuration, "setup"))
             popen.assert_not_called()
 
+    def test_hosted_preflight_reports_missing_configuration(self) -> None:
+        """Given a hosted case with incomplete configuration,
+        When the workflow checks its prerequisites,
+        Then it marks the case skipped, names only missing inputs and exits successfully.
+        Source: docs/engineering/live-tests.md#github-configuration
+        """
+        from live import main
+
+        with (
+            tempfile.TemporaryDirectory() as temp,
+            patch("livekit.runner.ROOT", Path(temp)),
+            patch("sys.argv", ["live.py", "ci-preflight", "stt.google"]),
+            patch.dict(
+                "os.environ",
+                {
+                    "GITHUB_OUTPUT": str(Path(temp) / "output"),
+                    "GITHUB_STEP_SUMMARY": str(Path(temp) / "job-summary"),
+                    "GOOGLE_CLOUD_PROJECT": "test-project",
+                    "XUPON_LIVE_GOOGLE_WIF_PROVIDER": "private-provider",
+                },
+                clear=True,
+            ),
+        ):
+            self.assertEqual(main(), 0)
+            self.assertEqual((Path(temp) / "output").read_text(), "ready=false\n")
+            raw = next(Path(temp).rglob("summary.json")).read_text()
+            case = json.loads(raw)["cases"][0]
+            self.assertEqual(case["outcome"], "skipped")
+            self.assertEqual(case["stage"], "ci_setup")
+            self.assertEqual(case["missing"], ["XUPON_LIVE_GOOGLE_SERVICE_ACCOUNT"])
+            self.assertNotIn("private-provider", raw)
+            summary = (Path(temp) / "job-summary").read_text()
+            self.assertIn("skipped", summary)
+            self.assertIn("`XUPON_LIVE_GOOGLE_SERVICE_ACCOUNT`", summary)
+            self.assertNotIn("private-provider", summary)
+
+    def test_hosted_preflight_accepts_public_and_configured_cases(self) -> None:
+        """Given a public probe or one with its own prerequisites supplied,
+        When the workflow checks its prerequisites,
+        Then it enables the job without writing an outcome before the probe runs.
+        Source: docs/engineering/live-tests.md#github-configuration
+        """
+        from live import main
+
+        for selector, inputs in (
+            ("weather.open_meteo", {}),
+            ("stt.elevenlabs", {"ELEVENLABS_API_KEY": "test-key"}),
+            (
+                "stt.google",
+                {
+                    "GOOGLE_CLOUD_PROJECT": "test-project",
+                    "XUPON_LIVE_GOOGLE_WIF_PROVIDER": "test-provider",
+                    "XUPON_LIVE_GOOGLE_SERVICE_ACCOUNT": "test-account",
+                },
+            ),
+        ):
+            with (
+                self.subTest(selector=selector),
+                tempfile.TemporaryDirectory() as temp,
+                patch("livekit.runner.ROOT", Path(temp)),
+                patch("sys.argv", ["live.py", "ci-preflight", selector]),
+                patch.dict(
+                    "os.environ",
+                    {**inputs, "GITHUB_OUTPUT": str(Path(temp) / "output")},
+                    clear=True,
+                ),
+            ):
+                self.assertEqual(main(), 0)
+                self.assertEqual((Path(temp) / "output").read_text(), "ready=true\n")
+                self.assertFalse(list(Path(temp).rglob("summary.json")))
+
     def test_hardware_requires_a_target(self) -> None:
         """Given a microphone case with no selected input device,
         When an operator requests it,
@@ -138,6 +209,78 @@ class LiveProviderTests(unittest.TestCase):
             client.schedule.assert_called_once()
             topic, sequence = client.schedule.call_args.args[:2]
             client.cancel.assert_called_once_with(topic, sequence)
+
+    def test_open_meteo_retries_transient_live_failure_once(self) -> None:
+        """Given a temporary connection failure or a retryable provider status,
+        When the Open-Meteo probe requests a forecast,
+        Then it retries once and validates the successful response.
+        Source: docs/engineering/live-tests.md#network-contracts
+        """
+        import asyncio
+        import httpx
+        from livekit.services import forecast
+        from xupon.features.weather.forecast import WeatherError
+
+        case = next(case for case in CASES if case.key == "weather.open_meteo")
+        request = httpx.Request("GET", "https://api.open-meteo.com/v1/forecast")
+        rate_limit = httpx.HTTPStatusError(
+            "rate limited", request=request, response=httpx.Response(429)
+        )
+        result = {
+            "location": "Lisbon, Portugal",
+            "temperature": 21,
+            "temperature_unit": "°C",
+            "selected_date": "2026-01-01",
+            "updated_at": "2026-01-01T12:00",
+        }
+        for cause in (httpx.ConnectError("connection reset"), rate_limit):
+            with (
+                self.subTest(cause=type(cause)),
+                patch(
+                    "xupon.adapters.weather.open_meteo.forecast.OpenMeteo.forecast"
+                ) as get,
+                patch("asyncio.sleep") as pause,
+            ):
+                error = WeatherError("unavailable")
+                error.__cause__ = cause
+                get.side_effect = [error, result]
+                asyncio.run(forecast(case))
+                self.assertEqual(get.await_count, 2)
+                pause.assert_awaited_once()
+
+    def test_open_meteo_surfaces_unresolved_live_failure(self) -> None:
+        """Given a persistent connection failure or a non-retryable bad request,
+        When the Open-Meteo probe requests a forecast,
+        Then the error remains visible and calls stay within the allowed attempt count.
+        Source: docs/engineering/live-tests.md#network-contracts
+        """
+        import asyncio
+        import httpx
+        from livekit.services import forecast
+        from xupon.features.weather.forecast import WeatherError
+
+        case = next(case for case in CASES if case.key == "weather.open_meteo")
+        request = httpx.Request("GET", "https://api.open-meteo.com/v1/forecast")
+        bad_request = httpx.HTTPStatusError(
+            "bad request", request=request, response=httpx.Response(400)
+        )
+        for cause, attempts in (
+            (httpx.ConnectError("connection reset"), 2),
+            (bad_request, 1),
+        ):
+            with (
+                self.subTest(cause=type(cause)),
+                patch(
+                    "xupon.adapters.weather.open_meteo.forecast.OpenMeteo.forecast"
+                ) as get,
+                patch("asyncio.sleep"),
+            ):
+                error = WeatherError("unavailable")
+                error.__cause__ = cause
+                get.side_effect = error
+                with self.assertRaises(WeatherError):
+                    asyncio.run(forecast(case))
+                self.assertEqual(get.await_count, attempts)
 
     def test_worker_refuses_checkout_environment(self) -> None:
         """Given a contributor's regular checkout and environment,

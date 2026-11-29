@@ -13,7 +13,7 @@ import time
 import uuid
 from collections.abc import Awaitable, Callable, Mapping
 from pathlib import Path
-from typing import cast
+from typing import Literal, cast
 
 from livekit.catalog import ROOT, Probe
 from livekit.checks import Outcome, classify
@@ -119,21 +119,24 @@ def record(
     rows: list[dict[str, object]],
     key: str,
     start: float,
-    outcome: Outcome,
+    outcome: Outcome | Literal["skipped"],
     stage: str,
     command: str,
+    *,
+    missing: list[str] | None = None,
 ) -> None:
-    """Persist selector, state, duration and reproduction only. Inputs never enter the report."""
-    rows.append(
-        dict(
-            case=key,
-            outcome=outcome.name,
-            stage=stage,
-            seconds=round(time.monotonic() - start, 3),
-            reproduce=command,
-        )
+    """Record the result and any missing setting names without recording their values."""
+    row: dict[str, object] = dict(
+        case=key,
+        outcome=outcome.name if isinstance(outcome, Outcome) else outcome,
+        stage=stage,
+        seconds=round(time.monotonic() - start, 3),
+        reproduce=command,
     )
-    print(f"{key}: {outcome.name} ({rows[-1]['seconds']}s)", flush=True)
+    if missing:
+        row["missing"] = missing
+    rows.append(row)
+    print(f"{key}: {row['outcome']} ({row['seconds']}s)", flush=True)
 
 
 def report(rows: list[dict[str, object]]) -> int:
@@ -146,8 +149,8 @@ def report(rows: list[dict[str, object]]) -> int:
     if summary := os.getenv("GITHUB_STEP_SUMMARY"):
         with Path(summary).open("a") as out:
             for row in rows:
-                print(
-                    f"- `{row['case']}` — {row['outcome']} ({row['seconds']} s)",
-                    file=out,
-                )
-    return int(any(row["outcome"] != "passed" for row in rows))
+                line = f"- `{row['case']}` — {row['outcome']} ({row['seconds']} s)"
+                if isinstance(missing := row.get("missing"), list):
+                    line += " · missing " + ", ".join(f"`{name}`" for name in missing)
+                print(line, file=out)
+    return int(any(row["outcome"] not in ("passed", "skipped") for row in rows))

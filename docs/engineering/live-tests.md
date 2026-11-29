@@ -27,7 +27,9 @@ The full command attempts every hosted network case once and returns failure if 
 | `holidays.brasilapi` | One holiday list for 2024 containing Christmas | Public |
 | `notifications.ntfy` | Schedule one synthetic message five minutes ahead and cancel its unique sequence, including after a failed acknowledgement | `XUPON_LIVE_NTFY_TOPIC` on ntfy.sh, starting with `xupon-live-` plus 8–64 letters, digits, underscores or hyphens |
 
-Use a dedicated ntfy topic without household subscribers. If cancellation fails after remote acceptance, the synthetic message can arrive. Speech uploads use only the repository's synthetic PCM. Paid services may charge for these requests. Configure budgets or quotas with the providers. Neither the runner nor the CI matrix retries failed cases.
+Use a dedicated ntfy topic without household subscribers. If cancellation fails after remote acceptance, the synthetic message can arrive. Speech uploads use only the repository's synthetic PCM. Paid services may charge for these requests. Configure budgets or quotas with the providers.
+
+The read-only Open-Meteo probe retries once after three seconds on a network error, timeout, rate limit or transient server error. A failed retry or invalid forecast fails the check. All other network probes make one attempt.
 
 The deterministic offline tests still cover malformed replies, timeouts, cancellation, duplicate actions and simulated devices. Real API assertions check observable meaning and format. Model wording and current weather can vary. [Offline test selection](testing.md)
 
@@ -46,7 +48,7 @@ make test-live CASE=research.searxng
 
 ## GitHub configuration
 
-The [live workflow](../../.github/workflows/live.yml) runs on every push to main, including merges. Each network case has an independent job. One provider failure leaves the others running. Fork pull requests and local hooks use the offline tests. A red live run reports the state of an already landed revision.
+The [live workflow](../../.github/workflows/live.yml) checks providers on every push to main, including merges. Each network case has an independent job, so one provider failure leaves the others running. Pull requests from branches in the same repository also run public probes when they change the live workflow or runner. Fork pull requests and local hooks use the offline tests. Only pushes to main can run cases that require repository credentials.
 
 Configure the following under **Settings → Secrets and variables → Actions** in your repository.
 
@@ -58,7 +60,9 @@ Configure the following under **Settings → Secrets and variables → Actions**
 
 Enable Speech-to-Text and Vertex AI on the test project. Give the service account access to streaming recognition and model inference. Grant the federated GitHub identity the right to impersonate that service account. Restrict the cloud trust condition to your repository and `refs/heads/main`. Only Google cases request the GitHub ID token. [Google authentication action](https://github.com/google-github-actions/auth)
 
-Each runner writes `logs/tests/live/<run>/summary.json` with selector, stage, elapsed seconds, outcome and reproduction command. The child returns a fixed exit code. Provider messages, response bodies, tokens, private IDs, audio and transcripts stay out of the report. Hosted runs publish the report for seven days. Installation or identity federation failures are marked as `ci_setup` when the checkout is available. Inspect the failed GitHub setup step to locate the prerequisite. A configuration failure is a failed check. Run the listed command with the required inputs to obtain provider evidence.
+Hosted preflight reports a case as `skipped` when any of its required repository settings are missing. Its GitHub summary and artifact list the names of those settings. Public probes and configured cases run automatically. Installation, identity federation and configured probe failures fail the workflow. Local commands require the listed inputs and fail if any are missing.
+
+Each runner writes `logs/tests/live/<run>/summary.json` with selector, stage, elapsed seconds, outcome and reproduction command. The child returns a fixed exit code. Provider messages, response bodies, tokens, private IDs, audio and transcripts stay out of the report. Hosted runs publish the report for seven days. Installation or identity federation failures are marked as `ci_setup` when the checkout is available. Inspect the failed GitHub setup step to locate the prerequisite. Run the listed command with the required inputs to obtain provider evidence.
 
 ## Local synthesis contract
 

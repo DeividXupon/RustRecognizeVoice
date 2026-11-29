@@ -77,7 +77,8 @@ CASES = (
     ),
     Probe("llm.gemini", "services", "write", "google", GOOGLE, 50),
     Probe("llm.kilo", "services", "write_kilo", "public", (), 50),
-    Probe("weather.open_meteo", "services", "forecast", "public", (), 40),
+    # Two adapter deadlines of 20 seconds, a retry delay and process startup.
+    Probe("weather.open_meteo", "services", "forecast", "public", (), 50),
     Probe("holidays.brasilapi", "services", "holidays", "public", (), 30),
     Probe("research.ddgs", "direct_search", "ddgs", "public", (), 25, local_only=True),
     Probe(

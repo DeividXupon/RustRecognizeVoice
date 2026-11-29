@@ -2,11 +2,18 @@ name: Live providers
 on:
   push:
     branches: [main]
+  pull_request:
+    branches: [main]
+    paths:
+      - '.github/workflows/live*.yml'
+      - 'scripts/live.py'
+      - 'scripts/livekit/**'
 permissions:
   contents: read
 
 jobs:
   catalog:
+    if: github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
     outputs:
       google: ${{ steps.matrix.outputs.google }}
@@ -18,12 +25,15 @@ jobs:
       - id: matrix
         run: |
           python3 scripts/live.py matrix > "$RUNNER_TEMP/live.json"
-          for group in google other; do
-            cases=$(jq -c --arg group "$group" '{include: [.include[] | select((.account == "google") == ($group == "google"))]}' "$RUNNER_TEMP/live.json")
-            echo "$group=$cases" >> "$GITHUB_OUTPUT"
-          done
+          google=$(jq -c '{include: [.include[] | select(.account == "google")]}' "$RUNNER_TEMP/live.json")
+          other=$(jq -c --arg event "$GITHUB_EVENT_NAME" \
+            '{include: [.include[] | select(.account == "public" or ($event == "push" and .account != "google"))]}' \
+            "$RUNNER_TEMP/live.json")
+          echo "google=$google" >> "$GITHUB_OUTPUT"
+          echo "other=$other" >> "$GITHUB_OUTPUT"
 
   google:
+    if: github.event_name == 'push'
     needs: catalog
     strategy:
       fail-fast: false
@@ -46,7 +56,7 @@ jobs:
       selector: ${{ matrix.case }}
       account: ${{ matrix.account }}
     secrets:
-      eleven_key: ${{ matrix.account == 'elevenlabs' && secrets.XUPON_LIVE_ELEVENLABS_KEY || '' }}
-      voice_id: ${{ matrix.case == 'tts.elevenlabs' && secrets.XUPON_LIVE_VOICE_ID || '' }}
-      speaker_id: ${{ matrix.case == 'speaker_identification.elevenlabs' && secrets.XUPON_LIVE_SPEAKER_ID || '' }}
-      topic: ${{ matrix.account == 'ntfy' && secrets.XUPON_LIVE_NTFY_TOPIC || '' }}
+      eleven_key: ${{ github.event_name == 'push' && matrix.account == 'elevenlabs' && secrets.XUPON_LIVE_ELEVENLABS_KEY || '' }}
+      voice_id: ${{ github.event_name == 'push' && matrix.case == 'tts.elevenlabs' && secrets.XUPON_LIVE_VOICE_ID || '' }}
+      speaker_id: ${{ github.event_name == 'push' && matrix.case == 'speaker_identification.elevenlabs' && secrets.XUPON_LIVE_SPEAKER_ID || '' }}
+      topic: ${{ github.event_name == 'push' && matrix.account == 'ntfy' && secrets.XUPON_LIVE_NTFY_TOPIC || '' }}
