@@ -2,6 +2,7 @@
 @import './theme.css';
 @import './dashboard.css';
 @import './services.css';
+@import './turn-performance.css';
 @source './';
 
 @font-face {

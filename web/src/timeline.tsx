@@ -7,6 +7,7 @@ import { label, timestamp, type ActivityData, type Labels, type TurnDetails } fr
 import { Citations, Logs, Pages, QueryState, RecordsTable, Status, TimeValue, turnLink, useQuery } from './observe'
 
 import { ProviderCalls } from './provider-calls'
+import { TurnPerformance } from './turn-performance'
 
 const kinds = ['run', 'turn', 'log', 'provider', 'tool', 'wake', 'device', 'settings']
 type Filters = { days: string; kind: string; component: string; status: string }
@@ -81,29 +82,10 @@ export function TurnView({ id, t, zone }: { id: string; t: Labels; zone?: string
   if (!data) return (
     <div className="stack"><a className="record-link" href="#timeline"><ArrowLeft size={15} /> {t.timeline}</a><QueryState error={error} refresh={refresh} t={t} /></div>
   )
-  const marks = Object.entries(data.turn.marks_ms).sort((a, b) => a[1] - b[1])
-  const maximum = Math.max(1, ...marks.map(([, value]) => value))
   return (
     <div className="stack">
       <a className="record-link" href="#timeline"><ArrowLeft size={15} /> {t.timeline}</a>
-      <Card>
-        <CardHeader><CardTitle>{t.turnNumber} {data.turn.worker_turn_id}</CardTitle>
-          <CardDescription>{timestamp(data.turn.started_at, zone)} · {label(t, data.turn.trigger)}</CardDescription>
-        </CardHeader>
-        <CardContent className="turn-summary">
-          <Status value={data.turn.outcome} t={t} />
-          <span>{t.latency} <strong><TimeValue ms={data.turn.response_latency_ms} /></strong></span>
-          {data.wake.map((wake) => <span key={wake.detector}>
-            {t.detector} <strong>{wake.detector}</strong> · {t.score} {wake.score?.toFixed(6) ?? t.none} · {t.threshold} {wake.threshold?.toFixed(6) ?? t.none}
-          </span>)}
-        </CardContent>
-        {marks.length > 0 && <CardContent><ol className="stages">
-          {marks.map(([name, value]) => <li key={name}><span>{label(t, name)}</span>
-            <progress max={maximum} value={value} aria-label={label(t, name)} />
-            <TimeValue ms={value} />
-          </li>)}
-        </ol></CardContent>}
-      </Card>
+      <TurnPerformance key={id} data={data} t={t} zone={zone} />
       {data.tools.length > 0 && <Card>
         <CardHeader><CardTitle>{t.toolsTitle}</CardTitle></CardHeader>
         <RecordsTable columns={[t.toolName, t.result, t.elapsed]}>

@@ -84,6 +84,13 @@ class DashboardJourney(TerminalJourney):
             self.assertIn(b"Provedor de inten", request("/app.js")[1])
             self.assertIn(b"UncloseAI (Parakeet V3)", request("/app.js")[1])
             self.assertIn(b"CAM++ INT8", request("/app.js")[1])
+            app_script = request("/app.js")[1]
+            self.assertIn(b"Interaction flowchart", app_script)
+            flow_bundle = re.search(rb"assets/turn-flow-[\w-]+\.js", app_script)
+            assert flow_bundle is not None
+            flow_status, flow_script = request("/" + flow_bundle.group().decode())
+            self.assertEqual(flow_status, 200)
+            self.assertIn(b"data-flow-node", flow_script)
             self.assertIn(b"200 requests per hour per IP", request("/app.js")[1])
             self.assertEqual(data["values"]["searxng_url"], "")
             self.assertEqual(data["values"]["conversation_initial_minutes"], "15")

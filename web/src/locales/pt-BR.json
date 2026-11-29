@@ -1,4 +1,5 @@
 {
+  "locale": "pt-BR",
   "activity": "Atividade",
   "services": "Voz e serviços",
   "voiceInput": "Entrada de voz",
@@ -174,6 +175,27 @@
   "previous": "Anterior",
   "next": "Próxima",
   "turnNumber": "Interação",
+  "flowTitle": "Fluxograma da interação",
+  "flowHint": "Selecione uma etapa para ver seus eventos e chamadas aos serviços.",
+  "flowZoomIn": "Aproximar",
+  "flowZoomOut": "Afastar",
+  "flowFit": "Enquadrar fluxograma",
+  "flowRoute": "Rota escolhida",
+  "flowPhases": {
+    "capture": "Entrada de áudio",
+    "transcription": "Transcrição",
+    "speaker": "Identificar locutor",
+    "routing": "Decidir o que fazer",
+    "tool": "Ferramentas",
+    "writer": "Redigir resposta",
+    "waiting": "Áudio de espera",
+    "synthesis": "Síntese de voz",
+    "playback": "Reprodução"
+  },
+  "timelineStages": "Cronologia da interação",
+  "timelineStagesHint": "Os tempos são contados desde o início da captura. O trecho destacado de cada barra mostra o intervalo desde a etapa anterior.",
+  "timelineInterval": "Intervalo",
+  "timelineTotal": "Tempo total registrado",
   "turnDetails": "Detalhes da interação",
   "latency": "Tempo até a resposta",
   "detector": "Detector",
@@ -321,7 +343,11 @@
     "worker_notice": "O processo de voz informou um problema.",
     "worker_started": "O processo de voz iniciou.",
     "worker_ready": "O processo de voz está pronto.",
-    "worker_stopped": "O processo de voz encerrou."
+    "worker_stopped": "O processo de voz encerrou.",
+    "routing_started": "Início do roteamento",
+    "routing_finished": "Fim do roteamento",
+    "preset_started": "Início do áudio de espera",
+    "preset_drained": "Fim do áudio de espera"
   },
   "kiloRemoveKey": "Remover chave salva",
   "kiloKeyRemovalPending": "A chave será removida quando você salvar."

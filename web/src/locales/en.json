@@ -1,4 +1,5 @@
 {
+  "locale": "en",
   "activity": "Activity",
   "services": "Voice & services",
   "voiceInput": "Voice input",
@@ -174,6 +175,27 @@
   "previous": "Previous",
   "next": "Next",
   "turnNumber": "Turn",
+  "flowTitle": "Interaction flowchart",
+  "flowHint": "Select a stage to inspect its events and service calls.",
+  "flowZoomIn": "Zoom in",
+  "flowZoomOut": "Zoom out",
+  "flowFit": "Fit flowchart",
+  "flowRoute": "Selected route",
+  "flowPhases": {
+    "capture": "Audio input",
+    "transcription": "Transcription",
+    "speaker": "Speaker ID",
+    "routing": "Intent decision",
+    "tool": "Tools",
+    "writer": "Write reply",
+    "waiting": "Waiting audio",
+    "synthesis": "Speech synthesis",
+    "playback": "Playback"
+  },
+  "timelineStages": "Interaction timeline",
+  "timelineStagesHint": "Times are measured from the start of capture. The highlighted part of each bar shows the interval since the previous milestone.",
+  "timelineInterval": "Interval",
+  "timelineTotal": "Total recorded time",
   "turnDetails": "Turn details",
   "latency": "Response latency",
   "detector": "Detector",
@@ -321,7 +343,11 @@
     "worker_notice": "The voice process reported a problem.",
     "worker_started": "Voice process started.",
     "worker_ready": "Voice process is ready.",
-    "worker_stopped": "Voice process stopped."
+    "worker_stopped": "Voice process stopped.",
+    "routing_started": "Intent routing started",
+    "routing_finished": "Intent routing finished",
+    "preset_started": "Waiting audio started",
+    "preset_drained": "Waiting audio finished"
   },
   "kiloRemoveKey": "Remove saved key",
   "kiloKeyRemovalPending": "The key will be removed when you save."
