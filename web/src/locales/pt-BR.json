@@ -35,7 +35,8 @@
     "decide": "Selecionar ação",
     "schedule": "Agendar notificação",
     "schedule_test": "Testar notificações",
-    "cancel": "Cancelar notificação"
+    "cancel": "Cancelar notificação",
+    "recover_transcript": "Tentar corrigir a transcrição"
   },
   "providerReasons": {
     "http_error": "O serviço retornou um erro HTTP.",
@@ -347,7 +348,8 @@
     "routing_started": "Início do roteamento",
     "routing_finished": "Fim do roteamento",
     "preset_started": "Início do áudio de espera",
-    "preset_drained": "Fim do áudio de espera"
+    "preset_drained": "Fim do áudio de espera",
+    "routing_transcript_recovered": "A correção da transcrição permitiu interpretar o pedido."
   },
   "kiloRemoveKey": "Remover chave salva",
   "kiloKeyRemovalPending": "A chave será removida quando você salvar."

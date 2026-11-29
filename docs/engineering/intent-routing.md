@@ -12,6 +12,12 @@ When the route is `needs_context`, a second classification can also receive a se
 
 Streaming and legacy use the same coordinator. The writer receives writing history, eligible preferences for the verified speaker and the result needed for the current reply. A private interview handles passphrases before general routing. The writer has no function declarations. [Reply composition](../../backend/xupon/conversation/routing/replies.py) · [Identity tests](../../tests/backend/routing/integration/test_routed_identity.py) · [Wire-level separation tests](../../tests/backend/routing/integration/test_routed_replies.py)
 
+### Recover unclear transcription
+
+Before a generic clarification, the active intent model can propose up to two small corrections to a nonempty transcript. It receives the speaker's eligible recent records and session summary. It returns the edits and a route decision together. Xupon checks that each edit replaces a unique, similar word span, preserves numbers and negations, and that the resulting steps quote the corrected wording. The original transcript remains visible in the dashboard.
+
+Recovery runs once under the same turn lease, with an eight-second budget for the correction and any tool selection. Conversation, weather and public research can proceed with a complete, validated plan. Requests with unavailable, incomplete or state-changing plans follow the original clarification. Specific questions for missing tool arguments and provider failures keep their existing responses. [Recovery validation](../../backend/xupon/conversation/routing/recovery.py)
+
 ## Web search queries
 
 For public web research, the router builds a concise query and copies the relevant names, identifiers, numbers, places and time constraints verbatim. Xupon checks the copied terms against the part of the request being researched and includes them in the query. The router can resolve a public referent from its recent records or session summary, such as the name of a game discussed earlier. The search engine receives the resulting public query. The writing history stays with the writer.

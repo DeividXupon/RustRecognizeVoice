@@ -15,7 +15,12 @@ from xupon.conversation.routing.contracts import (
     SUMMARY_FIELD,
     validate_steps,
 )
-from xupon.conversation.routing.state import Lease, RoutingState
+from xupon.conversation.routing.recovery import (
+    READ_ONLY_PATHS,
+    TranscriptRecoveryRouter,
+    can_recover,
+)
+from xupon.conversation.routing.state import Lease, Pending, RoutingState
 from xupon.conversation.routing.steps import (
     LocalTool,
     Prepared,
@@ -25,6 +30,8 @@ from xupon.conversation.routing.steps import (
 from xupon.conversation.tools import ToolCall
 from xupon.features.people.workflow import NOTIFICATION_FUNCTION, PeopleTurn
 from xupon.storage import telemetry
+
+RECOVERY_TIMEOUT_SECONDS = 8
 
 
 def ensure_available(steps: tuple[RouteStep, ...], paths: tuple[str, ...]) -> None:
@@ -43,6 +50,25 @@ def ensure_available(steps: tuple[RouteStep, ...], paths: tuple[str, ...]) -> No
         raise RoutingError("A pending branch is unavailable")
 
 
+def append_pending_tail(
+    steps: tuple[RouteStep, ...],
+    context: RouteContext,
+    pending: Pending | None,
+    owner: str,
+) -> tuple[RouteStep, ...]:
+    """Keep unstarted work with an explicit answer from the owner of a pending slot."""
+    if (
+        context
+        and pending
+        and len(steps) == 1
+        and steps[0].resumes_pending
+        and (not pending.owner or pending.owner == owner)
+        and pending.record.get("path") in (steps[0].path, "clarify")
+    ):
+        return (*steps, *pending.tail)
+    return steps
+
+
 async def plan_turn(
     router: IntentRouter,
     state: RoutingState,
@@ -53,7 +79,7 @@ async def plan_turn(
     owner: str,
     people: PeopleTurn | None,
 ) -> tuple[list[Prepared], tuple[RouteStep, ...]]:
-    """Resolve pending slots and classify new intents using only eligible compact context."""
+    """Prepare new intents and pending slots without consuming them before execution."""
     context: RouteContext = state.context(owner)
     steps = validate_steps(text, await router.classify(text, paths, context), paths)
     if not lease.active:
@@ -79,12 +105,10 @@ async def plan_turn(
             )
             ensure_available(rest, paths)
             if not rest:
-                state.take_pending(lease)
                 return [Prepared(step, 0, continuation)], (step,)
             cached = pending.prepared if pending else ()
             plan = cached or await prepare(router, rest, (), extensions)
             ready = [replace(item, index=i + 1) for i, item in enumerate(plan)]
-            state.take_pending(lease)
             return [Prepared(step, 0, continuation), *ready], (step, *rest)
     if short_reply:
         # Receipt questions originate in the notification workflow. Ownership and
@@ -120,7 +144,6 @@ async def plan_turn(
         ready = await prepare(router, pending.tail, (), extensions)
         for item in ready:
             item.index += 1
-        state.take_pending(lease)
         return [Prepared(step, 0, call), *ready], (step, *pending.tail)
     if steps[0].path == "needs_context":
         if identity and state.limit:
@@ -147,23 +170,62 @@ async def plan_turn(
             raise RoutingError("The referent is unresolved")
     if not lease.active:
         raise asyncio.CancelledError
-    pending = state.current_pending(lease)
-    if (
-        context
-        and pending
-        and steps[0].resumes_pending
-        and (not pending.owner or pending.owner == owner)
-        and (
-            steps[0].path == pending.record["path"]
-            or pending.record["path"] == "clarify"
-        )
-        and len(steps) == 1
-    ):
-        # Earlier successful steps are deliberately absent. Only unstarted work
-        # following the pending question may follow its answer.
-        steps = (*steps, *pending.tail)
+    steps = append_pending_tail(steps, context, state.current_pending(lease), owner)
     # Capability settings may change while a clarification is pending.
     ensure_available(steps, paths)
     ready = await prepare(router, steps, context, extensions, pending_identity=identity)
-    state.take_pending(lease)
+    return ready, steps
+
+
+async def recover_turn(
+    router: IntentRouter,
+    state: RoutingState,
+    extensions: Mapping[str, LocalTool],
+    text: str,
+    paths: tuple[str, ...],
+    lease: Lease,
+    owner: str,
+) -> tuple[list[Prepared], tuple[RouteStep, ...]] | None:
+    """Try one grounded repair before dispatch and accept only a complete read-only plan."""
+    if not can_recover(text) or not isinstance(router, TranscriptRecoveryRouter):
+        return None
+    context: RouteContext = state.context(owner)
+    if summary := state.session_summary(lease, owner):
+        context = (*context, {SUMMARY_FIELD: summary})
+    if not lease.active:
+        raise asyncio.CancelledError
+    try:
+        async with asyncio.timeout(RECOVERY_TIMEOUT_SECONDS):
+            candidate = await router.recover_transcript(text, paths, context)
+            if not lease.active:
+                raise asyncio.CancelledError
+            if candidate is None:
+                return None
+            steps = validate_steps(candidate.text, candidate.steps, paths)
+            steps = append_pending_tail(
+                steps, context, state.current_pending(lease), owner
+            )
+            if any(
+                step.path not in READ_ONLY_PATHS or step.path in extensions
+                for step in steps
+            ):
+                return None
+            ensure_available(steps, paths)
+            ready = await prepare(router, steps, context, extensions)
+            if not lease.active:
+                raise asyncio.CancelledError
+            if any(item.missing for item in ready):
+                return None
+    except Exception:
+        # Optional recovery leaves the original clarification available on failure.
+        if not lease.active:
+            raise asyncio.CancelledError
+        return None
+    telemetry.log(
+        "routing",
+        "info",
+        "routing_transcript_recovered",
+        "Transcript repaired before routing.",
+        telemetry.turn.get(),
+    )
     return ready, steps

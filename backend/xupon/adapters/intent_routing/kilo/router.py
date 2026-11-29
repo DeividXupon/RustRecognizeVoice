@@ -30,6 +30,11 @@ from xupon.conversation.routing.decisions import (
     selection_request,
     tool_decision,
 )
+from xupon.conversation.routing.recovery import (
+    TranscriptRecovery,
+    read_recovery,
+    recovery_request,
+)
 from xupon.conversation.tools import ToolCall
 from xupon.storage.provider_details import ProviderFailure
 from xupon.storage.spans import provider_attempt
@@ -118,6 +123,26 @@ class KiloIntentRouter:
             raise RoutingError("Incomplete Kilo routing candidate")
         return reply, token_usage(data.get("usage"))
 
+    async def _structured(
+        self,
+        instruction: str,
+        schema: dict[str, object],
+        name: str,
+        text: str,
+        context: RouteContext,
+    ) -> tuple[str, dict[str, int]]:
+        """Return one complete JSON message with no native function call."""
+        payload = self._request(instruction, text, context)
+        payload["response_format"] = {
+            "type": "json_schema",
+            "json_schema": {"name": name, "schema": schema},
+        }
+        reply, usage = await self._complete(payload, "stop")
+        encoded = reply.get("content")
+        if reply.get("tool_calls") or not isinstance(encoded, str):
+            raise RoutingError("Expected a structured route decision")
+        return encoded, usage
+
     async def classify(
         self, text: str, routes: Sequence[str], context: RouteContext = ()
     ) -> tuple[RouteStep, ...]:
@@ -126,15 +151,9 @@ class KiloIntentRouter:
             "kilo", "routing", self.model, operation="classify"
         ) as diagnostics:
             instruction, schema = classification_request(routes)
-            payload = self._request(instruction, text, context)
-            payload["response_format"] = {
-                "type": "json_schema",
-                "json_schema": {"name": "route_decision", "schema": schema},
-            }
-            reply, usage = await self._complete(payload, "stop")
-            encoded = reply.get("content")
-            if reply.get("tool_calls") or not isinstance(encoded, str):
-                raise RoutingError("Expected a structured route decision")
+            encoded, usage = await self._structured(
+                instruction, schema, "route_decision", text, context
+            )
             steps = route_decision(encoded, schema, text, routes, context)
             diagnostics["response"] = completion_diagnostic(
                 "stop",
@@ -142,6 +161,25 @@ class KiloIntentRouter:
                 {"content": {"steps": [{"path": step.path} for step in steps]}},
             )
             return steps
+
+    async def recover_transcript(
+        self, text: str, routes: Sequence[str], context: RouteContext = ()
+    ) -> TranscriptRecovery | None:
+        """Request one minimal correction and classify the repaired request together."""
+        with provider_attempt(
+            "kilo", "routing", self.model, operation="recover_transcript"
+        ) as diagnostics:
+            instruction, schema = recovery_request(routes)
+            encoded, usage = await self._structured(
+                instruction, schema, "transcript_recovery", text, context
+            )
+            recovery = read_recovery(encoded, text, routes, context)
+            diagnostics["response"] = completion_diagnostic(
+                "stop",
+                usage,
+                {"content": {"correction_proposed": recovery is not None}},
+            )
+            return recovery
 
     async def select(
         self,

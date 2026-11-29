@@ -35,7 +35,8 @@
     "decide": "Choose action",
     "schedule": "Schedule notification",
     "schedule_test": "Test notifications",
-    "cancel": "Cancel notification"
+    "cancel": "Cancel notification",
+    "recover_transcript": "Recover transcription"
   },
   "providerReasons": {
     "http_error": "The service returned an HTTP error.",
@@ -347,7 +348,8 @@
     "routing_started": "Intent routing started",
     "routing_finished": "Intent routing finished",
     "preset_started": "Waiting audio started",
-    "preset_drained": "Waiting audio finished"
+    "preset_drained": "Waiting audio finished",
+    "routing_transcript_recovered": "A transcription correction restored the intent."
   },
   "kiloRemoveKey": "Remove saved key",
   "kiloKeyRemovalPending": "The key will be removed when you save."

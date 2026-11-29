@@ -18,7 +18,11 @@ from xupon.conversation.routing.contracts import (
     RoutingError,
 )
 from xupon.conversation.routing.execution import StreamItem, Writer, execute
-from xupon.conversation.routing.planning import ensure_available, plan_turn
+from xupon.conversation.routing.planning import (
+    ensure_available,
+    plan_turn,
+    recover_turn,
+)
 from xupon.conversation.routing.state import Pending, RoutingState
 from xupon.conversation.routing.steps import (
     LocalTool as LocalTool,
@@ -133,13 +137,12 @@ class RouteCoordinator:
                 on_intent(value)
 
         try:
-            if clarify:
-                intent("clarify")
-                yield spoken("clarify")
-                return
+            private: Prepared | None = None
+            prepared: list[Prepared] = []
+            steps: tuple[RouteStep, ...] = ()
             try:
-                steps: tuple[RouteStep, ...]
-                private = private_request(text, people)
+                if not clarify:
+                    private = private_request(text, people)
                 if private:
                     if private.step.path not in paths:
                         raise RoutingError("Unavailable private continuation")
@@ -155,7 +158,7 @@ class RouteCoordinator:
                     )
                     ensure_available(suffix, paths)
                     prepared, steps = [private], (private.step, *suffix)
-                else:
+                elif not clarify:
                     prepared, steps = await plan_turn(
                         self.router,
                         self.state,
@@ -172,10 +175,30 @@ class RouteCoordinator:
                 intent("clarify")
                 yield spoken("registration_alone")
                 return
+            except RoutingError:
+                prepared, steps = [], ()
             except Exception:
                 intent("clarify")
                 yield spoken("clarify")
                 return
+            if (
+                private is None
+                and (people is None or people.authorized_call is None)
+                and (not prepared or prepared[0].step.path == "clarify")
+            ):
+                recovered = await recover_turn(
+                    self.router, self.state, self.extensions, text, paths, lease, owner
+                )
+                if recovered is not None:
+                    prepared, steps = recovered
+            if not lease.active:
+                raise asyncio.CancelledError
+            if not prepared:
+                intent("clarify")
+                yield spoken("clarify")
+                return
+            if private is None:
+                self.state.take_pending(lease)
             for item in prepared:
                 if not lease.active:
                     raise asyncio.CancelledError

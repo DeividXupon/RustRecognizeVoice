@@ -17,6 +17,11 @@ from xupon.conversation.routing.decisions import (
     selection_request,
     tool_decision,
 )
+from xupon.conversation.routing.recovery import (
+    TranscriptRecovery,
+    read_recovery,
+    recovery_request,
+)
 from xupon.conversation.tools import ToolCall
 from xupon.storage.spans import measure
 
@@ -48,12 +53,14 @@ class GeminiIntentRouter:
             },
         }
 
-    @measure("gemini", "routing")
-    async def classify(
-        self, text: str, routes: Sequence[str], context: RouteContext = ()
-    ) -> tuple[RouteStep, ...]:
-        """Validate the structured classification and return ordered steps within the offered paths."""
-        instruction, schema = classification_request(routes)
+    async def _structured(
+        self,
+        instruction: str,
+        schema: dict[str, object],
+        text: str,
+        context: RouteContext,
+    ) -> str:
+        """Return the structured response text and reject unexpected tool calls."""
         payload = self._request(instruction, text, context)
         payload["generationConfig"] = {
             "candidateCount": 1,
@@ -68,8 +75,25 @@ class GeminiIntentRouter:
             for part in parts
         ):
             raise RoutingError("Expected a structured route decision")
-        encoded = "".join(str(part["text"]) for part in parts)
+        return "".join(str(part["text"]) for part in parts)
+
+    @measure("gemini", "routing")
+    async def classify(
+        self, text: str, routes: Sequence[str], context: RouteContext = ()
+    ) -> tuple[RouteStep, ...]:
+        """Validate the structured classification and return ordered steps within the offered paths."""
+        instruction, schema = classification_request(routes)
+        encoded = await self._structured(instruction, schema, text, context)
         return route_decision(encoded, schema, text, routes, context)
+
+    @measure("gemini", "routing")
+    async def recover_transcript(
+        self, text: str, routes: Sequence[str], context: RouteContext = ()
+    ) -> TranscriptRecovery | None:
+        """Request one minimal correction and classify the repaired request together."""
+        instruction, schema = recovery_request(routes)
+        encoded = await self._structured(instruction, schema, text, context)
+        return read_recovery(encoded, text, routes, context)
 
     @measure("gemini", "routing")
     async def select(

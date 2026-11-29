@@ -182,6 +182,17 @@ def route_decision(
         value: object = json.loads(encoded)
     except ValueError as error:
         raise RoutingError("Invalid intent JSON") from error
+    return validate_route_decision(value, schema, text, routes, context)
+
+
+def validate_route_decision(
+    value: object,
+    schema: dict[str, object],
+    text: str,
+    routes: Sequence[str],
+    context: RouteContext,
+) -> tuple[RouteStep, ...]:
+    """Validate a decoded decision with the same evidence used for classification."""
     if not isinstance(value, dict) or not isinstance(items := value.get("steps"), list):
         raise RoutingError("Invalid route decision structure")
     notes = [
