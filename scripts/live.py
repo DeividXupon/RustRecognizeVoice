@@ -7,10 +7,48 @@ import os
 import sys
 import time
 
-from livekit.catalog import CASES
+from livekit.catalog import CASES, Probe
 from livekit.checks import Outcome
 from livekit.hardware import HARDWARE, hardware
 from livekit.runner import child, invoke, record, report
+
+
+def ci_preflight(case: Probe) -> int:
+    """Enable a hosted probe when its repository inputs are available."""
+    hosted_names = {
+        "GOOGLE_CLOUD_PROJECT": "XUPON_LIVE_GOOGLE_PROJECT",
+        "ELEVENLABS_API_KEY": "XUPON_LIVE_ELEVENLABS_KEY",
+        "XUPON_TTS_VOICE_ID": "XUPON_LIVE_VOICE_ID",
+    }
+    required = case.required
+    if case.account == "google":
+        # The auth action creates ADC after preflight.
+        required = (
+            "GOOGLE_CLOUD_PROJECT",
+            "XUPON_LIVE_GOOGLE_WIF_PROVIDER",
+            "XUPON_LIVE_GOOGLE_SERVICE_ACCOUNT",
+        )
+    missing = [
+        hosted_names.get(name, name)
+        for name in required
+        if not os.getenv(name, "").strip()
+    ]
+    with open(os.environ["GITHUB_OUTPUT"], "a") as out:
+        print(f"ready={'false' if missing else 'true'}", file=out)
+    if not missing:
+        return 0
+
+    rows: list[dict[str, object]] = []
+    record(
+        rows,
+        case.key,
+        time.monotonic(),
+        "skipped",
+        "ci_setup",
+        f"make test-live CASE={case.key}",
+        missing=missing,
+    )
+    return report(rows)
 
 
 def main() -> int:
@@ -18,7 +56,15 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
         "action",
-        choices=("list", "network", "hardware", "matrix", "worker", "setup-failure"),
+        choices=(
+            "list",
+            "network",
+            "hardware",
+            "matrix",
+            "worker",
+            "ci-preflight",
+            "setup-failure",
+        ),
     )
     parser.add_argument("selector", nargs="?", default=os.getenv("CASE", ""))
     args = parser.parse_args()
@@ -51,16 +97,21 @@ def main() -> int:
             print(f"make test-hardware CASE={key}  {trial.hint}\n  {desc}\n  {source}")
         return 0
     rows: list[dict[str, object]] = []
-    if args.action == "setup-failure":
-        if args.selector not in {case.key for case in CASES}:
-            parser.error("Unknown network selector")
+    if args.action in {"ci-preflight", "setup-failure"}:
+        case = next(
+            (c for c in CASES if c.key == args.selector and not c.local_only), None
+        )
+        if case is None:
+            parser.error("Unknown hosted network selector")
+        if args.action == "ci-preflight":
+            return ci_preflight(case)
         record(
             rows,
-            args.selector,
+            case.key,
             time.monotonic(),
             Outcome.configuration,
             "ci_setup",
-            f"make test-live CASE={args.selector}",
+            f"make test-live CASE={case.key}",
         )
     elif args.action == "hardware":
         start = time.monotonic()

@@ -72,6 +72,77 @@ class LiveProviderTests(unittest.TestCase):
             self.assertEqual(invoke(CASES[0]), (Outcome.configuration, "setup"))
             popen.assert_not_called()
 
+    def test_hosted_preflight_reports_missing_configuration(self) -> None:
+        """Given a hosted case with incomplete configuration,
+        When the workflow checks its prerequisites,
+        Then it marks the case skipped, names only missing inputs and exits successfully.
+        Source: docs/engineering/live-tests.md#github-configuration
+        """
+        from live import main
+
+        with (
+            tempfile.TemporaryDirectory() as temp,
+            patch("livekit.runner.ROOT", Path(temp)),
+            patch("sys.argv", ["live.py", "ci-preflight", "stt.google"]),
+            patch.dict(
+                "os.environ",
+                {
+                    "GITHUB_OUTPUT": str(Path(temp) / "output"),
+                    "GITHUB_STEP_SUMMARY": str(Path(temp) / "job-summary"),
+                    "GOOGLE_CLOUD_PROJECT": "test-project",
+                    "XUPON_LIVE_GOOGLE_WIF_PROVIDER": "private-provider",
+                },
+                clear=True,
+            ),
+        ):
+            self.assertEqual(main(), 0)
+            self.assertEqual((Path(temp) / "output").read_text(), "ready=false\n")
+            raw = next(Path(temp).rglob("summary.json")).read_text()
+            case = json.loads(raw)["cases"][0]
+            self.assertEqual(case["outcome"], "skipped")
+            self.assertEqual(case["stage"], "ci_setup")
+            self.assertEqual(case["missing"], ["XUPON_LIVE_GOOGLE_SERVICE_ACCOUNT"])
+            self.assertNotIn("private-provider", raw)
+            summary = (Path(temp) / "job-summary").read_text()
+            self.assertIn("skipped", summary)
+            self.assertIn("`XUPON_LIVE_GOOGLE_SERVICE_ACCOUNT`", summary)
+            self.assertNotIn("private-provider", summary)
+
+    def test_hosted_preflight_accepts_public_and_configured_cases(self) -> None:
+        """Given a public probe or one with its own prerequisites supplied,
+        When the workflow checks its prerequisites,
+        Then it enables the job without writing an outcome before the probe runs.
+        Source: docs/engineering/live-tests.md#github-configuration
+        """
+        from live import main
+
+        for selector, inputs in (
+            ("weather.open_meteo", {}),
+            ("stt.elevenlabs", {"ELEVENLABS_API_KEY": "test-key"}),
+            (
+                "stt.google",
+                {
+                    "GOOGLE_CLOUD_PROJECT": "test-project",
+                    "XUPON_LIVE_GOOGLE_WIF_PROVIDER": "test-provider",
+                    "XUPON_LIVE_GOOGLE_SERVICE_ACCOUNT": "test-account",
+                },
+            ),
+        ):
+            with (
+                self.subTest(selector=selector),
+                tempfile.TemporaryDirectory() as temp,
+                patch("livekit.runner.ROOT", Path(temp)),
+                patch("sys.argv", ["live.py", "ci-preflight", selector]),
+                patch.dict(
+                    "os.environ",
+                    {**inputs, "GITHUB_OUTPUT": str(Path(temp) / "output")},
+                    clear=True,
+                ),
+            ):
+                self.assertEqual(main(), 0)
+                self.assertEqual((Path(temp) / "output").read_text(), "ready=true\n")
+                self.assertFalse(list(Path(temp).rglob("summary.json")))
+
     def test_hardware_requires_a_target(self) -> None:
         """Given a microphone case with no selected input device,
         When an operator requests it,
