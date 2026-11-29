@@ -8,6 +8,7 @@ from ddgs.exceptions import DDGSException
 from xupon.bootstrap.regional import message, regional
 from xupon.features.research.direct import RESULT_LIMIT, paged_search
 from xupon.features.research.errors import ResearchError
+from xupon.storage.spans import measure
 
 
 class DdgsSearch:
@@ -15,6 +16,7 @@ class DdgsSearch:
 
     name = "DDGS"
 
+    @measure("ddgs", "research")
     async def search(self, query: str) -> dict[str, object]:
         """Run blocking vendor I/O off the voice loop and return bounded evidence."""
         language, *subtags = regional().speech_language.lower().split("-")

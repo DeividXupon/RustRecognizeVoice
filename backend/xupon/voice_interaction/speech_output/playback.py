@@ -18,6 +18,7 @@ import numpy as np
 from numpy.typing import NDArray
 
 from xupon.bootstrap.regional import message as localized
+from xupon.storage.configuration import profile as stored_profile
 from xupon.voice_interaction.devices.ports import FloatSamples
 from xupon.voice_interaction.speech_output.windows_player_script import WINDOWS_PLAYER
 
@@ -201,10 +202,13 @@ def playback_log(message: str) -> None:
 
 def windows_output_device(path: Path = Path("config/audio.json")) -> str | None:
     """Read the optional configured Windows output name and validate its shape."""
-    if not path.is_file():
-        return None
+    config = stored_profile("audio") if path == Path("config/audio.json") else None
     try:
-        config = json.loads(path.read_text())
+        if config is None:
+            if not path.is_file():
+                return None
+            config = json.loads(path.read_text())
+        assert config is not None
         device = config.get("windows_output_device")
         if device is None:
             return None

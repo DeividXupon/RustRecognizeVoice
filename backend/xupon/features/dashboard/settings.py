@@ -1,0 +1,295 @@
+"""Read public installation settings and atomically replace edited profile files."""
+
+import json
+import os
+import re
+import tempfile
+from collections.abc import Callable, Mapping
+from pathlib import Path
+from typing import cast
+from urllib.parse import urlsplit
+
+from xupon.bootstrap.regional import load_settings
+from xupon.storage import configuration as db_settings
+from xupon.storage.database import current
+from xupon.voice_interaction.speech_output.ports import VoiceError
+
+REGIONAL = (
+    "ui_language",
+    "speech_language",
+    "timezone",
+    "weather_location",
+    "units",
+    "holiday_region",
+)
+PROFILES = {
+    **dict.fromkeys(REGIONAL, "regional"),
+    "stt": "providers",
+    "voice_id": "tts",
+    "project_id": "cloud",
+    "tts_model": "tts",
+    "router_model": "providers",
+    "speaker_identification": "providers",
+    "research_enabled": "research",
+    "search_engines": "research",
+    "searxng_url": "research",
+    "windows_output_device": "audio",
+    "conversation_initial_minutes": "pipeline",
+    "conversation_extension_minutes": "pipeline",
+}
+ENV = {
+    **{k: f"XUPON_{k.upper()}" for k in REGIONAL},
+    "stt": "XUPON_STT_PROVIDER",
+    "voice_id": "XUPON_TTS_VOICE_ID",
+    "project_id": "GOOGLE_CLOUD_PROJECT",
+    "api_key": "ELEVENLABS_API_KEY",
+    "router_model": "XUPON_ROUTER_MODEL",
+    "speaker_identification": "XUPON_SPEAKER_IDENTIFICATION_PROVIDER",
+}
+STORE_KEY = {
+    "tts_model": "model",
+    "research_enabled": "enabled",
+    "search_engines": "engines",
+}
+PRIVATE_ADC = Path("data/dashboard/google/application_default_credentials.json")
+
+
+class InputError(ValueError):
+    """A stable error code safe to return in a browser response."""
+
+
+def profile_path(name: str) -> Path:
+    """Respect the separate configuration directory used by regional and provider loaders."""
+    folder = (
+        os.environ.get("XUPON_CONFIG_DIR", "config")
+        if name in ("regional", "providers")
+        else "config"
+    )
+    return Path(folder) / f"{name}.json"
+
+
+def profile(name: str) -> dict[str, object]:
+    """Use the installation template when a household has not saved a profile yet."""
+    stored = db_settings.profile(name)
+    if stored is not None:
+        return stored
+    path = profile_path(name)
+    source = path if path.exists() else Path("config") / f"{name}.example.json"
+    value: object = json.loads(source.read_bytes())
+    if not isinstance(value, dict):
+        raise InputError("invalid_settings")
+    return cast(dict[str, object], value)
+
+
+def locked_fields() -> list[str]:
+    """Identify settings controlled by external process or launcher overrides."""
+    fields = [k for k, name in ENV.items() if os.environ.get(name)]
+    if os.environ.get("XUPON_DASHBOARD_PROJECT"):
+        fields.append("project_id")
+    return fields
+
+
+def settings(load_api_key: Callable[[Mapping[str, object]], str]) -> dict[str, object]:
+    """Return displayable settings and override flags, omitting key and credential contents."""
+    profiles = {n: profile(n) for n in set(PROFILES.values())}
+    values: dict[str, object] = {
+        key: os.environ.get(ENV.get(key, ""))
+        or profiles[section].get(STORE_KEY.get(key, key), "")
+        for key, section in PROFILES.items()
+    }
+    values["research_enabled"] = (
+        "true" if values["research_enabled"] is True else "false"
+    )
+    engines = values["search_engines"]
+    values["search_engines"] = (
+        ",".join(str(engine) for engine in engines)
+        if isinstance(engines, list)
+        else "ddgs,searxng"
+    )
+    for key in ("conversation_initial_minutes", "conversation_extension_minutes"):
+        values[key] = (
+            str(values[key])
+            if values[key] != ""
+            else ("60" if key.endswith("initial_minutes") else "20")
+        )
+    values["windows_output_device"] = values["windows_output_device"] or ""
+    locked = locked_fields()
+    if os.environ.get("XUPON_DASHBOARD_PROJECT"):
+        values["project_id"] = os.environ["XUPON_DASHBOARD_PROJECT"]
+    try:
+        load_api_key(profiles["tts"])
+        key_present = True
+    except VoiceError:
+        key_present = False
+    default_adc = (
+        Path(os.environ.get("CLOUDSDK_CONFIG", "~/.config/gcloud")).expanduser()
+        / PRIVATE_ADC.name
+    )
+    external = os.environ.get("GOOGLE_APPLICATION_CREDENTIALS")
+    if external:
+        locked.append("google")
+    database = current()
+    return {
+        "revisions": db_settings.revision_status(database) if database else [],
+        "values": values,
+        "locked": locked,
+        "key_configured": key_present,
+        "google_configured": Path(external).is_file()
+        if external
+        else PRIVATE_ADC.is_file() or default_adc.is_file(),
+    }
+
+
+def replace_files(updates: dict[Path, bytes]) -> None:
+    """Stage every write before publishing and restore earlier files if replacement fails."""
+    staged: dict[Path, Path] = {}
+    originals: dict[Path, bytes | None] = {}
+    applied: list[Path] = []
+    try:
+        for path, content in updates.items():
+            path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
+            originals[path] = path.read_bytes() if path.exists() else None
+            with tempfile.NamedTemporaryFile(dir=path.parent, delete=False) as output:
+                staged[path] = Path(output.name)
+                output.write(content)
+        for path, temp in staged.items():
+            temp.replace(path)
+            applied.append(path)
+    except OSError:
+        for path in reversed(applied):
+            previous = originals[path]
+            if previous is None:
+                path.unlink()
+            else:
+                replace_files({path: previous})
+        raise
+    finally:
+        for temp in staged.values():
+            temp.unlink(missing_ok=True)
+
+
+def save(
+    changes: dict[str, object], validate_api_key: Callable[[str], str]
+) -> int | None:
+    """Validate a partial edit against runtime rules before updating any installation file."""
+    if not changes or changes.keys() - (PROFILES.keys() | {"api_key"}):
+        raise InputError("invalid_settings")
+    if set(changes).intersection(locked_fields()):
+        raise InputError("locked")
+    profiles: dict[str, dict[str, object]] = {}
+    fields: dict[str, dict[str, object]] = {}
+    updates: dict[Path, bytes] = {}
+    for field, raw in changes.items():
+        if (
+            not isinstance(raw, str)
+            or len(raw) > 4096
+            or (raw and not raw.isprintable())
+        ):
+            raise InputError("invalid_settings")
+        value = raw.strip()
+        if field == "api_key":
+            try:
+                validate_api_key(value)
+            except VoiceError as error:
+                raise InputError("invalid_key") from error
+            path = os.environ.get("ELEVENLABS_API_KEY_FILE") or str(
+                profile("tts").get("api_key_file")
+                or "~/.config/xupon/elevenlabs-api-key"
+            )
+            updates[Path(path).expanduser()] = (value + "\n").encode()
+            continue
+        if field == "stt" and value not in ("elevenlabs", "google"):
+            raise InputError("invalid_settings")
+        if (
+            field == "voice_id"
+            and value
+            and not re.fullmatch(r"[A-Za-z0-9]{1,128}", value)
+        ):
+            raise InputError("invalid_settings")
+        if (
+            field == "project_id"
+            and value
+            and not re.fullmatch(r"(?:[a-z][a-z0-9-]{4,61}[a-z0-9]|[0-9]+)", value)
+        ):
+            raise InputError("invalid_settings")
+        name, key = PROFILES[field], STORE_KEY.get(field, field)
+        parsed = _parse_field(field, value)
+        if name not in profiles:
+            profiles[name] = profile(name)
+        profiles[name][key] = parsed
+        fields.setdefault(name, {})[key] = parsed
+    if "regional" in profiles:
+        load_settings(values=profiles["regional"])
+    database = current()
+    if database is None:
+        for name, record in profiles.items():
+            updates[profile_path(name)] = (
+                json.dumps(record, ensure_ascii=False, indent=2) + "\n"
+            ).encode()
+        replace_files(updates)
+        return None
+
+    originals = {
+        path: path.read_bytes() if path.is_file() else None for path in updates
+    }
+    credential_written = False
+    try:
+        with database.transaction() as conn:
+            changed = db_settings.update(conn, database, fields)
+            if updates:
+                changed.append(("credentials", "api_key"))
+            revision = db_settings.audit(conn, changed, "dashboard")
+            replace_files(updates)
+            credential_written = bool(updates)
+        return revision
+    except Exception:
+        if credential_written:
+            for original_path, previous in originals.items():
+                if previous is None:
+                    original_path.unlink(missing_ok=True)
+                else:
+                    replace_files({original_path: previous})
+        raise
+
+
+def _parse_field(field: str, value: str) -> object:
+    """Validate the configurable capability value without opening a network connection."""
+    choices = (
+        ("tts_model", ("eleven_v3", "eleven_v4")),
+        ("speaker_identification", ("none", "elevenlabs")),
+        ("research_enabled", ("true", "false")),
+    )
+    if any(field == key and value not in allowed for key, allowed in choices):
+        raise InputError("invalid_settings")
+    if field == "research_enabled":
+        return value == "true"
+    if field == "search_engines":
+        engines = [item.strip() for item in value.split(",")]
+        if any(item not in ("ddgs", "searxng") for item in engines) or len(
+            set(engines)
+        ) != len(engines):
+            raise InputError("invalid_settings")
+        return engines
+    if field == "searxng_url":
+        url = urlsplit(value)
+        if (
+            url.scheme not in ("http", "https")
+            or not url.hostname
+            or url.username is not None
+            or url.password is not None
+            or url.query
+            or url.fragment
+            or url.port == 0
+            or any(char.isspace() for char in value)
+        ):
+            raise InputError("invalid_settings")
+    if field == "router_model" and not re.fullmatch(r"[A-Za-z0-9_.-]{1,128}", value):
+        raise InputError("invalid_settings")
+    if field == "windows_output_device":
+        return value or None
+    if field in ("conversation_initial_minutes", "conversation_extension_minutes"):
+        minutes = int(value)
+        if not 1 <= minutes <= 1440:
+            raise InputError("invalid_settings")
+        return minutes
+    return value

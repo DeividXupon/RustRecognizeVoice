@@ -5,6 +5,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 from xupon.conversation.tools import Calendar, Forecast, Research
+from xupon.storage.configuration import profile as stored_profile
 
 if TYPE_CHECKING:
     from xupon.features.people.identification import SpeakerRecognizer
@@ -46,9 +47,11 @@ class ProviderSettings:
         path = (
             directory or Path(env.get("XUPON_CONFIG_DIR", "config"))
         ) / "providers.json"
-        profile: object = (
-            json.loads(path.read_text(encoding="utf8")) if path.is_file() else {}
-        )
+        profile: object = stored_profile("providers") if directory is None else None
+        if profile is None:
+            profile = (
+                json.loads(path.read_text(encoding="utf8")) if path.is_file() else {}
+            )
         if not isinstance(profile, dict):
             raise ValueError("providers.json must contain an object")
         defaults = cls()

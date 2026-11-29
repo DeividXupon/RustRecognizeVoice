@@ -2,6 +2,7 @@
 
 mod backend_client;
 mod cli;
+mod dashboard;
 mod i18n;
 mod interaction;
 mod panels;
@@ -34,24 +35,23 @@ fn main() -> Result<()> {
     if args.list_devices {
         return worker::list_devices(&args);
     }
-    let mut app = app::App::new(&args);
-    let mut worker = if args.demo {
-        None
+    let starting = if args.demo {
+        Ok(None)
     } else {
-        match worker::Worker::start(&args) {
-            Ok(worker) => Some(worker),
-            Err(error) => {
-                app.fail(format!("{error:#}"));
-                None
-            }
-        }
+        worker::Worker::start(&args).map(Some)
     };
+    let mut app = app::App::new(&args);
+    let dashboard = dashboard::Dashboard::start(&args, &mut app);
+    let mut worker = starting.unwrap_or_else(|error| {
+        app.fail(format!("{error:#}"));
+        None
+    });
 
     let mut terminal = ratatui::try_init().context(crate::tr!(
         "Open Xupon in an interactive terminal",
         "Abra o programa em um terminal interativo"
     ))?;
-    let result = run(&mut terminal, &mut app, &mut worker, args.eyes);
+    let result = run(&mut terminal, &mut app, &mut worker, &args, dashboard);
     ratatui::restore();
     // Drop stops and reaps the process so exiting releases the microphone.
     drop(worker);
@@ -63,8 +63,10 @@ fn run(
     terminal: &mut ratatui::DefaultTerminal,
     app: &mut app::App,
     worker: &mut Option<worker::Worker>,
-    eye_mode: bool,
+    args: &cli::Args,
+    mut dashboard: Option<dashboard::Dashboard>,
 ) -> Result<()> {
+    let eye_mode = args.eyes;
     let mut eyes = eye_mode.then(eyes::LiveEyes::new);
     let mut show_eyes = eye_mode;
     let mut quitting = None;
@@ -77,6 +79,11 @@ fn run(
             }
         }
         app.tick(now);
+        if quitting.is_none()
+            && let Some(web) = dashboard.as_mut()
+        {
+            web.tick(args, app, worker, now);
+        }
         if app.stopped {
             break;
         }
@@ -85,14 +92,16 @@ fn run(
             bail!(
                 "{}",
                 crate::tr!(
-                    "The audio process did not shut down. Check logs/worker.log.",
-                    "O processo de áudio não concluiu o encerramento. Confira logs/worker.log."
+                    "The audio process did not shut down. Check the dashboard.",
+                    "O processo de áudio não concluiu o encerramento. Confira o painel."
                 )
             );
         }
         if app.error {
             // Release the microphone after a watchdog timeout or protocol failure as well.
-            worker.take();
+            if let Some(worker) = worker.take() {
+                worker.fail();
+            }
         }
         if let Some(reason) = app.take_waiting_beep(now)
             && let Some(worker) = worker.as_mut()

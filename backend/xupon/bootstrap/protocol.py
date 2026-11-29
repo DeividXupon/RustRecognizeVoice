@@ -7,6 +7,8 @@ from collections.abc import Callable
 from queue import Queue
 from typing import Literal, TextIO, TypeAlias, TypedDict, cast
 
+from xupon.storage.activity import observe
+
 
 class Control(TypedDict):
     """Terminal commands that carry only a control name."""
@@ -81,6 +83,7 @@ def decode_command(line: str) -> WorkerCommand:
 def emit(event: str, **fields: object) -> None:
     """Serialize one JSON event under the output lock so concurrent publishers cannot interleave bytes."""
     with _EMIT_LOCK:
+        observe(event, fields)
         print(
             json.dumps({"event": event, **fields}, ensure_ascii=False, allow_nan=False),
             flush=True,

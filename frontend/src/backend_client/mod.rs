@@ -3,7 +3,6 @@
 use crate::cli::Args;
 use anyhow::{Context, Result, bail};
 use std::{
-    fs::{self, OpenOptions},
     io::{BufRead, BufReader, Write},
     process::{Child, Stdio},
     sync::mpsc::{self, Receiver},
@@ -12,45 +11,48 @@ use std::{
 };
 
 mod protocol;
+mod supervision;
 pub use protocol::*;
 
 /// Own child I/O and the channel carrying decoded worker events to the UI.
 pub struct Worker {
     child: Child,
+    supervisor: supervision::Supervisor,
     _snapshot: launcher::Snapshot,
     pub events: Receiver<WorkerEvent>,
 }
 
 mod launcher;
-pub(crate) use launcher::project_root;
+pub(crate) use launcher::{Snapshot, project_root, python_command};
 
 impl Worker {
     /// Launch the selected worker and forward decoded JSON Lines to the UI thread.
     ///
-    /// Stderr goes to the project log. If the worker exits before sending a terminal
+    /// Stderr is drained privately for SQLite diagnostics. If the worker exits before sending a terminal
     /// event, the reader publishes one error so the UI can leave the listening state.
     ///
     /// # Errors
     ///
-    /// Propagates worker preparation, log creation and process startup failures.
+    /// Propagates storage initialization and worker startup failures.
     pub fn start(args: &Args) -> Result<Self> {
         let (snapshot, mut command) = launcher::prepare(args)?;
-        let logs = snapshot.root.join("logs");
-        fs::create_dir_all(&logs)?;
-        let log = OpenOptions::new()
-            .create(true)
-            .append(true)
-            .open(logs.join("worker.log"))?;
+        let supervisor = supervision::Supervisor::start(args, &snapshot)?;
+        command.env("XUPON_WORKER_RUN_ID", &supervisor.id);
         let mut child = command
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
-            .stderr(log)
+            .stderr(Stdio::piped())
             .spawn()
             .context(crate::tr!(
                 "Could not start Python. Run scripts/setup.sh or set --python.",
                 "Não foi possível iniciar o Python. Execute scripts/setup.sh ou use --python"
             ))?;
-        let stdout = child.stdout.take().expect("stdout configurado como pipe");
+        let stdout = child.stdout.take().expect("worker stdout is a pipe");
+        let stderr = child.stderr.take().expect("worker stderr is a pipe");
+        let diagnostics = supervisor.events.clone();
+        thread::spawn(move || supervision::drain_stderr(stderr, diagnostics));
+        let diagnostics = supervisor.events.clone();
+        let mut signals = supervision::Signals::new(args.no_transcription);
         let (tx, events) = mpsc::channel();
         thread::spawn(move || {
             let mut reported_error = false;
@@ -58,12 +60,15 @@ impl Worker {
                 let message = match line {
                     Ok(line) => match serde_json::from_str::<WorkerEvent>(&line) {
                         Ok(event) => event,
-                        Err(error) => WorkerEvent::Error {
-                            message: crate::trf!(
-                                "Invalid detector response: {error}. See logs/worker.log.",
-                                "Resposta inválida do detector: {error}. Consulte logs/worker.log"
-                            ),
-                        },
+                        Err(error) => {
+                            let _ = diagnostics.try_send(("protocol", false));
+                            WorkerEvent::Error {
+                                message: crate::trf!(
+                                    "Invalid detector response: {error}. See the dashboard.",
+                                    "Resposta inválida do detector: {error}. Consulte o painel."
+                                ),
+                            }
+                        }
                     },
                     Err(error) => WorkerEvent::Error {
                         message: crate::trf!(
@@ -72,6 +77,7 @@ impl Worker {
                         ),
                     },
                 };
+                signals.observe(&message, &diagnostics);
                 reported_error |=
                     matches!(message, WorkerEvent::Error { .. } | WorkerEvent::Stopped);
                 if tx.send(message).is_err() {
@@ -84,8 +90,8 @@ impl Worker {
             if !reported_error {
                 let _ = tx.send(WorkerEvent::Error {
                     message: crate::tr!(
-                        "The detector exited. Check logs/worker.log and restart Xupon.",
-                        "O detector encerrou. Consulte logs/worker.log e reinicie o aplicativo."
+                        "The detector exited. Check the dashboard and restart Xupon.",
+                        "O detector encerrou. Consulte o painel e reinicie o aplicativo."
                     )
                     .into(),
                 });
@@ -93,9 +99,15 @@ impl Worker {
         });
         Ok(Self {
             child,
+            supervisor,
             events,
             _snapshot: snapshot,
         })
+    }
+
+    /// Publish an application-side failure before reaping the worker.
+    pub fn fail(&self) {
+        let _ = self.supervisor.events.try_send(("failed", false));
     }
 
     /// Write one newline-delimited JSON command and flush it to the worker.
@@ -117,13 +129,15 @@ impl Drop for Worker {
         let _ = self.send(&WorkerCommand::Shutdown);
         let deadline = Instant::now() + Duration::from_secs(9);
         while Instant::now() < deadline {
-            if matches!(self.child.try_wait(), Ok(Some(_))) {
+            if let Ok(Some(status)) = self.child.try_wait() {
+                self.supervisor.close(status.success());
                 return;
             }
             thread::sleep(Duration::from_millis(20));
         }
         let _ = self.child.kill();
         let _ = self.child.wait();
+        self.supervisor.close(false);
     }
 }
 

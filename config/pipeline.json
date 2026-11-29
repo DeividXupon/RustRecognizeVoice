@@ -3,7 +3,5 @@
   "hesitation_seconds": 8,
   "conversation_initial_minutes": 60,
   "conversation_extension_minutes": 20,
-  "conversation_file": "data/conversation.json",
-  "audio_queue_chunks": 40,
-  "metrics_file": "logs/pipeline-metrics.jsonl"
+  "audio_queue_chunks": 40
 }

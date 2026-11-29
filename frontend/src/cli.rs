@@ -4,7 +4,7 @@ use clap::{ArgMatches, FromArgMatches, Parser, parser::ValueSource};
 use std::path::{Path, PathBuf};
 
 /// Terminal launch options shared by interactive and device-listing modes.
-#[derive(Debug, Parser)]
+#[derive(Debug, Clone, Parser)]
 #[command(
     version,
     about = crate::tr!("Listen for the wake word", "Detecta a palavra de ativação")
@@ -34,8 +34,8 @@ pub struct Args {
     /// Display replies as text with speech synthesis disabled
     #[arg(help = crate::tr!("Display replies as text with speech synthesis disabled", "Mostra a resposta em texto sem sintetizar nem reproduzir a voz"), long)]
     pub no_voice: bool,
-    /// Google Cloud project for Gemini. Defaults to config/cloud.json
-    #[arg(help = crate::tr!("Google Cloud project for Gemini. Defaults to config/cloud.json", "Projeto do Google Cloud para o Gemini; por padrão lê config/cloud.json"), long)]
+    /// Google Cloud project for Gemini. Defaults to the installation setting
+    #[arg(help = crate::tr!("Google Cloud project for Gemini. Defaults to the installation setting", "Projeto do Google Cloud para o Gemini, com padrão da instalação"), long)]
     pub cloud_project: Option<String>,
     /// Microphone index. Defaults to the system input
     #[arg(help = crate::tr!("Microphone index. Defaults to the system input", "Índice do microfone; por padrão usa a entrada padrão do sistema ao iniciar"), long)]

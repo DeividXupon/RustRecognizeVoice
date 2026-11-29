@@ -7,6 +7,7 @@ import httpx
 from xupon.bootstrap.regional import message, regional
 from xupon.features.research.direct import paged_search
 from xupon.features.research.errors import ResearchError
+from xupon.storage.spans import measure
 
 DEFAULT_URL = "http://127.0.0.1:8080"
 
@@ -43,6 +44,7 @@ class SearxngSearch:
         self.url = url.rstrip("/") + "/search"
         self.transport = transport
 
+    @measure("searxng", "research")
     async def search(self, query: str) -> dict[str, object]:
         """Read JSON with a ten-second overall deadline, including response transfer."""
         language = regional().speech_language

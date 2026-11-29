@@ -17,6 +17,7 @@ from xupon.conversation.routing.steps import (
 from xupon.conversation.tool_dispatch import execute_call
 from xupon.conversation.tools import ToolCall, ToolServices
 from xupon.features.people.workflow import NOTIFICATION_FUNCTION, PeopleTurn
+from xupon.storage.telemetry import in_step
 
 StreamItem: TypeAlias = str | dict[str, object]
 Writer: TypeAlias = Callable[[str, dict[str, object] | None], AsyncGenerator[str, None]]
@@ -103,7 +104,8 @@ async def execute(
             if not lease.active:
                 raise asyncio.CancelledError
             try:
-                part = await anext(execution)
+                with in_step(item.index):
+                    part = await anext(execution)
             except StopAsyncIteration:
                 break
             if not lease.active:

@@ -14,6 +14,7 @@ from xupon.conversation.ports import (
     Cancelled,
     HistoryItem,
 )
+from xupon.storage.telemetry import turn
 from xupon.voice_interaction.events import EventPublisher
 
 
@@ -102,6 +103,7 @@ class AnswerWorker:
                 continue
             if cancelled.is_set():
                 continue
+            token = turn.set(request_id)
             try:
                 if getattr(self.api, "supports_research", False) is True:
 
@@ -146,6 +148,8 @@ class AnswerWorker:
                     phase="error",
                     message=localized("legacy.unable_to_generate_the_reply_try"),
                 )
+            finally:
+                turn.reset(token)
             if not cancelled.is_set() and not self.stopped.is_set():
                 self._enqueue(result)
 

@@ -6,6 +6,7 @@ import json
 import struct
 import unittest
 from unittest.mock import patch
+
 from websockets.asyncio.client import connect
 from websockets.asyncio.server import serve
 from websockets.exceptions import ConnectionClosed
@@ -31,7 +32,13 @@ class StreamingBackpressureTests(unittest.IsolatedAsyncioTestCase):
         self.addCleanup(key.stop)
 
     async def provider(
-        self, audio, *, final=True, close_error=False, wait_text_end=True
+        self,
+        audio,
+        *,
+        final=True,
+        close_error=False,
+        wait_text_end=True,
+        pong_received: asyncio.Event | None = None,
     ):
         server_closed = asyncio.Event()
         connections = []
@@ -48,6 +55,10 @@ class StreamingBackpressureTests(unittest.IsolatedAsyncioTestCase):
                     await socket.send(
                         json.dumps({"audio": base64.b64encode(chunk).decode()})
                     )
+                if pong_received is not None:
+                    pong = await socket.ping()
+                    await pong
+                    pong_received.set()
                 if final:
                     await socket.send(json.dumps({"is_final": True}))
                 if close_error:
@@ -58,7 +69,10 @@ class StreamingBackpressureTests(unittest.IsolatedAsyncioTestCase):
             finally:
                 server_closed.set()
 
-        server = await serve(handler, "127.0.0.1", 0, ping_interval=None)
+        # Repeated PCM must fill transport buffers instead of compressing into one read.
+        server = await serve(
+            handler, "127.0.0.1", 0, ping_interval=None, compression=None
+        )
 
         async def close_server():
             server.close()
@@ -68,9 +82,6 @@ class StreamingBackpressureTests(unittest.IsolatedAsyncioTestCase):
         port = server.sockets[0].getsockname()[1]
 
         async def connector(_url, **kwargs):
-            # Scale the production 20 s heartbeat to catch reader starvation
-            # without making the regression test take a minute.
-            kwargs.update(ping_interval=0.02, ping_timeout=0.05, close_timeout=0.05)
             socket = await connect(f"ws://127.0.0.1:{port}", **kwargs)
             connections.append(socket)
             return socket
@@ -89,13 +100,16 @@ class StreamingBackpressureTests(unittest.IsolatedAsyncioTestCase):
         Source: https://github.com/DeividXupon/RustRecognizeVoice/blob/5d88fa0ba9d681c17b6924c17508cea378e36016/tests/backend/test_streaming_backpressure.py#L75-L88
         """
         expected = [pcm(index) for index in range(80)]
-        provider, connections, server_closed = await self.provider(expected)
+        pong_received = asyncio.Event()
+        provider, connections, server_closed = await self.provider(
+            expected, pong_received=pong_received
+        )
         stream = provider.stream(complete_text())
         self.addAsyncCleanup(stream.aclose)
         first = await asyncio.wait_for(anext(stream), 1)
-        # More than max_queue=8 frames are waiting. A playback-paced receiver
-        # stops processing Pong and closes with 1011 in the old implementation.
-        await asyncio.sleep(0.2)
+        # The server sends Ping after more frames than the client queue can hold.
+        # Require a Pong while playback is still paused at the first yield.
+        await asyncio.wait_for(pong_received.wait(), 1)
         actual = first + b"".join([chunk async for chunk in stream])
         await asyncio.wait_for(server_closed.wait(), 1)
         self.assertEqual(actual, b"".join(expected))

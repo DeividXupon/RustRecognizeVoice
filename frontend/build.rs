@@ -39,6 +39,7 @@ fn main() -> io::Result<()> {
     collect_sources(backend, &backend.join("xupon"), &mut sources)?;
     collect_sources(Path::new(".."), Path::new("../locales"), &mut sources)?;
     sources.push_str("    (\"contracts/expressions.json\", include_bytes!(concat!(env!(\"CARGO_MANIFEST_DIR\"), \"/../contracts/expressions.json\"))),\n];\n");
+    println!("cargo:rerun-if-changed=../web/dist");
     println!("cargo:rerun-if-changed=../contracts/expressions.json");
     fs::write(
         Path::new(&env::var_os("OUT_DIR").unwrap()).join("embedded.rs"),

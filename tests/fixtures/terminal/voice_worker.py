@@ -11,6 +11,12 @@ from xupon.bootstrap import streaming_worker, worker
 from xupon.bootstrap.cli import run_worker
 from xupon.bootstrap.providers import Providers
 from xupon.conversation.ports import HistoryItem
+from xupon.conversation.tool_execution import execute_call
+from xupon.conversation.tool_prompts import FUNCTION
+from xupon.conversation.tools import ToolCall, ToolServices
+from xupon.features.research.direct import DirectResearch
+from xupon.features.research.errors import ResearchError
+from xupon.storage.spans import measure
 from xupon.voice_interaction.devices.ports import PCM16Samples
 from xupon.voice_interaction.speech_input.ports import RecognitionEvent
 
@@ -72,15 +78,60 @@ class Recognizer:
         """Release the synthetic recognizer."""
 
 
+class FailedSearch:
+    """Exercise the real search fallback without a network dependency."""
+
+    name = "DDGS"
+
+    @measure("ddgs", "research")
+    async def search(self, query: str) -> dict[str, object]:
+        """Fail the first engine with a display-safe error."""
+        raise ResearchError("Synthetic first engine failure")
+
+
+class EvidenceSearch:
+    """Return one public citation through the installed executor."""
+
+    name = "SearXNG"
+
+    @measure("searxng", "research")
+    async def search(self, query: str) -> dict[str, object]:
+        """Supply synthetic web evidence without connecting to the Internet."""
+        return {
+            "engine": self.name,
+            "text": "Fixture evidence",
+            "sources": [
+                {"title": "Public fixture source", "url": "https://example.org/voice"}
+            ],
+        }
+
+
+async def fixture_evidence(
+    call: ToolCall, result: dict[str, object]
+) -> AsyncGenerator[str, None]:
+    """Consume the web evidence without requiring a live reply model."""
+    if result.get("text") != "Fixture evidence":
+        raise ValueError("Expected the second search engine's evidence")
+    yield ""
+
+
 class Writer:
     """Keep text generation open until the test has observed physical cancellation."""
 
     async def stream(
         self, question: str, history: Sequence[HistoryItem], **context: object
-    ) -> AsyncGenerator[str, None]:
+    ) -> AsyncGenerator[str | dict[str, object], None]:
         """Emit the final phrase only after the test releases this turn."""
         if question != QUESTION:
             raise ValueError("Unexpected fixture transcript")
+        if Path("fixture-search").is_file():
+            sources = DirectResearch([FailedSearch(), EvidenceSearch()])
+            async for event in execute_call(
+                ToolServices(research=sources),
+                ToolCall(FUNCTION, {"consulta": "Fixture public query"}),
+                fixture_evidence,
+            ):
+                yield event
         yield "The first phrase is playing. "
         while not Path("release-writer").is_file():
             await asyncio.sleep(0.02)

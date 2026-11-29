@@ -1,0 +1,41 @@
+# Installation storage
+
+The voice worker, local dashboard and maintenance commands share `data/xupon.sqlite3` under the installation root. The panel exposes the assistant's current state, a filterable timeline, per-turn service and tool calls, the active conversation and its citations, calendar and reminder status, and household profiles. Preferences can be saved from the panel. [Dashboard and process protocol](frontend-worker.md#local-web-dashboard)
+
+## Database
+
+Python owns SQL and schema upgrades. Features preserve the transaction boundaries for their data. Connections enable foreign keys and use WAL to allow dashboard queries while the worker writes. The installation lease limits each household database to one listening process. The database file is owner-readable and owner-writable. [Connections](../../backend/xupon/storage/database.py) · [Schema](../../backend/xupon/storage/schema.py)
+
+- Executions identify each worker generation, including restarts caused by preferences. A turn ID includes its execution, so process-local counters can restart without collisions. Logs, wake outcomes, tool executions, and provider calls refer to those records.
+- Calendar edits and their reminder jobs commit together. A removed event detaches the reminder's event reference and retains the original event key, delivery state, and destination until the scheduler resolves cancellation.
+- A household profile owns its subscriptions, notification tests, speaker associations and enrollment metadata. The voice registration WAVs are stored under `data/people/`. The dashboard shows enrollment counts and delivery states. Credentials, secret verifiers and private notification topics are handled within the local services.
+
+## Settings
+
+Regional and provider preferences are scoped to the selected `XUPON_CONFIG_DIR`. The database overlays the shipped defaults. Explicit launch flags, process variables and the launcher's `.env` select overrides in that order. The voice process loads a consistent snapshot at startup. Each settings revision stores the names of changed fields and its application result. Readiness applies the revision used by the actual worker generation. Saving during a turn defers the restart until the voice interaction is idle.
+
+The ElevenLabs key remains in a private credential file or the environment. Google ADC remains in the Cloud SDK or the configured private credential file. The dashboard shows only the configured status.
+
+## Conversation and diagnostics
+
+The conversation stores accepted text turns and cited public links. A private registration or secret verification response is processed by its separate voice workflow. Explicit conversation reset or expiration also removes the associated sources and pending identity requests. For an active context, the assistant can recover saved turns after restarting. A source link is available in the conversation and in its diagnostic turn while the context is active.
+
+The technical history covers the last 30 days. It uses Xupon-owned messages and stable codes. Provider calls retain timings, results and numeric usage when supplied. Input audio levels are used for live display. The storage queue is bounded so a failure writing diagnostics can be reported without stalling audio capture. Turn timings are in milliseconds relative to the turn's start. Absolute timestamps are Unix seconds.
+
+## Upgrade an installation
+
+On startup, the assistant imports the legacy SQLite calendar, local preferences and profile files. A valid conversation snapshot is imported while its deadline is still in the future. Migration commits the schema and import ledger with the converted records. The source files provide recovery. The diagnostic history starts at the first SQLite-enabled run.
+
+With the assistant stopped, run this command from the checkout to perform or verify the upgrade.
+
+```sh
+PYTHONPATH=backend .venv/bin/python -m xupon.bootstrap.storage migrate
+```
+
+Supply `--root /path/to/installation` before `migrate` for a separate local installation. The command reports record counts, runs SQLite integrity checks and can be repeated. Open the dashboard on the updated executable and check that a new run appears in Activity. After verification, the old `logs/worker.log`, `logs/audio-host.log` and `logs/pipeline-metrics.jsonl` can be removed.
+
+To associate a household member with an ElevenLabs Speaker Library ID, stop the assistant and use the following command with that profile's ID. The People page displays enrolled profiles and their voice counts.
+
+```sh
+PYTHONPATH=backend .venv/bin/python -m xupon.bootstrap.storage link-speaker PERSON_ID SPEAKER_ID
+```

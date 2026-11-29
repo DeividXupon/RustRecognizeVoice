@@ -6,7 +6,7 @@ Use `XUPON_SPEAKER_IDENTIFICATION_PROVIDER=none` para desativar a identificaçã
 
 ## ElevenLabs
 
-A transcrição padrão usa o Scribe v3 Live. A síntese usa a voz escolhida no seu workspace ElevenLabs. Abra `config/tts.json`, informe seu `voice_id` e confira o perfil de voz. A variável `XUPON_TTS_VOICE_ID` permite fornecer o ID ao launcher. Os scripts Python executados diretamente recebem as variáveis exportadas no shell ou os valores dos arquivos locais da instalação. [Modelo de configuração](../../config/tts.example.json)
+A transcrição padrão usa o Scribe v3 Live. A síntese usa a voz escolhida no seu workspace ElevenLabs. Abra **Voz e serviços** no painel web e informe o ID da voz escolhida. A variável `XUPON_TTS_VOICE_ID` permite fornecer o ID ao launcher. Os scripts Python executados diretamente recebem as variáveis exportadas no shell ou os valores da instalação no SQLite. [Modelo de configuração](../../config/tts.example.json)
 
 Use uma chave com **Speech to Text: Access** para transcrever e identificar locutores, **Text to Speech: Access** para sintetizar e **Voices: Read** para verificar a voz. Você pode exportar `ELEVENLABS_API_KEY` ou guardar a chave no arquivo configurado, por padrão `~/.config/xupon/elevenlabs-api-key`. O comando abaixo cadastra a chave com entrada oculta e confere o acesso à voz.
 
@@ -18,7 +18,7 @@ Para verificar uma credencial existente, use `.venv/bin/python scripts/setup-ele
 
 ## Google e Gemini
 
-Configure `GOOGLE_CLOUD_PROJECT` ou o campo do projeto em `config/cloud.json`. `--cloud-project ID` escolhe o projeto para uma execução. Ative a API Vertex AI (`aiplatform.googleapis.com`), o faturamento e a permissão de inferência para **o modelo de intenção e o redator**. O perfil atual usa `gemini-3.5-flash-lite` para selecionar os ramos e suas ferramentas e `gemini-3.1-flash-lite` para produzir o texto. A escolha do roteador aceita `XUPON_ROUTER_PROVIDER` e `XUPON_ROUTER_MODEL`. [Modelo de configuração Google](../../config/cloud.example.json) · [Roteamento e chamadas aos modelos](../architecture.md#intent-routing)
+Configure `GOOGLE_CLOUD_PROJECT` ou o projeto em **Conta Google** no painel web. `--cloud-project ID` escolhe o projeto para uma execução. Ative a API Vertex AI (`aiplatform.googleapis.com`), o faturamento e a permissão de inferência para **o modelo de intenção e o redator**. O perfil atual usa `gemini-3.5-flash-lite` para selecionar os ramos e suas ferramentas e `gemini-3.1-flash-lite` para produzir o texto. A escolha do roteador aceita `XUPON_ROUTER_PROVIDER` e `XUPON_ROUTER_MODEL`. [Modelo de configuração Google](../../config/cloud.example.json) · [Roteamento e chamadas aos modelos](../architecture.md#intent-routing)
 
 No ambiente de desenvolvimento com Google Cloud CLI, configure Application Default Credentials (ADC).
 

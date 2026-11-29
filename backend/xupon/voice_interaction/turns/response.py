@@ -11,6 +11,7 @@ from collections.abc import Callable
 
 from xupon.bootstrap.regional import message as localized
 from xupon.conversation.ports import ReplyGenerator
+from xupon.storage.telemetry import in_turn
 from xupon.voice_interaction.events import EventPublisher
 from xupon.voice_interaction.speech_output.error_audio import load_error_clip
 from xupon.voice_interaction.speech_output.output import (
@@ -81,7 +82,8 @@ class ResponseRuntime:
             """Cancel the previous turn before starting the new response task."""
             self._cancel()
             self.current = turn
-            self.task = asyncio.create_task(stream_response(self, turn))
+            with in_turn(turn.id):
+                self.task = asyncio.create_task(stream_response(self, turn))
 
         self.loop.call_soon_threadsafe(schedule)
 

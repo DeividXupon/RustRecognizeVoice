@@ -1,4 +1,5 @@
 """State and timings for a single active turn."""
+
 import asyncio
 import json
 import threading
@@ -8,11 +9,18 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from xupon.conversation.ports import HistoryItem
+from xupon.storage.telemetry import record_metrics
 
 
 class Metrics:
     """Record turn-relative timing without retaining speech, text or credentials."""
-    def __init__(self, turn_id: int, path: str | Path, clock: Callable[[], float] = time.monotonic) -> None:
+
+    def __init__(
+        self,
+        turn_id: int,
+        path: str | Path,
+        clock: Callable[[], float] = time.monotonic,
+    ) -> None:
         """Capture the monotonic start and bind the append-only metrics destination."""
         self.id, self.path, self.clock = turn_id, path, clock
         self.start = clock()
@@ -32,9 +40,18 @@ class Metrics:
             if self.written:
                 return
             self.written = True
-            row = dict(turn_id=self.id, outcome=outcome, marks_ms=dict(self.marks))
+            marks = self.marks.copy()
+            latency: float | None = None
+            row: dict[str, object] = dict(
+                turn_id=self.id, outcome=outcome, marks_ms=marks
+            )
             if "reply_started" in self.marks and "last_user_speech" in self.marks:
-                row["response_latency_ms"] = round(self.marks["reply_started"] - self.marks["last_user_speech"], 2)
+                latency = round(
+                    self.marks["reply_started"] - self.marks["last_user_speech"], 2
+                )
+                row["response_latency_ms"] = latency
+        if record_metrics(self.id, outcome, marks, latency):
+            return
         try:
             path = Path(self.path)
             path.parent.mkdir(parents=True, exist_ok=True)
@@ -47,6 +64,7 @@ class Metrics:
 @dataclass
 class Turn:
     """Keep one reply's text, audio tasks, completion signals and memory ownership together."""
+
     id: int
     question: str
     history: list[HistoryItem]
@@ -61,7 +79,9 @@ class Turn:
     research_found: asyncio.Event = field(default_factory=asyncio.Event)
     found_task: asyncio.Task[None] | None = None
     ready: asyncio.Event = field(default_factory=asyncio.Event)
-    audio_tasks: set[asyncio.Task[None] | asyncio.Task[bool]] = field(default_factory=set)
+    audio_tasks: set[asyncio.Task[None] | asyncio.Task[bool]] = field(
+        default_factory=set
+    )
     conversation_id: str = ""
     speaker: dict[str, object] | None = None
     clarify: bool = False

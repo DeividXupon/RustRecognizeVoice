@@ -1,0 +1,2 @@
+[suites]
+"tests/backend/storage/test_installation.py" = "backend/xupon/storage"

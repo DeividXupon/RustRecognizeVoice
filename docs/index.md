@@ -26,4 +26,5 @@ Start with the [development instructions and checks](../AGENTS.md) or the [archi
 - [Change a voice turn](engineering/voice-interaction.md) covers capture, cancellation, memory, playback and latency measurements.
 - [Change intent routing](engineering/intent-routing.md) covers tool selection, resumable requests and the bilingual evaluation.
 - [Change the frontend or worker protocol](engineering/frontend-worker.md) covers terminal commands, native audio packets and packaging.
+- [Manage installation storage](engineering/storage.md) covers SQLite records, settings, diagnostics and upgrades.
 - [Evaluate a wake policy change](wake-word.md#what-the-evaluation-measured) gives false-activation and missed-call measurements and the limits of the training evidence.

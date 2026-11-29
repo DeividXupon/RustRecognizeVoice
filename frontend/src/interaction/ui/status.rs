@@ -208,6 +208,12 @@ pub(super) fn draw_footer(frame: &mut Frame, app: &App, area: Rect) {
             Style::new().fg(MUTED),
         ),
     ];
+    if !app.dashboard_url.is_empty() {
+        keys.insert(
+            0,
+            Span::styled(format!("{}   ", app.dashboard_url), Style::new().fg(TEXT)),
+        );
+    }
     if app.weather.is_some() {
         keys.push(Span::styled(
             crate::tr!("   W weather", "   W clima"),

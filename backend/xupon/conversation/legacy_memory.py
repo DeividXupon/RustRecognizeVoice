@@ -1,4 +1,5 @@
 """Bridge batch conversations to the shared expiring conversation history."""
+
 from __future__ import annotations
 
 from typing import TYPE_CHECKING
@@ -38,11 +39,18 @@ class LegacyConversationMemory:
 
     def begin(self, request_id: int, question: str) -> list[HistoryItem] | None:
         """Record the accepted question and return its preceding history."""
-        if request_id != self.request_id or self.token is not None or not question.strip():
+        if (
+            request_id != self.request_id
+            or self.token is not None
+            or not question.strip()
+        ):
             return None
-        self.token, history = self.memory.begin(question.strip(), automatic_reset=not self.routed)
+        self.token, history = self.memory.begin(
+            question.strip(), automatic_reset=not self.routed, worker_turn=request_id
+        )
         self.poll()
         from xupon.conversation.memory import requests_new_conversation
+
         if not self.routed and requests_new_conversation(question):
             self.publish("context_reset", session_id=self.memory.session_id)
         return history
@@ -51,12 +59,21 @@ class LegacyConversationMemory:
         """Check that an asynchronous event still belongs to the current request."""
         return self.token is not None and request_id == self.request_id
 
-    def apply_control(self, event: str, fields: TurnFields, interview: Interview) -> None:
+    def apply_control(
+        self, event: str, fields: TurnFields, interview: Interview
+    ) -> None:
         """Apply registration, session-reset and verification events only to their owning turn."""
         if self.accepts(fields["id"]) and self.memory.active_turn(self.token):
             if event == "secret_required":
-                interview.challenge_for(fields["profile_id"], fields["call"], fields["session"])
-                self.publish("registration", id=fields["id"], prompt=fields["prompt"], verifying=True)
+                interview.challenge_for(
+                    fields["profile_id"], fields["call"], fields["session"]
+                )
+                self.publish(
+                    "registration",
+                    id=fields["id"],
+                    prompt=fields["prompt"],
+                    verifying=True,
+                )
             elif event == "registration_started":
                 self.publish("registration", id=fields["id"], prompt=interview.start())
             else:
@@ -66,6 +83,13 @@ class LegacyConversationMemory:
                     self.poll()
                     self.publish("context_reset", session_id=self.memory.session_id)
 
+    def record_sources(self, fields: TurnFields) -> None:
+        """Retain public sources only for a successful search in the active turn."""
+        if fields.get("phase") == "done" and self.accepts(fields["id"]):
+            self.memory.note_sources(
+                self.token, fields.get("sources"), fields.get("diagnostic_tool_id")
+            )
+
     def _remember(self) -> None:
         """Write the accumulated answer or its interruption marker to the active memory record."""
         if self.token is None or not self.answer:
@@ -73,13 +97,14 @@ class LegacyConversationMemory:
         text = self.answer
         if self.interrupted:
             text += localized("pipeline.the_reply_was_interrupted_the_listener")
-        self.memory.update(self.token, text)
+        self.memory.update(self.token, text, interrupted=self.interrupted)
 
     def record(self, request_id: int, phase: str, text: str = "") -> bool:
         """Accept answer progress only for the active request."""
         if not self.accepts(request_id):
             return False
         from xupon.voice_interaction.speech_output.reactions import prepare_speech
+
         if text:
             self.answer, _ = prepare_speech(text)
         self.generating = phase == "generating"
@@ -101,12 +126,22 @@ class LegacyConversationMemory:
         self.memory.expire()
         remaining = self.memory.remaining_seconds
         issue = self.memory.issue
-        signature = (self.memory.session_id, (remaining + 59) // 60, len(self.memory.records), issue)
+        signature = (
+            self.memory.session_id,
+            (remaining + 59) // 60,
+            len(self.memory.records),
+            issue,
+        )
         if signature != self.last_status:
             self.last_status = signature
-            self.publish("context", session_id=self.memory.session_id or "",
-                         remaining_seconds=remaining, turns=len(self.memory.records),
-                         active=remaining > 0, message=issue)
+            self.publish(
+                "context",
+                session_id=self.memory.session_id or "",
+                remaining_seconds=remaining,
+                turns=len(self.memory.records),
+                active=remaining > 0,
+                message=issue,
+            )
 
     def close(self) -> None:
         """Flush the last answer and release the background memory writer."""

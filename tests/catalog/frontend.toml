@@ -7,3 +7,5 @@
 "frontend/src/interaction/ui/tests/conversation.rs" = "frontend/src/interaction/ui.rs"
 "frontend/src/interaction/ui/tests/research.rs" = "frontend/src/interaction/ui.rs"
 "tests/e2e/test_packaging.py" = "frontend/src/backend_client/launcher.rs"
+"tests/e2e/test_web_dashboard.py" = "frontend/src/dashboard"
+"frontend/src/dashboard/net.rs" = "frontend/src/dashboard"
