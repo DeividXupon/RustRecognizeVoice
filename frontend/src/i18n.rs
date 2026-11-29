@@ -2,7 +2,7 @@
 
 use anyhow::{Context, Result, bail};
 use serde::Deserialize;
-use std::{env, fs, path::Path, sync::OnceLock};
+use std::{env, fs, path::Path, sync::RwLock};
 
 /// Language preferences read from the household configuration.
 #[derive(Deserialize, Default)]
@@ -17,7 +17,7 @@ struct Languages {
     speech: String,
 }
 
-static LANGUAGES: OnceLock<Languages> = OnceLock::new();
+static LANGUAGES: RwLock<Option<Languages>> = RwLock::new(None);
 
 /// Load language overrides and legacy settings before rendering or starting the worker.
 pub(crate) fn initialize(root: Option<&Path>) -> Result<()> {
@@ -77,7 +77,7 @@ pub(crate) fn initialize(root: Option<&Path>) -> Result<()> {
         _ => bail!("Unsupported UI language {ui:?}. Use en or pt-BR."),
     };
     let speech = setting("XUPON_SPEECH_LANGUAGE", file.speech_language, "en-US");
-    let _ = LANGUAGES.set(Languages { portuguese, speech });
+    *LANGUAGES.write().unwrap() = Some(Languages { portuguese, speech });
     Ok(())
 }
 
@@ -98,14 +98,20 @@ pub(crate) fn portuguese() -> bool {
     if TEST_PORTUGUESE.get() {
         return true;
     }
-    LANGUAGES.get().is_some_and(|language| language.portuguese)
+    LANGUAGES
+        .read()
+        .unwrap()
+        .as_ref()
+        .is_some_and(|language| language.portuguese)
 }
 
 /// Return the effective language used for spoken prompts.
-pub(crate) fn speech_language() -> &'static str {
+pub(crate) fn speech_language() -> String {
     LANGUAGES
-        .get()
-        .map_or("en-US", |language| language.speech.as_str())
+        .read()
+        .unwrap()
+        .as_ref()
+        .map_or_else(|| "en-US".into(), |language| language.speech.clone())
 }
 
 /// Choose the display string using the configured interface language.

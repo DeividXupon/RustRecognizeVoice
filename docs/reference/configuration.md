@@ -50,3 +50,11 @@ To set overrides, copy `.env.example` to `.env` at the installation root and ena
 | `logs/` | Worker and native host diagnostics, per-turn timing records and any locally produced benchmark reports. |
 
 Household profiles, recordings, credentials and generated artifacts belong to the installation. Share configuration shapes from the public templates. [Provider setup](../guides/providers.md) · [What is sent to each service](../guides/features.md#where-your-data-goes)
+
+## Configure from a phone or computer
+
+Start Xupon and open the HTTP address shown in the terminal footer on a device on the same trusted network. Every device on the connected private IPv4 subnet can read the conversation and edit settings. HTTP carries new credentials over this network. Use a trusted household network and keep port 8765 inside it.
+
+Open **Voice & services** to enter an ElevenLabs key and voice ID or choose the transcription service. **Google account** accepts a project ID. With the Google Cloud CLI installed on the assistant host, choose **Connect Google account**, open Google's consent page and paste its authorization code into the dashboard. **Preferences** includes display and speech languages, time zone, city and units. **Save and apply** waits for the current interaction to finish. A locked field shows an active launcher or environment override.
+
+Linux clients use the host's LAN IPv4 address. With WSL's default NAT the displayed address can be private to the Windows host. Use mirrored networking on a supported Windows/WSL installation and allow inbound TCP 8765 from the local subnet through the Windows and Hyper-V firewalls. Choose the mirrored LAN interface address if the machine has multiple adapters. [WSL networking](https://learn.microsoft.com/windows/wsl/networking)

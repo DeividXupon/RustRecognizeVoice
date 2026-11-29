@@ -2,6 +2,7 @@
 
 mod backend_client;
 mod cli;
+mod dashboard;
 mod i18n;
 mod interaction;
 mod panels;
@@ -40,6 +41,7 @@ fn main() -> Result<()> {
         return worker::list_devices(&args);
     }
     let mut app = app::App::new(&args);
+    let dashboard = dashboard::Dashboard::start(&args, &mut app);
     let mut worker = if args.demo {
         None
     } else {
@@ -56,7 +58,7 @@ fn main() -> Result<()> {
         "Open Xupon in an interactive terminal",
         "Abra o programa em um terminal interativo"
     ))?;
-    let result = run(&mut terminal, &mut app, &mut worker, args.eyes);
+    let result = run(&mut terminal, &mut app, &mut worker, &args, dashboard);
     ratatui::restore();
     // Drop stops and reaps the process so exiting releases the microphone.
     drop(worker);
@@ -68,13 +70,15 @@ fn run(
     terminal: &mut ratatui::DefaultTerminal,
     app: &mut app::App,
     worker: &mut Option<worker::Worker>,
-    eye_mode: bool,
+    args: &cli::Args,
+    mut dashboard: Option<dashboard::Dashboard>,
 ) -> Result<()> {
     let _mouse = if app.collection.is_some() {
         Some(MouseCapture::enable()?)
     } else {
         None
     };
+    let eye_mode = args.eyes;
     let mut eyes = eye_mode.then(eyes::LiveEyes::new);
     let mut show_eyes = eye_mode;
     let mut quitting = None;
@@ -97,6 +101,11 @@ fn run(
             ));
         }
         app.tick(now);
+        if quitting.is_none()
+            && let Some(web) = dashboard.as_mut()
+        {
+            web.tick(args, app, worker, now);
+        }
         if app.stopped {
             if app.collection.as_ref().is_some_and(|c| c.notice_error) {
                 bail!("{}", app.detail);

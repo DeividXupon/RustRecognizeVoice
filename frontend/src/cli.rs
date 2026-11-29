@@ -4,7 +4,7 @@ use clap::{ArgMatches, FromArgMatches, Parser, parser::ValueSource};
 use std::path::{Path, PathBuf};
 
 /// Terminal launch options shared by interactive, collection and device-listing modes.
-#[derive(Debug, Parser)]
+#[derive(Debug, Clone, Parser)]
 #[command(
     version,
     about = crate::tr!("Listen for the wake word or collect voice samples with --collect", "Detecta a palavra de ativação ou coleta amostras de voz com --collect")

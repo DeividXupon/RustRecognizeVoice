@@ -25,3 +25,11 @@ cargo build --locked
 ```
 
 The smoke test opens a terminal with disposable configuration and synthetic devices. It covers both conversation modes, collection, device listing and the bilingual demo. Use the [troubleshooting guide](../guides/troubleshooting.md) for testing actual audio devices.
+
+## Local web dashboard
+
+Ordinary assistant sessions serve the responsive Shadcn Admin interface from the Rust executable on TCP port 8765. The URL appears in the terminal footer. The browser receives an initial activity snapshot and subsequent changes via server-sent events. Reloading the page restores the current session transcript. Private registration turns are omitted. The web interface stays available while the voice worker restarts or reports an initialization failure.
+
+The settings API accepts partial edits to the installation profiles. The embedded administration process validates them and preserves unrelated fields. External environment and launch overrides appear as read-only controls. The terminal waits for capture, reply generation and playback to become idle before cycling the voice worker and reloading languages. Google authorization uses the local Cloud SDK and keeps the resulting ADC file under the installation's private data directory.
+
+The web source and upstream attribution live under `web/`. Use Node.js 22.12 or later. Run `npm ci` and `npm run build` there after editing the UI, then include the updated `dist/` with the source. Cargo embeds that directory. End users run the packaged executable directly. [Shadcn Admin](https://github.com/satnaing/shadcn-admin)

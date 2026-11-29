@@ -1,0 +1,145 @@
+"""Exercise the embedded LAN dashboard against synthetic audio and private settings."""
+
+import json
+import re
+import shlex
+import shutil
+import sys
+from http.client import HTTPConnection
+from urllib.parse import urlsplit
+
+from tests.support import CHECKOUT
+from tests.support.terminal import Terminal
+from tests.support.terminal_flow import TerminalJourney
+
+
+class DashboardJourney(TerminalJourney):
+    """Verify browser operations through the packaged application's public HTTP interface."""
+
+    def test_configure_during_reply(self) -> None:
+        """Given a fresh installation with synthetic audio and an active spoken reply,
+        When a browser updates transcription and voice settings during playback,
+        Then the current reply finishes and the next worker receives the saved settings.
+
+        Source: docs/engineering/frontend-worker.md#local-web-dashboard
+        """
+        for path in (CHECKOUT / "config").glob("*.example.json"):
+            shutil.copy(path, self.root / "config")
+        sdk = self.root / "gcloud"
+        sdk.write_text(
+            '#!/bin/sh\nprintf "%s\n" "https://accounts.google.com/o/oauth2/auth?fixture"\n'
+            'read -r code\n[ "$code" = "demo-code" ] || exit 1\n'
+            """echo '{"type":"authorized_user"}' > "$CLOUDSDK_CONFIG/application_default_credentials.json"\n"""
+        )
+        sdk.chmod(0o755)
+        self.env["PATH"] = str(self.root) + ":" + self.env["PATH"]
+        launcher = self.root / "fixture-python"
+        python = shlex.quote(sys.executable)
+        script = shlex.quote(str(CHECKOUT / "tests/fixtures/terminal/voice_worker.py"))
+        launcher.write_text(
+            '#!/bin/sh\nif [ "$3" = xupon.bootstrap.worker ]; then\n'
+            "if [ -f fail-next-start ]; then exit 1; fi\n"
+            f'exec {python} {script} "$@"\nfi\nexec {python} "$@"\n'
+        )
+        launcher.chmod(0o755)
+        with Terminal(
+            [self.binary, "--python", str(launcher)], self.env, self.artifacts
+        ) as term:
+            term.shows("FixtureSpeaker")
+            screen = "\n".join(term.screen.display)
+            match = re.search(r"http://[\d.]+:8765", screen)
+            assert match is not None, screen
+            url = match.group()
+            address = urlsplit(url).netloc
+
+            def request(
+                path: str, body: dict[str, str] | None = None, origin: str = url
+            ) -> tuple[int, bytes]:
+                """Open a new connection to the displayed LAN address, as a browser would."""
+                client = HTTPConnection(address, timeout=3)
+                try:
+                    client.request(
+                        "POST" if body is not None else "GET",
+                        path,
+                        json.dumps(body) if body is not None else None,
+                        {"Origin": origin, "Content-Type": "application/json"},
+                    )
+                    response = client.getresponse()
+                    if path == "/api/events":
+                        return response.status, response.readline()
+                    return response.status, response.read()
+                finally:
+                    client.close()
+
+            self.assertIn(b"app.js", request("/")[1])
+            status, raw = request("/api/settings")
+            self.assertEqual(status, 200, raw)
+            self.assertFalse(json.loads(raw)["key_configured"])
+            self.assertEqual(
+                request("/api/settings", {"stt": "google"}, "https://example.org")[0],
+                403,
+            )
+            self.assertEqual(request("/api/settings", {"api_key": "!"})[0], 400)
+            self.assertEqual(request("/api/settings", {"ui_language": "pt-BR"})[0], 400)
+            (self.root / "start-input").touch()
+            term.shows("The first phrase")
+            term.until(
+                "spoken reply visible on reconnect",
+                lambda: b"The first phrase" in request("/api/events")[1],
+            )
+            self.assertIn(b"describe the sound", request("/api/events")[1])
+            status, raw = request(
+                "/api/settings", {"stt": "google", "api_key": "fictional-key-for-test"}
+            )
+            self.assertEqual(status, 200, raw)
+            term.until(
+                "settings awaiting current interaction",
+                lambda: b'"apply":"pending"' in request("/api/events")[1],
+            )
+            raw = request("/api/settings")[1]
+            self.assertNotIn(b"fictional-key", raw)
+            self.assertTrue(json.loads(raw)["key_configured"])
+            self.assertEqual(json.loads(raw)["values"]["stt"], "google")
+            (self.root / "release-writer").touch()
+            term.shows("The final sentence arrived.")
+            term.until(
+                "next worker using saved configuration",
+                lambda: b'"apply":"applied"' in request("/api/events")[1],
+            )
+            first = json.loads(request("/api/google/start", {})[1])
+            self.assertEqual(
+                request("/api/google/cancel", {"flow": first["flow"]})[0], 200
+            )
+            stale = request(
+                "/api/google/finish", {"flow": first["flow"], "code": "demo-code"}
+            )
+            self.assertEqual(json.loads(stale[1])["error"], "google_expired")
+            second = json.loads(request("/api/google/start", {})[1])
+            self.assertEqual(
+                request(
+                    "/api/google/finish", {"flow": second["flow"], "code": "demo-code"}
+                )[0],
+                200,
+            )
+            self.assertTrue(
+                json.loads(request("/api/settings")[1])["google_configured"]
+            )
+            self.assertTrue(
+                (
+                    self.root
+                    / "data/dashboard/google/application_default_credentials.json"
+                ).is_file()
+            )
+            (self.root / "fail-next-start").touch()
+            self.assertEqual(request("/api/settings", {"units": "imperial"})[0], 200)
+            term.until(
+                "restart failure remains repairable",
+                lambda: b'"apply":"failed"' in request("/api/events")[1],
+            )
+            (self.root / "fail-next-start").unlink()
+            self.assertEqual(request("/api/settings", {"units": "metric"})[0], 200)
+            term.until(
+                "voice recovered from dashboard",
+                lambda: b'"apply":"applied"' in request("/api/events")[1],
+            )
+            term.quit()

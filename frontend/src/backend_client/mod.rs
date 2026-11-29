@@ -22,7 +22,7 @@ pub struct Worker {
 }
 
 mod launcher;
-pub(crate) use launcher::project_root;
+pub(crate) use launcher::{Snapshot, project_root, python_command};
 
 impl Worker {
     /// Launch the selected worker and forward decoded JSON Lines to the UI thread.

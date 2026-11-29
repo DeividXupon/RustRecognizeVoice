@@ -42,7 +42,7 @@ pub(crate) fn project_root() -> Result<PathBuf> {
 }
 
 /// Prepare the worker entry point and retain any temporary files needed to launch it.
-pub(super) fn prepare(args: &Args) -> Result<(Snapshot, Command)> {
+pub(crate) fn python_command(args: &Args) -> Result<(Snapshot, Command)> {
     let root = project_root()?;
     let runtime = root.join(".runtime/worker");
     fs::create_dir_all(&runtime)?;
@@ -77,16 +77,33 @@ pub(super) fn prepare(args: &Args) -> Result<(Snapshot, Command)> {
         .envs(crate::settings_env::load_settings_env(&snapshot.root)?)
         .env("XUPON_ROOT", &snapshot.root)
         .env("XUPON_RESOURCES", &snapshot.path)
-        .env("PYTHONPATH", &snapshot.path)
-        .args([
-            "-u",
-            "-m",
-            if args.collect {
-                "xupon.training.collector"
-            } else {
-                "xupon.bootstrap.worker"
-            },
-        ]);
+        .env("PYTHONPATH", &snapshot.path);
+    Ok((snapshot, command))
+}
+
+/// Build the voice process with its effective provider credentials and launch arguments.
+pub(super) fn prepare(args: &Args) -> Result<(Snapshot, Command)> {
+    let (snapshot, mut command) = python_command(args)?;
+    let adc = snapshot
+        .root
+        .join("data/dashboard/google/application_default_credentials.json");
+    if adc.is_file()
+        && env::var_os("GOOGLE_APPLICATION_CREDENTIALS").is_none()
+        && !command
+            .get_envs()
+            .any(|(k, _)| k == "GOOGLE_APPLICATION_CREDENTIALS")
+    {
+        command.env("GOOGLE_APPLICATION_CREDENTIALS", adc);
+    }
+    command.args([
+        "-u",
+        "-m",
+        if args.collect {
+            "xupon.training.collector"
+        } else {
+            "xupon.bootstrap.worker"
+        },
+    ]);
     command
         .arg("--playback-backend")
         .arg(&args.playback_backend);

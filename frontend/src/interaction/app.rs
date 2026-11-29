@@ -15,6 +15,7 @@ const AUDIO_HISTORY_SIZE: usize = 100;
 
 /// Dashboard state derived from worker events, user input and monotonic presentation timers.
 pub struct App {
+    pub dashboard_url: String,
     pub registration: String,
     pub verifying_secret: bool,
     pub ntfy: Option<crate::ntfy::Panel>,
@@ -101,6 +102,7 @@ impl App {
     /// Initialize the visible session with launch settings and an empty event history.
     pub fn new(args: &Args) -> Self {
         Self {
+            dashboard_url: String::new(),
             registration: String::new(),
             verifying_secret: false,
             ntfy: None,
