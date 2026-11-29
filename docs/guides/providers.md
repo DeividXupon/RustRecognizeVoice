@@ -33,6 +33,14 @@ Run `bash scripts/run.sh --no-voice` and ask a question to test routing and writ
 
 To select **Google Speech** for transcription, enable the Cloud Speech-to-Text API (`speech.googleapis.com`) and set `XUPON_STT_PROVIDER=google`. The legacy Google Speech adapter uses the CLI login from `gcloud auth login`. Google transcription and ElevenLabs synthesis can be selected independently. [Provider settings](../reference/configuration.md)
 
+## Connect Kilo Gateway
+
+Open **Voice & services** in the dashboard and select **Kilo Gateway** under **Reply provider**. Keep the default `kilo-auto/free` or enter a model ID from the Kilo catalog. Free models allow **200 requests per hour per IP**, with or without a key. For a model that requires authentication, enter a Kilo API key. Use **Remove saved key** and save to return to anonymous access. [Kilo model catalog](https://kilo.ai/models) · [Kilo rate limits](https://kilo.ai/docs/gateway/usage-and-billing)
+
+Intent routing and private profile registration use Gemini on Vertex AI. Kilo receives the input for writing replies, including any conversation history, relevant preferences and tool results used for that reply. Kilo's Auto Free tier may route requests to providers that log prompts and outputs. Check the selected model's terms before sending personal or confidential information. [Kilo model data handling](https://kilo.ai/docs/gateway/models-and-providers)
+
+For launcher overrides, set `XUPON_LLM_PROVIDER=kilo`, optionally set `XUPON_KILO_MODEL` and supply `KILO_API_KEY` when needed. [Environment template](../../.env.example)
+
 ## Optional web research
 
 Enable research under **Web research** in the dashboard and save the search engine order. The research panel shows progress, the engine that provided the evidence, and its source links. A query contains only public context needed for the lookup, including exact names, places, numbers and dates resolved in the configured time zone. [Research template](../../config/research.example.json) · [Query preparation](../engineering/intent-routing.md#web-search-queries)

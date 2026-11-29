@@ -56,6 +56,7 @@ CASES = (
     ),
     Probe("intent_routing.gemini", "services", "route", "google", GOOGLE, 75),
     Probe("llm.gemini", "services", "write", "google", GOOGLE, 50),
+    Probe("llm.kilo", "services", "write_kilo", "public", (), 50),
     Probe("weather.open_meteo", "services", "forecast", "public", (), 40),
     Probe("holidays.brasilapi", "services", "holidays", "public", (), 30),
     Probe("research.ddgs", "direct_search", "ddgs", "public", (), 25, local_only=True),

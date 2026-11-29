@@ -25,6 +25,8 @@ REGIONAL = (
 PROFILES = {
     **dict.fromkeys(REGIONAL, "regional"),
     "stt": "providers",
+    "llm": "providers",
+    "kilo_model": "providers",
     "voice_id": "tts",
     "project_id": "cloud",
     "tts_model": "tts",
@@ -40,6 +42,9 @@ PROFILES = {
 ENV = {
     **{k: f"XUPON_{k.upper()}" for k in REGIONAL},
     "stt": "XUPON_STT_PROVIDER",
+    "llm": "XUPON_LLM_PROVIDER",
+    "kilo_model": "XUPON_KILO_MODEL",
+    "kilo_api_key": "KILO_API_KEY",
     "voice_id": "XUPON_TTS_VOICE_ID",
     "project_id": "GOOGLE_CLOUD_PROJECT",
     "api_key": "ELEVENLABS_API_KEY",
@@ -97,6 +102,8 @@ def settings(load_api_key: Callable[[Mapping[str, object]], str]) -> dict[str, o
         or profiles[section].get(STORE_KEY.get(key, key), "")
         for key, section in PROFILES.items()
     }
+    values["llm"] = values["llm"] or "gemini"
+    values["kilo_model"] = values["kilo_model"] or db_settings.DEFAULT_KILO_MODEL
     values["research_enabled"] = (
         "true" if values["research_enabled"] is True else "false"
     )
@@ -134,32 +141,39 @@ def settings(load_api_key: Callable[[Mapping[str, object]], str]) -> dict[str, o
         "values": values,
         "locked": locked,
         "key_configured": key_present,
+        "kilo_key_configured": bool(os.environ.get("KILO_API_KEY"))
+        or db_settings.KILO_API_KEY_FILE.is_file(),
         "google_configured": Path(external).is_file()
         if external
         else PRIVATE_ADC.is_file() or default_adc.is_file(),
     }
 
 
-def replace_files(updates: dict[Path, bytes]) -> None:
+def replace_files(updates: dict[Path, bytes | None]) -> None:
     """Stage every write before publishing and restore earlier files if replacement fails."""
     staged: dict[Path, Path] = {}
     originals: dict[Path, bytes | None] = {}
     applied: list[Path] = []
     try:
         for path, content in updates.items():
-            path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
             originals[path] = path.read_bytes() if path.exists() else None
+            if content is None:
+                continue
+            path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
             with tempfile.NamedTemporaryFile(dir=path.parent, delete=False) as output:
                 staged[path] = Path(output.name)
                 output.write(content)
-        for path, temp in staged.items():
-            temp.replace(path)
+        for path in updates:
+            if path in staged:
+                staged[path].replace(path)
+            else:
+                path.unlink(missing_ok=True)
             applied.append(path)
     except OSError:
         for path in reversed(applied):
             previous = originals[path]
             if previous is None:
-                path.unlink()
+                path.unlink(missing_ok=True)
             else:
                 replace_files({path: previous})
         raise
@@ -172,13 +186,14 @@ def save(
     changes: dict[str, object], validate_api_key: Callable[[str], str]
 ) -> int | None:
     """Validate a partial edit against runtime rules before updating any installation file."""
-    if not changes or changes.keys() - (PROFILES.keys() | {"api_key"}):
+    if not changes or changes.keys() - (PROFILES.keys() | {"api_key", "kilo_api_key"}):
         raise InputError("invalid_settings")
     if set(changes).intersection(locked_fields()):
         raise InputError("locked")
     profiles: dict[str, dict[str, object]] = {}
     fields: dict[str, dict[str, object]] = {}
-    updates: dict[Path, bytes] = {}
+    updates: dict[Path, bytes | None] = {}
+    credentials: list[tuple[str, str]] = []
     for field, raw in changes.items():
         if (
             not isinstance(raw, str)
@@ -197,6 +212,15 @@ def save(
                 or "~/.config/xupon/elevenlabs-api-key"
             )
             updates[Path(path).expanduser()] = (value + "\n").encode()
+            credentials.append(("credentials", field))
+            continue
+        if field == "kilo_api_key":
+            if raw and not re.fullmatch(r"[!-~]+", value):
+                raise InputError("invalid_kilo_key")
+            updates[db_settings.KILO_API_KEY_FILE] = (
+                (value + "\n").encode() if value else None
+            )
+            credentials.append(("credentials", field))
             continue
         if field == "stt" and value not in ("elevenlabs", "google"):
             raise InputError("invalid_settings")
@@ -236,9 +260,7 @@ def save(
     try:
         with database.transaction() as conn:
             changed = db_settings.update(conn, database, fields)
-            if updates:
-                changed.append(("credentials", "api_key"))
-            revision = db_settings.audit(conn, changed, "dashboard")
+            revision = db_settings.audit(conn, changed + credentials, "dashboard")
             replace_files(updates)
             credential_written = bool(updates)
         return revision
@@ -255,6 +277,7 @@ def save(
 def _parse_field(field: str, value: str) -> object:
     """Validate the configurable capability value without opening a network connection."""
     choices = (
+        ("llm", ("gemini", "kilo")),
         ("tts_model", ("eleven_v3", "eleven_v4")),
         ("speaker_identification", ("none", "elevenlabs")),
         ("research_enabled", ("true", "false")),
@@ -284,6 +307,8 @@ def _parse_field(field: str, value: str) -> object:
         ):
             raise InputError("invalid_settings")
     if field == "router_model" and not re.fullmatch(r"[A-Za-z0-9_.-]{1,128}", value):
+        raise InputError("invalid_settings")
+    if field == "kilo_model" and not re.fullmatch(r"[A-Za-z0-9_.:/-]{1,128}", value):
         raise InputError("invalid_settings")
     if field == "windows_output_device":
         return value or None

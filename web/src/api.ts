@@ -8,6 +8,8 @@ export type Field =
   | 'ui_language'
   | 'speech_language'
   | 'stt'
+  | 'llm'
+  | 'kilo_model'
   | 'voice_id'
   | 'project_id'
   | 'timezone'
@@ -26,6 +28,7 @@ export type Field =
 export type Settings = {
   values: Record<Field, string>
   key_configured: boolean
+  kilo_key_configured: boolean
   google_configured: boolean
   locked: string[]
   revisions: { id: number; saved_at: number; origin: string; state: string; completed_at: number | null; fields: string[] }[]

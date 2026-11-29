@@ -21,6 +21,7 @@ The full command attempts every hosted network case once and returns failure if 
 | `speaker_identification.elevenlabs` | One Scribe speaker-library request. The synthetic speaker must be unknown | `ELEVENLABS_API_KEY`, `XUPON_LIVE_SPEAKER_ID` for a different enrolled test voice |
 | `intent_routing.gemini` | One classification and one schema-validated tool selection for Lisbon. No tool dispatch | Google project and ADC as above |
 | `llm.gemini` | One streamed answer naming the fictional station supplied as evidence | Google project and ADC as above |
+| `llm.kilo` | One streamed answer naming the fictional station supplied as evidence | Public free model |
 | `weather.open_meteo` | Geocoding and a forecast for Lisbon with a dated metric temperature | Public |
 | `holidays.brasilapi` | One holiday list for 2024 containing Christmas | Public |
 | `notifications.ntfy` | Schedule one synthetic message five minutes ahead and cancel its unique sequence, including after a failed acknowledgement | `XUPON_LIVE_NTFY_TOPIC` on ntfy.sh, starting with `xupon-live-` plus 8–64 letters, digits, underscores or hyphens |

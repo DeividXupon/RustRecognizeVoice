@@ -11,6 +11,9 @@ from typing import cast
 
 from xupon.storage.database import Database, current
 
+DEFAULT_KILO_MODEL = "kilo-auto/free"
+KILO_API_KEY_FILE = Path("data/dashboard/kilo/api-key")
+
 FIELDS = {
     "audio": ("windows_output_device", "windows_output_name"),
     "cloud": ("project_id",),
@@ -25,6 +28,7 @@ FIELDS = {
         "stt",
         "speaker_identification",
         "llm",
+        "kilo_model",
         "router",
         "router_model",
         "tts",

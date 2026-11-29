@@ -250,6 +250,50 @@ class InstallationTests(unittest.TestCase):
         )
         self.assertNotEqual(rows["items"], page["items"])
 
+    def test_dashboard_saves_kilo_writer_and_private_key(self) -> None:
+        """Given an existing installation,
+        When the dashboard switches to Kilo Gateway and saves or clears its optional key,
+        Then the worker sees the selected writer and model and only key status is public.
+
+        Source: docs/guides/providers.md#connect-kilo-gateway
+        """
+        from xupon.adapters.llm.kilo.text import api_key
+        from xupon.bootstrap.providers import ProviderSettings
+
+        initialize(self.db)
+        activate(self.db)
+        key = "fixture-kilo-key"
+        key_path = self.root / "data/dashboard/kilo/api-key"
+        with (
+            patch.dict("os.environ", {"HOME": str(self.root)}, clear=True),
+            patch("xupon.storage.configuration.KILO_API_KEY_FILE", key_path),
+        ):
+            settings.save(
+                {"llm": "kilo", "kilo_model": "vendor/model:free", "kilo_api_key": key},
+                str,
+            )
+            config = ProviderSettings.load()
+            self.assertEqual(
+                (config.llm, config.kilo_model), ("kilo", "vendor/model:free")
+            )
+            shown = settings.settings(str)
+            self.assertTrue(shown["kilo_key_configured"])
+            self.assertNotIn(key, json.dumps(shown))
+            self.assertEqual(key_path.stat().st_mode & 0o777, 0o600)
+            self.assertEqual(api_key(), key)
+            with patch.dict("os.environ", {"KILO_API_KEY": "fixture-environment-key"}):
+                self.assertIn("kilo_api_key", settings.locked_fields())
+                self.assertEqual(api_key(), "fixture-environment-key")
+                with self.assertRaisesRegex(ValueError, "locked"):
+                    settings.save({"kilo_api_key": ""}, str)
+            with self.assertRaisesRegex(ValueError, "invalid_settings"):
+                settings.save({"kilo_model": "invalid model", "kilo_api_key": ""}, str)
+            self.assertTrue(key_path.is_file())
+            settings.save({"kilo_api_key": ""}, str)
+            self.assertFalse(settings.settings(str)["kilo_key_configured"])
+            self.assertFalse(key_path.exists())
+            self.assertEqual(api_key(), "")
+
     def test_enrollment_keeps_only_committed_recordings(self) -> None:
         """Given an installation without a people directory,
         When a registration write fails and is retried,

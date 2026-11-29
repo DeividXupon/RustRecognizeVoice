@@ -5,6 +5,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 from xupon.conversation.tools import Calendar, Forecast, Research
+from xupon.storage.configuration import DEFAULT_KILO_MODEL
 from xupon.storage.configuration import profile as stored_profile
 
 if TYPE_CHECKING:
@@ -37,6 +38,7 @@ class ProviderSettings:
     router: str = "gemini"
     router_model: str = "gemini-3.5-flash-lite"
     speaker_identification: str = "elevenlabs"
+    kilo_model: str = DEFAULT_KILO_MODEL
 
     @classmethod
     def load(
@@ -71,6 +73,11 @@ class ProviderSettings:
         )
         if not isinstance(model, str) or not model.strip():
             raise ValueError("Invalid intent router model")
+        kilo_model = env.get(
+            "XUPON_KILO_MODEL", profile.get("kilo_model", defaults.kilo_model)
+        )
+        if not isinstance(kilo_model, str) or not kilo_model.strip():
+            raise ValueError("Invalid Kilo Gateway model")
         return cls(
             read("stt", defaults.stt),
             read("llm", defaults.llm),
@@ -78,6 +85,7 @@ class ProviderSettings:
             read("router", defaults.router),
             model.strip(),
             read("speaker_identification", defaults.speaker_identification),
+            kilo_model.strip(),
         )
 
 
@@ -160,6 +168,21 @@ def batch_gemini(options: ReplyOptions) -> BatchReplyGenerator:
     return BatchRoutedAnswers(routed_replies(options, gemini_writer))
 
 
+def streaming_kilo(options: ReplyOptions) -> ReplyGenerator:
+    """Compose the Kilo Gateway writer for a streaming voice session."""
+    from xupon.bootstrap.routed_replies import kilo_writer, routed_replies
+
+    return routed_replies(options, kilo_writer)
+
+
+def batch_kilo(options: ReplyOptions) -> BatchReplyGenerator:
+    """Collect the Kilo Gateway stream for a legacy voice session."""
+    from xupon.bootstrap.routed_replies import kilo_writer, routed_replies
+    from xupon.conversation.routing.batch import BatchRoutedAnswers
+
+    return BatchRoutedAnswers(routed_replies(options, kilo_writer))
+
+
 def streaming_eleven() -> SpeechSynthesizer:
     """Create the incremental ElevenLabs synthesis adapter."""
     from xupon.adapters.tts.elevenlabs.streaming import ElevenStreamingVoice
@@ -202,7 +225,10 @@ class Providers:
         return cls(
             ProviderSettings.load(),
             {"elevenlabs": eleven_recognizer, "google": google_recognizer},
-            {"gemini": Modes(streaming_gemini, batch_gemini)},
+            {
+                "gemini": Modes(streaming_gemini, batch_gemini),
+                "kilo": Modes(streaming_kilo, batch_kilo),
+            },
             {"elevenlabs": Modes(streaming_eleven, batch_eleven)},
         )
 

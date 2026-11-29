@@ -15,7 +15,8 @@ To set overrides, copy `.env.example` to `.env` at the installation root and ena
 | `XUPON_HOLIDAY_REGION` | empty | Optional holiday calendar. `BR` selects Brazilian national holidays. |
 | `XUPON_STT_PROVIDER` | `elevenlabs` | Speech recognition. `google` is also available. |
 | `XUPON_SPEAKER_IDENTIFICATION_PROVIDER` | `elevenlabs` | Speaker identity in both pipelines. Choose `none` to skip identification while keeping transcription. |
-| `XUPON_LLM_PROVIDER` | `gemini` | Reply writer. The current Gemini adapter uses `gemini-3.1-flash-lite`. |
+| `XUPON_LLM_PROVIDER` | `gemini` | Reply writer. Gemini uses `gemini-3.1-flash-lite`. Select `kilo` to use Kilo Gateway. |
+| `XUPON_KILO_MODEL`, `KILO_API_KEY` | `kilo-auto/free`, unset | Kilo model ID and optional API key. The key overrides the saved dashboard credential. |
 | `XUPON_ROUTER_PROVIDER`, `XUPON_ROUTER_MODEL` | `gemini`, `gemini-3.5-flash-lite` | Independent model for intent decisions. It needs access to structured output and function calling. |
 | `XUPON_TTS_PROVIDER`, `XUPON_TTS_VOICE_ID` | `elevenlabs`, empty | Synthesis provider and your chosen voice. Supply a voice ID for spoken replies. |
 | `GOOGLE_CLOUD_PROJECT` | project in local configuration or active gcloud project | Google inference project. An explicit `--cloud-project` takes precedence. |
@@ -51,6 +52,6 @@ Household profiles, recordings, credentials and generated artifacts belong to th
 
 Start Xupon and open the HTTP address shown in the terminal footer on a device on the same trusted network. Every device on the connected private IPv4 subnet can read the conversation and edit settings. HTTP carries new credentials over this network. Use a trusted household network and keep port 8765 inside it.
 
-Open **Voice & services** to enter an ElevenLabs key and voice ID or choose the transcription service. **Google account** accepts a project ID. With the Google Cloud CLI installed on the assistant host, choose **Connect Google account**, open Google's consent page and paste its authorization code into the dashboard. **Preferences** includes display and speech languages, time zone, city and units. **Save and apply** waits for the current interaction to finish. A locked field shows an active launcher or environment override.
+Open **Voice & services** to enter an ElevenLabs key and voice ID, choose a transcription service or configure the reply provider. **Google account** accepts a project ID. With the Google Cloud CLI installed on the assistant host, choose **Connect Google account**, open Google's consent page and paste its authorization code into the dashboard. **Preferences** includes display and speech languages, time zone, city and units. **Save and apply** waits for the current interaction to finish. A locked field shows an active launcher or environment override.
 
 Linux clients use the host's LAN IPv4 address. With WSL's default NAT the displayed address can be private to the Windows host. Use mirrored networking on a supported Windows/WSL installation and allow inbound TCP 8765 from the local subnet through the Windows and Hyper-V firewalls. Choose the mirrored LAN interface address if the machine has multiple adapters. [WSL networking](https://learn.microsoft.com/windows/wsl/networking)
