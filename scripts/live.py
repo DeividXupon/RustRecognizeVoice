@@ -98,20 +98,20 @@ def main() -> int:
         return 0
     rows: list[dict[str, object]] = []
     if args.action in {"ci-preflight", "setup-failure"}:
-        case = next(
+        hosted_case = next(
             (c for c in CASES if c.key == args.selector and not c.local_only), None
         )
-        if case is None:
+        if hosted_case is None:
             parser.error("Unknown hosted network selector")
         if args.action == "ci-preflight":
-            return ci_preflight(case)
+            return ci_preflight(hosted_case)
         record(
             rows,
-            case.key,
+            hosted_case.key,
             time.monotonic(),
             Outcome.configuration,
             "ci_setup",
-            f"make test-live CASE={case.key}",
+            f"make test-live CASE={hosted_case.key}",
         )
     elif args.action == "hardware":
         start = time.monotonic()
