@@ -17,7 +17,8 @@ To set overrides, copy `.env.example` to `.env` at the installation root and ena
 | `XUPON_SPEAKER_IDENTIFICATION_PROVIDER` | `elevenlabs` | Speaker identity in both pipelines. Choose `none` to skip identification while keeping transcription. |
 | `XUPON_LLM_PROVIDER` | `gemini` | Reply writer. Gemini uses `gemini-3.1-flash-lite`. Select `kilo` to use Kilo Gateway. |
 | `XUPON_KILO_MODEL`, `KILO_API_KEY` | `kilo-auto/free`, unset | Kilo model ID and optional API key. The key overrides the saved dashboard credential. |
-| `XUPON_ROUTER_PROVIDER`, `XUPON_ROUTER_MODEL` | `gemini`, `gemini-3.5-flash-lite` | Independent model for intent decisions. It needs access to structured output and function calling. |
+| `XUPON_ROUTER_PROVIDER`, `XUPON_ROUTER_MODEL` | `gemini`, `gemini-3.5-flash-lite` | Intent provider and the Vertex model used when Gemini is selected. Use `kilo` to route through Kilo Gateway. |
+| `XUPON_KILO_ROUTER_MODEL` | `moonshotai/kimi-k2.6` | Kilo intent model. It needs structured output and function calling. |
 | `XUPON_TTS_PROVIDER`, `XUPON_TTS_VOICE_ID` | `elevenlabs`, empty | Synthesis provider and your chosen voice. Supply a voice ID for spoken replies. |
 | `GOOGLE_CLOUD_PROJECT` | project in local configuration or active gcloud project | Google inference project. An explicit `--cloud-project` takes precedence. |
 | `ELEVENLABS_API_KEY`, `ELEVENLABS_API_KEY_FILE` | key file from TTS configuration | Provide either a key or its file path. An explicit key takes precedence. |

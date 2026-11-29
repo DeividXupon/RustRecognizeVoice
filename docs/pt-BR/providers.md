@@ -34,9 +34,11 @@ Para transcrever com Google no lugar de ElevenLabs, configure `XUPON_STT_PROVIDE
 
 No painel web, abra **Voz e serviços** e selecione **Kilo Gateway** em **Provedor de respostas**. Use o padrão `kilo-auto/free` ou informe um ID do catálogo. Os modelos gratuitos permitem **200 requisições por hora por IP**, com ou sem chave. Para um modelo que exige autenticação, informe a chave do Kilo. Para voltar ao acesso anônimo, selecione **Remover chave salva** e salve. [Catálogo de modelos](https://kilo.ai/models) · [Limites do Kilo](https://kilo.ai/docs/gateway/usage-and-billing)
 
-O Gemini no Vertex AI interpreta a intenção e processa o cadastro privado de perfis. O Kilo recebe os dados usados para escrever a resposta, incluindo histórico, preferências relevantes e resultados de ferramentas quando disponíveis. O modo Auto Free pode encaminhar requisições a provedores que registram entradas e respostas. Confira os termos do modelo antes de enviar dados pessoais ou confidenciais. [Política de dados dos modelos](https://kilo.ai/docs/gateway/models-and-providers)
+Para usar o Kimi na interpretação, selecione **Kimi (Kilo Gateway)** em **Provedor de intenção**. O modelo padrão é `moonshotai/kimi-k2.6`. Informe uma chave do Kilo com acesso a esse modelo. A interpretação e a redação têm configurações independentes. Com Kilo nas duas etapas e ElevenLabs na transcrição, os turnos comuns usam a chave do Kilo para as duas chamadas de modelo. O cadastro privado de perfis continua usando Gemini no Vertex AI.
 
-O launcher também aceita `XUPON_LLM_PROVIDER=kilo`, `XUPON_KILO_MODEL` e `KILO_API_KEY`. [Modelo de ambiente](../../.env.example)
+Quando interpreta a fala, o Kilo recebe a transcrição atual e os registros recentes de roteamento pertinentes. Na redação, o Kilo recebe os dados usados para escrever a resposta, incluindo histórico, preferências relevantes e resultados de ferramentas quando disponíveis. O modo Auto Free pode encaminhar requisições a provedores que registram entradas e respostas. Confira os termos do modelo antes de enviar dados pessoais ou confidenciais. [Política de dados dos modelos](https://kilo.ai/docs/gateway/models-and-providers)
+
+O launcher aceita `XUPON_ROUTER_PROVIDER=kilo` e `XUPON_KILO_ROUTER_MODEL` para a interpretação, além de `XUPON_LLM_PROVIDER=kilo` e `XUPON_KILO_MODEL` para a redação. Os dois usam `KILO_API_KEY` quando fornecida. [Modelo de ambiente](../../.env.example)
 
 ## Verificar cada etapa
 

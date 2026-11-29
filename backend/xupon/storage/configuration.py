@@ -12,6 +12,7 @@ from typing import cast
 from xupon.storage.database import Database, current
 
 DEFAULT_KILO_MODEL = "kilo-auto/free"
+DEFAULT_KILO_ROUTER_MODEL = "moonshotai/kimi-k2.6"
 KILO_API_KEY_FILE = Path("data/dashboard/kilo/api-key")
 
 FIELDS = {
@@ -31,6 +32,7 @@ FIELDS = {
         "kilo_model",
         "router",
         "router_model",
+        "kilo_router_model",
         "tts",
     ),
     "regional": (
