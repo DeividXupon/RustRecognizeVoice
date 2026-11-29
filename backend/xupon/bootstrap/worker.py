@@ -16,7 +16,7 @@ from xupon.bootstrap.cli import WorkerOptions, dispatch, run_worker
 from xupon.bootstrap.protocol import WorkerCommand, emit, start_input
 from xupon.bootstrap.providers import Providers, waiting_bank
 from xupon.bootstrap.reminders import notification_settings, reminder_scheduler
-from xupon.bootstrap.tools import start_play_tv, start_research
+from xupon.bootstrap.tools import start_research
 from xupon.conversation.legacy_memory import LegacyConversationMemory
 from xupon.voice_interaction.capture.frames import AudioFrames
 from xupon.voice_interaction.events import turn_fields
@@ -86,7 +86,7 @@ def _listen_legacy(args: WorkerOptions, lifecycle: contextlib.ExitStack) -> None
         if event == "answer" and fields.get("phase") == "done":
             fields["text"], _ = prepare_speech(speech_text)
         emit(event, **fields)
-        if voice and event == "research" and fields.get("tool") != "play_tv":
+        if voice and event == "research":
             if fields.get("phase") == "done":
                 voice.note_research(fields["id"], "done", sources=fields.get("sources"))
             else:
@@ -178,17 +178,13 @@ def _listen_legacy(args: WorkerOptions, lifecycle: contextlib.ExitStack) -> None
                 from xupon.conversation.legacy import AnswerWorker
 
                 research = start_research()
-                play_tv = start_play_tv()
                 if research:
                     lifecycle.callback(research.close)
-                if play_tv:
-                    lifecycle.callback(play_tv.close)
                 answer_api = providers.reply_generator(
                     streaming=False,
                     project=args.cloud_project,
                     voice_enabled=not args.no_voice,
                     research=research,
-                    play_tv=play_tv,
                     weather=OpenMeteo(),
                     calendar=calendar_service(),
                 )

@@ -4,9 +4,7 @@ import json
 from pathlib import Path
 import tempfile
 import unittest
-from unittest.mock import AsyncMock
 from xupon.conversation.memory import ConversationMemory, requests_new_conversation
-from xupon.adapters.research.opencode.client import ResearchError
 from tests.support.tool_stream import backend, connection, event
 from xupon.conversation.legacy_memory import LegacyConversationMemory
 
@@ -105,7 +103,7 @@ class ResetIntentTests(unittest.TestCase):
         )
         self.addCleanup(context.close)
         context.activate(1)
-        context.begin(1, "Meu jogo é Majora")
+        context.begin(1, "Minha cidade é Paris")
         context.record(1, "done", "Entendido.")
         self.assertFalse(any(name == "context_reset" for name, _ in events))
         old = memory.session_id
@@ -122,17 +120,16 @@ class ResetIntentTests(unittest.TestCase):
 
 
 class ResetRoutingTests(unittest.IsolatedAsyncioTestCase):
-    async def test_reset_cleans_opencode_before_gemini_and_forwards_only_new_topic(
+    async def test_reset_forwards_only_the_new_topic_to_the_writer(
         self,
     ) -> None:
-        """Given a conversation with a research session,
+        """Given a conversation with prior history,
         When a new topic starts,
-        Then the old remote session is cleared before the writer receives the new topic.
+        Then the writer receives the new topic without prior history.
 
         Source: https://github.com/DeividXupon/RustRecognizeVoice/blob/5d88fa0ba9d681c17b6924c17508cea378e36016/tests/backend/test_context_reset.py#L84-L94
         """
         research = backend()
-        research.reset_conversation = AsyncMock()
         async with connection([event([{"text": "Tóquio."}])], research) as (
             api,
             requests,
@@ -146,51 +143,7 @@ class ResetRoutingTests(unittest.IsolatedAsyncioTestCase):
                     conversation_id="b" * 32,
                 )
             ]
-        research.reset_conversation.assert_awaited_once_with("b" * 32)
         research.search.assert_not_awaited()
         self.assertEqual(result, ["Tóquio."])
         self.assertNotIn("Dado antigo", json.dumps(requests))
         self.assertEqual(len(requests), 1)
-
-    async def test_remote_cleanup_failure_keeps_fresh_context_and_reports_notice(
-        self,
-    ) -> None:
-        """Given a conversation with a research session,
-        When remote cleanup fails,
-        Then local context still resets and a notice reports the failure.
-
-        Source: https://github.com/DeividXupon/RustRecognizeVoice/blob/5d88fa0ba9d681c17b6924c17508cea378e36016/tests/backend/test_context_reset.py#L96-L103
-        """
-        research = backend()
-        research.reset_conversation = AsyncMock(
-            side_effect=ResearchError("Limpeza pendente.")
-        )
-        async with connection(
-            [event([{"text": "Vamos começar de novo."}])], research
-        ) as (api, requests, _):
-            result = [
-                x
-                async for x in api.stream(
-                    "Reseta o contexto",
-                    [{"role": "user", "text": "Antigo"}],
-                    conversation_id="b" * 32,
-                )
-            ]
-        self.assertEqual(result[0]["event"], "notice")
-        self.assertEqual(result[-1], "Vamos começar de novo.")
-        self.assertNotIn("Antigo", json.dumps(requests))
-
-    async def test_normal_turn_does_not_reset_research(self) -> None:
-        """Given a conversation with a research session,
-        When the user continues a normal turn,
-        Then the research session is retained.
-
-        Source: https://github.com/DeividXupon/RustRecognizeVoice/blob/5d88fa0ba9d681c17b6924c17508cea378e36016/tests/backend/test_context_reset.py#L105-L110
-        """
-        research = backend()
-        research.reset_conversation = AsyncMock()
-        async with connection([event([{"text": "Azul."}])], research) as (api, _, _):
-            _ = [
-                x async for x in api.stream("Qual era a cor?", conversation_id="b" * 32)
-            ]
-        research.reset_conversation.assert_not_awaited()

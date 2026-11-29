@@ -33,9 +33,22 @@ Run `bash scripts/run.sh --no-voice` and ask a question to test routing and writ
 
 To select **Google Speech** for transcription, enable the Cloud Speech-to-Text API (`speech.googleapis.com`) and set `XUPON_STT_PROVIDER=google`. The legacy Google Speech adapter uses the CLI login from `gcloud auth login`. Google transcription and ElevenLabs synthesis can be selected independently. [Provider settings](../reference/configuration.md)
 
-## Optional web research and games
+## Optional web research
 
-Install the OpenCode CLI in the worker's environment for either capability. Run `opencode providers login --provider opencode` to create the native Console login in `$XDG_DATA_HOME/opencode/auth.json` (normally under `~/.local/share`), or supply `OPENCODE_API_KEY`. Research accepts an alternative credential file in `credentials_file`. Restart the dashboard after changing credentials. [OpenCode settings loader](../../backend/xupon/adapters/research/opencode/client.py)
+Enable `config/research.json` and restart Xupon. The research panel shows progress, the engine that provided the evidence, and its source links. A query contains only public context needed for the lookup, including exact names, places, numbers and dates resolved in the configured time zone. [Research template](../../config/research.example.json) · [Query preparation](../engineering/intent-routing.md#web-search-queries)
 
-- **Research.** Set `enabled` in `config/research.json`. The local service searches public sources using a conversation-specific research session. The default settings can fall back to the configured model when a free model cannot complete the search. The dashboard reports which model produced the evidence. [Research template](../../config/research.example.json)
-- **Games.** Set the path of your play-tv skill, Sunshine executable and installed games in `config/play-tv.json`, then enable it. The Windows host must have access to the game executables and any required assets. Use Moonlight on the TV for the streaming destination. To inspect configured game paths and processes from WSL without launching games, run `PYTHONPATH=backend .venv/bin/python -m xupon.features.media_control.service check`. [Media configuration template](../../config/play-tv.example.json)
+### Direct search
+
+List `ddgs` and `searxng` in `engines` in preference order. The default order is DDGS followed by SearXNG. You can list either engine on its own. The first engine to return usable public sources supplies up to ten short excerpts and links to the reply model. The panel shows the same source links. If the first page of an engine fails or yields no usable sources, Xupon tries the next entry. Direct search uses the search excerpts as evidence. Each lookup is independent.
+
+If the first page contains one to nine usable sources, Xupon requests a second page within the same ten-second deadline for that engine. It keeps the first page's evidence if the second request fails or the deadline expires.
+
+```json
+{
+  "enabled": true,
+  "engines": ["ddgs", "searxng"],
+  "searxng_url": "http://127.0.0.1:8080"
+}
+```
+
+DDGS is installed with the worker dependencies. For SearXNG, run an instance with JSON enabled in `search.formats` and set `searxng_url` to its base URL. The base URL defaults to `http://127.0.0.1:8080`. Neither adapter requires a paid search API key. The reply model still receives the excerpts as input. [DDGS library](https://pypi.org/project/ddgs/) · [SearXNG installation](https://docs.searxng.org/admin/installation.html) · [SearXNG search formats](https://docs.searxng.org/admin/settings/settings_search.html)

@@ -14,6 +14,7 @@ from xupon.conversation.tools import ToolServices
 @dataclass(frozen=True)
 class WriterBinding:
     """Bundle the text writer and structured-call capability used by routed replies."""
+
     writer: TextWriter
     project: str | None = None
     structured_reply: StructuredReply | None = None
@@ -22,14 +23,23 @@ class WriterBinding:
 def gemini_writer(options: ReplyOptions) -> WriterBinding:
     """Construct a Gemini writer and its structured registration interpreter."""
     from xupon.adapters.llm.gemini.text import GeminiTextWriter
+
     writer = GeminiTextWriter(options.project, voice_enabled=options.voice_enabled)
     return WriterBinding(writer, writer.project, writer.structured_reply)
 
 
-def routed_replies(options: ReplyOptions, build_writer: Callable[[ReplyOptions], WriterBinding]) -> RoutedAnswers:
+def routed_replies(
+    options: ReplyOptions, build_writer: Callable[[ReplyOptions], WriterBinding]
+) -> RoutedAnswers:
     """Combine the independent router, writer and tools for batch or streaming delivery."""
     router = build_router(options.project, settings=options.settings)
     binding = build_writer(options)
-    services = ToolServices(options.research, options.play_tv, options.weather, options.calendar)
-    return RoutedAnswers(RouteCoordinator(router), binding.writer, services, options.people,
-                         binding.project, binding.structured_reply)
+    services = ToolServices(options.research, options.weather, options.calendar)
+    return RoutedAnswers(
+        RouteCoordinator(router),
+        binding.writer,
+        services,
+        options.people,
+        binding.project,
+        binding.structured_reply,
+    )

@@ -197,7 +197,6 @@ class LegacyResearchBridgeTests(unittest.TestCase):
             voice_enabled=False,
             research=backend,
             owns_research=False,
-            play_tv=None,
             weather=None,
             calendar=None,
             people=None,

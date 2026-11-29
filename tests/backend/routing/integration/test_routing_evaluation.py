@@ -82,21 +82,21 @@ class Scoring(unittest.TestCase):
         wrong = Call.capture(
             "consultar_clima", {"local": "Paris", "dias_a_frente": 0, "pais": "US"}
         )
-        game = Call.capture("play_tv", {"destino": "pc", "jogo": "majora"})
+        search = Call.capture("consultar_web", {"consulta": "Paris transit updates"})
         required = FixtureTurn(
             "both",
             "ambos",
             "Ok",
             "Ok",
-            ("tools.weather", benchmark.GAME_PATH),
-            (paris, game),
+            ("tools.weather", "research.web"),
+            (paris, search),
             False,
         )
         slipped = Observation(
-            1, 0, required, required.routes, (game, wrong, game), (), True, "", 100
+            1, 0, required, required.routes, (search, wrong, search), (), True, "", 100
         )
         swapped = Observation(
-            2, 0, required, required.routes, (game, paris), (), False, "", 120
+            2, 0, required, required.routes, (search, paris), (), False, "", 120
         )
         summary = score([error, slipped, swapped])
         self.assertEqual(summary["correct_paths"], 2)
@@ -229,28 +229,28 @@ class Driver(unittest.IsolatedAsyncioTestCase):
         speakers = []
 
         class Previous:
-            def __init__(self, project, *, voice_enabled, play_tv, weather):
-                self.tools = play_tv
+            def __init__(self, project, *, voice_enabled, research, weather):
+                self.tools = research
 
             async def stream(self, text, history, conversation_id, on_intent, speaker):
                 speakers.append(dict(speaker))
                 if text == "Yes":
                     on_intent("clarify")
-                if text == "Play":
-                    await self.tools.execute("majora", destination="pc")
+                if text == "Search":
+                    await self.tools.search("Paris transit updates")
                 yield "Recorded reply"
 
             async def aclose(self):
                 pass
 
-        game = Call.capture("play_tv", {"jogo": "majora", "destino": "pc"})
+        search = Call.capture("consultar_web", {"consulta": "Paris transit updates"})
         turns = (
             FixtureTurn(
                 "Hello", "Olá", "Hi", "Oi", ("conversation.answer",), (), False
             ),
             FixtureTurn("Yes", "Sim", "What?", "O quê?", ("clarify",), (), True),
             FixtureTurn(
-                "Play", "Abra", "OK", "OK", (benchmark.GAME_PATH,), (game,), False
+                "Search", "Pesquise", "OK", "OK", ("research.web",), (search,), False
             ),
         )
         with patch(

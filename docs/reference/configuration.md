@@ -10,7 +10,7 @@ To set overrides, copy `.env.example` to `.env` at the installation root and ena
 | --- | --- | --- |
 | `XUPON_UI_LANGUAGE` | `en` | Dashboard locale. Choose English or `pt-BR`. |
 | `XUPON_SPEECH_LANGUAGE` | `en-US` | Language tag for recognition and spoken replies. Independent of UI language. |
-| `XUPON_TIMEZONE` | `auto` | Time zone for calendar and reminders. Accepts an IANA name such as `Europe/London`. Automatic detection falls back to UTC. |
+| `XUPON_TIMEZONE` | `auto` | Time zone for calendar, reminders and relative dates in web searches. Accepts an IANA name such as `Europe/London`. Automatic detection falls back to UTC. |
 | `XUPON_WEATHER_LOCATION`, `XUPON_UNITS` | empty, `metric` | City used when a forecast omits a place, and weather display units. `imperial` is also supported. |
 | `XUPON_HOLIDAY_REGION` | empty | Optional holiday calendar. `BR` selects Brazilian national holidays. |
 | `XUPON_STT_PROVIDER` | `elevenlabs` | Speech recognition. `google` is also available. |
@@ -20,7 +20,6 @@ To set overrides, copy `.env.example` to `.env` at the installation root and ena
 | `XUPON_TTS_PROVIDER`, `XUPON_TTS_VOICE_ID` | `elevenlabs`, empty | Synthesis provider and your chosen voice. Supply a voice ID for spoken replies. |
 | `GOOGLE_CLOUD_PROJECT` | project in local configuration or active gcloud project | Google inference project. An explicit `--cloud-project` takes precedence. |
 | `ELEVENLABS_API_KEY`, `ELEVENLABS_API_KEY_FILE` | key file from TTS configuration | Provide either a key or its file path. An explicit key takes precedence. |
-| `OPENCODE_API_KEY` | native OpenCode Console credential | Credential for the optional research and game adapters. |
 | `XUPON_ROOT` | discovered installation directory | Export this in the shell when locating a separate installation before launch. |
 | `XUPON_CONFIG_DIR` | `config` in the installation | Directory containing the regional and provider-selection profiles. |
 
@@ -31,7 +30,7 @@ To set overrides, copy `.env.example` to `.env` at the installation root and ena
 | [Regional template](../../config/regional.example.json) and [provider template](../../config/providers.example.json) | Persistent alternatives to the regional and provider-selection environment settings. |
 | [Cloud template](../../config/cloud.example.json) and [voice template](../../config/tts.example.json) | Project ID, voice ID, synthesis model, stability, base direction and key-file location. |
 | [Speakers template](../../config/speakers.example.json) | Optional identification model and allowed Speaker Library IDs. |
-| [Research template](../../config/research.example.json) and [games template](../../config/play-tv.example.json) | Opt-in switches, research timeouts and sessions, Windows game paths and skill location. |
+| [Research template](../../config/research.example.json) | Opt-in switch, search engine order and SearXNG base URL. |
 | [Audio template](../../config/audio.example.json) | Optional output selection for the legacy Windows player. The streaming host follows the Windows defaults. |
 | [Pipeline settings](../../config/pipeline.json) | Follow-up and hesitation windows, memory lifetime and location, playback buffering and metrics output. |
 | [English feedback bank](../../config/waiting-audio.en.json) and [Portuguese feedback bank](../../config/waiting-audio.json) | Waiting and listening audio settings, delay and preset definitions. |
@@ -44,7 +43,6 @@ To set overrides, copy `.env.example` to `.env` at the installation root and ena
 | `data/people/` | Profile Markdown, enrollment samples, secret verifiers and notification test state. |
 | `data/calendar/calendar.sqlite3` | Calendar events, reminder state and holiday cache. |
 | `data/conversation.json` | Saved text of the active conversation and its expiration. |
-| `data/opencode-research/`, `data/play-tv/` | Optional service state and game jobs. |
 | `data/waiting-audio/`, `data/system-audio/` | Generated WAVs and manifests for prerecorded feedback. |
 | `logs/` | Worker and native host diagnostics, per-turn timing records and any locally produced benchmark reports. |
 

@@ -30,7 +30,6 @@ class WorkerSpeechTests(unittest.TestCase):
                 env.resolve.assert_not_called()
                 env.gcloud.assert_not_called()
                 env.research_start.assert_not_called()
-                env.play_start.assert_not_called()
                 ready = next(
                     event for event in env.events if event["event"] == "speech_ready"
                 )
@@ -64,7 +63,6 @@ class WorkerSpeechTests(unittest.TestCase):
                     env.resolve,
                     env.gcloud,
                     env.research_start,
-                    env.play_start,
                 ):
                     client.assert_not_called()
                 self.assertFalse(
@@ -97,14 +95,11 @@ class WorkerSpeechTests(unittest.TestCase):
                 self.assertEqual(options.project, env.args.cloud_project)
                 self.assertFalse(options.voice_enabled)
                 self.assertIs(options.research, env.research)
-                self.assertIs(options.play_tv, env.play_tv)
                 from xupon.adapters.weather.open_meteo.forecast import OpenMeteo
                 from xupon.features.calendar.service import CalendarService
 
                 self.assertIsInstance(options.weather, OpenMeteo)
                 self.assertIsInstance(options.calendar, CalendarService)
-                env.play_start.assert_called_once()
-                env.play_tv.close.assert_called_once()
                 env.research_start.assert_called_once_with()
                 env.stream_voice.assert_not_called()
                 env.legacy_voice.assert_not_called()

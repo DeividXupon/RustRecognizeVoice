@@ -250,8 +250,6 @@ pub struct ResearchUpdate {
     pub id: u64,
     pub phase: ResearchPhase,
     #[serde(default)]
-    pub tool: String,
-    #[serde(default)]
     pub query: String,
     #[serde(default)]
     pub message: String,

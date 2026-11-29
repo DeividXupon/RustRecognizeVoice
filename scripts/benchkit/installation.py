@@ -39,7 +39,7 @@ def prepare(root: Path, tree: Path, model_dir: Path) -> None:
         (root / "models" / name).symlink_to((model_dir / name).resolve())
     config = root / "config"
     config.mkdir()
-    for name in ("providers", "research", "play-tv", "regional"):
+    for name in ("providers", "research", "regional"):
         shutil.copy(tree / f"config/{name}.example.json", config / f"{name}.json")
     shutil.copy(tree / "config/pipeline.json", config)
     people = root / "data/people"
@@ -129,7 +129,6 @@ def fingerprint(
         for p in (
             "providers.example.json",
             "research.example.json",
-            "play-tv.example.json",
             "regional.example.json",
             "pipeline.json",
         )

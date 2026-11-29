@@ -4,7 +4,7 @@ import asyncio
 import json
 import unittest
 from xupon.conversation.ports import AnswerError
-from xupon.adapters.research.opencode.client import ResearchError
+from xupon.features.research.errors import ResearchError
 from tests.support.streams import BytesStream
 from tests.support.tool_stream import event, tool_call, backend, connection
 
@@ -20,7 +20,7 @@ class ResearchRoutingTests(unittest.IsolatedAsyncioTestCase):
         Source: https://github.com/DeividXupon/RustRecognizeVoice/blob/5d88fa0ba9d681c17b6924c17508cea378e36016/tests/backend/test_research_routing.py#L179-L194
         """
         for error, expected in [
-            (ResearchError("OpenCode indisponível."), "OpenCode indisponível."),
+            (ResearchError("Buscador indisponível."), "Buscador indisponível."),
             (
                 RuntimeError("private-token=do-not-expose"),
                 "Não foi possível concluir a pesquisa na internet. Tente novamente.",

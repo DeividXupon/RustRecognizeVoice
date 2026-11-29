@@ -8,6 +8,7 @@ Choose the contract for the capability you want to change. The feature owns the 
 | Speaker identification | [SpeakerRecognizer](../../backend/xupon/features/people/identification.py) | [ElevenLabs](../../backend/xupon/adapters/speaker_identification/elevenlabs/) or `none` |
 | Intent classification and function selection | [IntentRouter](../../backend/xupon/conversation/routing/contracts.py) | [Gemini router](../../backend/xupon/adapters/intent_routing/gemini/) |
 | Reply text | [TextWriter](../../backend/xupon/conversation/routing/replies.py) | [Gemini writer](../../backend/xupon/adapters/llm/gemini/text.py) |
+| Web research | [Research](../../backend/xupon/conversation/tools.py) | [DDGS and SearXNG](../../backend/xupon/adapters/research/) |
 | Text to speech | [SpeechSynthesizer and BatchSpeechSynthesizer](../../backend/xupon/voice_interaction/speech_output/ports.py) | [ElevenLabs speech output](../../backend/xupon/adapters/tts/elevenlabs/) |
 
 ## Replace ElevenLabs speech output

@@ -37,4 +37,4 @@ Para transcrever com Google no lugar de ElevenLabs, configure `XUPON_STT_PROVIDE
 3. Inicie em `--no-voice` e observe a resposta escrita. Erros sobre projeto, cota ou permissão aparecem no painel.
 4. Inicie sem essas opções para ouvir a voz. Uma falha de síntese ou reprodução ainda permite ler a resposta.
 
-[Controles da conversa](voice.md) · [Voz e avisos locais](audio.md) · [Pesquisa e jogos com OpenCode](integrations.md)
+[Controles da conversa](voice.md) · [Voz e avisos locais](audio.md) · [Pesquisa na web](integrations.md)

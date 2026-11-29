@@ -49,5 +49,4 @@ jobs:
       eleven_key: ${{ matrix.account == 'elevenlabs' && secrets.XUPON_LIVE_ELEVENLABS_KEY || '' }}
       voice_id: ${{ matrix.case == 'tts.elevenlabs' && secrets.XUPON_LIVE_VOICE_ID || '' }}
       speaker_id: ${{ matrix.case == 'speaker_identification.elevenlabs' && secrets.XUPON_LIVE_SPEAKER_ID || '' }}
-      research_key: ${{ matrix.account == 'opencode' && secrets.XUPON_LIVE_OPENCODE_KEY || '' }}
       topic: ${{ matrix.account == 'ntfy' && secrets.XUPON_LIVE_NTFY_TOPIC || '' }}

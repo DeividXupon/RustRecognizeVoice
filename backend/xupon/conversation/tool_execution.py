@@ -13,9 +13,9 @@ from xupon.features.calendar.events import (
     validate_arguments as validate_calendar,
 )
 from xupon.features.calendar.service import spoken_result as calendar_spoken_result
-from xupon.features.media_control.service import GAMES, PlayTVError
 from xupon.features.people.profiles import PeopleError
 from xupon.features.people.workflow import AUTHOR_FUNCTION, NOTIFICATION_FUNCTION
+from xupon.features.research.query import SearchQuery, prepare_search
 from xupon.features.weather.forecast import WeatherError, validate_arguments
 
 from xupon.conversation.tool_prompts import (
@@ -37,12 +37,12 @@ async def execute_call(
     people: ToolActor | None = None,
     notification_permitted: bool = False,
     routed: bool = False,
+    search_query: SearchQuery | None = None,
 ) -> AsyncGenerator[str | dict[str, object], None]:
     """Validate feature arguments, execute one selected tool and yield progress and a grounded response."""
     from xupon.features.research.errors import ResearchError
 
-    play, research, weather, calendar = (
-        services.play_tv,
+    research, weather, calendar = (
         services.research,
         services.weather,
         services.calendar,
@@ -251,70 +251,21 @@ async def execute_call(
             async for text in stream:
                 yield text
         return
-    if call.name == "play_tv":
-        args = call.arguments
-        if (
-            play is None
-            or set(args) != {"jogo", "destino"}
-            or not isinstance(args["jogo"], str)
-            or args["jogo"] not in GAMES
-            or not isinstance(args["destino"], str)
-            or args["destino"] not in ("tv", "pc")
-        ):
-            raise AnswerError(
-                localized("tool_dispatch.the_play_tv_request_contained_an", spoken=True)
-            )
-        game = args["jogo"]
-        if on_intent:
-            on_intent("tool")
-        yield dict(
-            event="research",
-            tool="play_tv",
-            phase="searching",
-            query=game,
-            message=localized("tool_dispatch.preparing_the_game_with_play_tv"),
-            sources=[],
-        )
-        try:
-            context = {"conversation_id": conversation_id} if conversation_id else {}
-            result = await play.execute(game, destination=args["destino"], **context)
-        except PlayTVError as error:
-            result = dict(status="error", message=str(error))
-        except Exception:
-            result = dict(
-                status="error",
-                message=localized("tool_dispatch.unable_to_prepare_the_game_check"),
-            )
-        phase = (
-            "done"
-            if result.get("status")
-            in ("started", "starting", "already_running", "checked")
-            else "error"
-        )
-        yield dict(
-            event="research",
-            tool="play_tv",
-            phase=phase,
-            query=game,
-            message=result.get("message", ""),
-            sources=[],
-        )
-        async with aclosing(render(call, result)) as stream:
-            async for text in stream:
-                yield text
-        return
     if research is None:
         raise AnswerError(localized("tool_dispatch.research_is_disabled", spoken=True))
-    query = _query(call)
+    search = (
+        search_query
+        if search_query is not None
+        else prepare_search({"consulta": _query(call)})
+    )
+    query = search.text
     if on_intent:
         on_intent("tool")
     yield {
         "event": "research",
         "phase": "searching",
         "query": query,
-        "message": localized(
-            "tool_dispatch.searching_the_web_with_opencode", spoken=True
-        ),
+        "message": localized("tool_dispatch.searching_the_web", spoken=True),
         "sources": [],
     }
     try:
@@ -356,10 +307,9 @@ async def execute_call(
         yield UNAVAILABLE_REPLY
         return
 
-    async with aclosing(
-        render(
-            call, {"text": result.get("text", ""), "sources": result.get("sources", [])}
-        )
-    ) as stream:
+    evidence = {"text": result.get("text", ""), "sources": result.get("sources", [])}
+    if search.dates:
+        evidence["resolved_dates"] = search.dates
+    async with aclosing(render(call, evidence)) as stream:
         async for text in stream:
             yield text

@@ -47,12 +47,12 @@ class LiveProviderTests(unittest.TestCase):
                 work,
                 {
                     "HOME": "/private",
-                    "OPENCODE_API_KEY": "other",
+                    "XUPON_LIVE_NTFY_TOPIC": "other",
                     "ELEVENLABS_API_KEY": "chosen",
                 },
             )
             self.assertEqual(env["HOME"], temp)
-            self.assertNotIn("OPENCODE_API_KEY", env)
+            self.assertNotIn("XUPON_LIVE_NTFY_TOPIC", env)
             self.assertEqual(env["ELEVENLABS_API_KEY"], "chosen")
             self.assertEqual(
                 (work / "config/tts.json").read_bytes(),
@@ -73,13 +73,13 @@ class LiveProviderTests(unittest.TestCase):
             popen.assert_not_called()
 
     def test_hardware_requires_a_target(self) -> None:
-        """Given a media case with a game and no selected physical display,
+        """Given a microphone case with no selected input device,
         When an operator requests it,
-        Then selection fails before opening the media session.
+        Then selection fails before opening any audio device.
         Source: docs/engineering/live-tests.md#hardware-contracts
         """
         with self.assertRaisesRegex(ValueError, "DEVICE"):
-            validate_device("media.opencode", "", "majora")
+            validate_device("audio.microphone", "")
 
     def test_report_only_exports_fixed_fields(self) -> None:
         """Given an unsuccessful provider case with credentials in the environment,

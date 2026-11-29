@@ -10,6 +10,7 @@ sounddevice==0.5.3
 soxr==1.0.0
 google-cloud-speech==2.41.0
 httpx==0.28.1
+ddgs==9.16.1
 websockets==15.0.1
 google-auth==2.62.2
 transformers==5.10.1

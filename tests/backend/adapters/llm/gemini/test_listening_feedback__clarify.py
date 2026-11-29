@@ -19,7 +19,7 @@ class ClarificationTests(unittest.IsolatedAsyncioTestCase):
     ) -> None:
         """Given a clarification turn,
         When the model has chat history,
-        Then it can clarify using history but cannot call research or game tools.
+        Then it can clarify using history but cannot call the web research tool.
 
         Source: https://github.com/DeividXupon/RustRecognizeVoice/blob/5d88fa0ba9d681c17b6924c17508cea378e36016/tests/backend/test_listening_feedback.py#L269-L285
         """
@@ -37,14 +37,13 @@ class ClarificationTests(unittest.IsolatedAsyncioTestCase):
                 auth=Mock(token=AsyncMock(return_value="private")),
                 client=client,
             )
-            api.research, api.play_tv = Mock(), Mock()
+            api.research = Mock()
             history = [dict(role="user", text="Vamos conversar sobre viagens.")]
             result = [
                 text
                 async for text in api.stream("uma dúvida em", history, clarify=True)
             ]
             api.research.search.assert_not_called()
-            api.play_tv.execute.assert_not_called()
         self.assertEqual(result, ["Uma dúvida sobre o quê?"])
         self.assertEqual(
             requests[0]["contents"][0]["parts"][0]["text"], history[0]["text"]
@@ -84,7 +83,6 @@ class ClarificationTests(unittest.IsolatedAsyncioTestCase):
                 auth=Mock(token=AsyncMock(return_value="private")),
                 client=client,
                 research=Mock(),
-                play_tv=Mock(),
             )
             result = [
                 text
@@ -93,7 +91,6 @@ class ClarificationTests(unittest.IsolatedAsyncioTestCase):
                 )
             ]
             api.research.search.assert_not_called()
-            api.play_tv.execute.assert_not_called()
         self.assertEqual(result, ["O que exatamente você quer fazer?"])
         self.assertEqual(intents, ["clarify"])
         self.assertEqual(len(requests), 1)

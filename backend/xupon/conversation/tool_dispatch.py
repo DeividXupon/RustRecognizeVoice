@@ -28,8 +28,6 @@ from xupon.conversation.tool_prompts import (
     RESPONSE_DECLARATION,
     RESPONSE_INSTRUCTION,
     DECLARATION,
-    PLAY_DECLARATION,
-    PLAY_INSTRUCTION,
     instruction,
     _response_text as _response_text,
     _finish_tool,
@@ -46,13 +44,11 @@ async def stream_with_research(
     people: PeopleTurn | None = None,
 ) -> AsyncGenerator[str | dict[str, object], None]:
     """Resolve one tool decision and stream only the owning feature's progress and grounded reply."""
-    play = services.play_tv if allow_external else None
     research = services.research if allow_external else None
     weather = services.weather if allow_external else None
     calendar = services.calendar if allow_external else None
     declarations = (
         ([DECLARATION] if research is not None else [])
-        + ([PLAY_DECLARATION] if play is not None else [])
         + ([WEATHER_DECLARATION] if weather is not None else [])
         + ([CALENDAR_DECLARATION] if calendar is not None else [])
         + (people.declarations() if people and allow_external else [])
@@ -60,7 +56,6 @@ async def stream_with_research(
     )
     instructions = [
         (instruction() if research is not None else "")
-        + (PLAY_INSTRUCTION if play is not None else "")
         + (weather_instruction() if weather is not None else "")
         + (calendar_instruction() if calendar is not None else "")
         + RESPONSE_INSTRUCTION
