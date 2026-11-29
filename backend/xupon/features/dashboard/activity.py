@@ -181,11 +181,16 @@ def turn_details(database: Database, ident: str) -> dict[str, object] | None:
 
         providers = rows(
             "provider_calls",
-            "id,occurred_at,provider,capability,model,duration_ms,outcome,error_code,usage",
+            "id,occurred_at,provider,capability,model,duration_ms,outcome,error_code,usage,diagnostics",
         )
         for call in providers:
             call["usage"] = (
                 json.loads(cast(str, call["usage"])) if call["usage"] else None
+            )
+            call["diagnostics"] = (
+                json.loads(cast(str, call["diagnostics"]))
+                if call["diagnostics"]
+                else None
             )
         tools = rows(
             "tool_executions", "id,occurred_at,tool,step,duration_ms,outcome,error_code"

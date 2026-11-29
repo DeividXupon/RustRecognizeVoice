@@ -16,6 +16,18 @@ Use uma chave com **Speech to Text: Access** para transcrever e identificar locu
 
 Para verificar uma credencial existente, use `.venv/bin/python scripts/setup-elevenlabs.py --check`. O configurador consulta a voz sem gerar áudio e grava o arquivo de chave com permissão `600` após validar o acesso. A variável de ambiente tem prioridade. Reinicie a aplicação depois de alterar a configuração. Transcrição, identificação opcional pela Speaker Library e síntese usam a conta ElevenLabs. A [documentação das gravações de locutor](features.md#cadastro-e-autoria) explica o uso da Speaker Library. [Autenticação ElevenLabs](https://elevenlabs.io/docs/api-reference/authentication) · [Preços de API](https://elevenlabs.io/pricing/api)
 
+## Sherpa-ONNX para identificação local de locutor
+
+No painel **Voz e serviços → Entrada de voz**, selecione **Sherpa-ONNX · CAM++ INT8** em **Identificar quem está falando** e salve. O Xupon usa os áudios já aprovados no [cadastro de voz](features.md#cadastro-e-autoria). Para perfis que só têm um ID do ElevenLabs, conclua o cadastro com as gravações locais. A opção equivalente na instalação é `XUPON_SPEAKER_IDENTIFICATION_PROVIDER=sherpa_onnx`.
+
+Com as gravações cadastradas, o Xupon baixa automaticamente cerca de 8,6 MB para `models/sherpa-onnx-campplus-int8/` na primeira identificação. O próprio worker compara as vozes na CPU. Com o modelo em cache, a identificação roda offline e dispensa chave de API. Os áudios e vetores de voz usados nessa identificação ficam no dispositivo. [Modelo CAM++ INT8](https://huggingface.co/Luigi/campplus-zh-en-onnx)
+
+## UncloseAI Parakeet V3 para transcrição
+
+No painel **Voz e serviços**, selecione **UncloseAI (Parakeet V3)** em **Entender minha fala**. Também é possível selecionar pelo `XUPON_STT_PROVIDER=uncloseai`. Na primeira inicialização com o Parakeet selecionado, o Xupon baixa cerca de 2,5 GB para a pasta `models/` da instalação. Aguarde o carregamento antes de falar.
+
+O próprio Xupon executa o modelo na CPU. Com os arquivos baixados, a transcrição funciona offline e sem chave de API. O Parakeet detecta automaticamente o idioma, inclusive português, e a transcrição aparece ao fim da fala. [Modelo Parakeet](https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3)
+
 ## Piper para voz local
 
 O Piper sintetiza as respostas sem internet depois da instalação do motor e do download da voz. No Raspberry Pi, use um sistema de 64 bits. Na raiz do repositório, instale o Piper em um ambiente Python próprio e inicie o servidor com a voz brasileira Cadu.
@@ -41,6 +53,8 @@ Para autorizar pelo painel, deixe o Google Cloud CLI disponível no `PATH`. Em *
 Para transcrever com Google no lugar de ElevenLabs, configure `XUPON_STT_PROVIDER=google`, forneça um projeto com a API Speech-to-Text e credenciais Google. A troca de STT preserva a escolha de síntese. Para o reconhecimento local da palavra de ativação, use `--no-transcription`.
 
 ## Kilo Gateway
+
+O Kilo Gateway e o provedor que executa o modelo podem impor limites de requisições. O Xupon mostra a cota de 200 por hora por IP quando o gateway a identifica na resposta. Para os demais códigos HTTP 429, o Xupon informa que a requisição foi limitada. [Cota dos modelos gratuitos](https://kilo.ai/docs/gateway/usage-and-billing#free-model-rate-limits) · [Limites dos provedores](https://kilo.ai/docs/getting-started/using-kilo-for-free)
 
 No painel web, abra **Voz e serviços** e selecione **Kilo Gateway** em **Provedor de respostas**. Use o padrão `kilo-auto/free` ou informe um ID do catálogo. Os modelos gratuitos permitem **200 requisições por hora por IP**, com ou sem chave. Para um modelo que exige autenticação, informe a chave do Kilo. Para voltar ao acesso anônimo, selecione **Remover chave salva** e salve. [Catálogo de modelos](https://kilo.ai/models) · [Limites do Kilo](https://kilo.ai/docs/gateway/usage-and-billing)
 

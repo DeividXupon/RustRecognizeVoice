@@ -11,6 +11,8 @@
 "tests/backend/routing/integration/test_routed_turns.py" = "backend/xupon/conversation/routing"
 "tests/backend/routing/integration/test_routing_evaluation.py" = "scripts/routing_evaluation.py"
 "tests/contracts/routing/test_intent_router__routingcontracts.py" = "backend/xupon/conversation/routing/contracts.py"
+"tests/backend/adapters/intent_routing/test_transcript_recovery_wire.py" = "backend/xupon/conversation/routing/recovery.py"
+"tests/backend/routing/application/test_transcript_recovery.py" = "backend/xupon/conversation/routing/recovery.py"
 
 [aliases]
 "tests.backend.routing.application.test_route_coordinator__routing.RouteCoordinatorTests.test_duplicate_after_failed_writer_or_cancel_does_not_call_device_again" = "retry_after_dispatch"

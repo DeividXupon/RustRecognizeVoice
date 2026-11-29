@@ -23,6 +23,7 @@ from xupon.conversation.routing.contracts import (
     RoutingError,
 )
 from xupon.conversation.tools import ToolCall
+from xupon.storage.provider_details import failure_response
 from xupon.storage import configuration
 
 PROVIDERS = (
@@ -218,8 +219,21 @@ class ChatCompletionsRouterTests(unittest.IsolatedAsyncioTestCase):
                 self.assertNotIn("Lisboa", str(record.call_args_list))
                 self.assertNotIn("fixture-env-key", str(record.call_args_list))
                 self.assertEqual(record.call_count, 2)
-                for call in record.call_args_list:
+                for operation, call in zip(
+                    ("classify", "select"), record.call_args_list, strict=True
+                ):
                     self.assertEqual(call.args[:3], (provider, "routing", model))
+                    diagnostics = call.kwargs["diagnostics"]
+                    self.assertEqual(diagnostics["operation"], operation)
+                    self.assertEqual(diagnostics["response"]["http_status"], 200)
+                    self.assertEqual(
+                        diagnostics["response"]["body"]["usage"],
+                        {
+                            "prompt_tokens": 70,
+                            "completion_tokens": 30,
+                            "total_tokens": 100,
+                        },
+                    )
                     self.assertEqual(
                         call.args[7],
                         {
@@ -302,6 +316,7 @@ class ChatCompletionsRouterTests(unittest.IsolatedAsyncioTestCase):
                         )
                         return httpx.Response(
                             429,
+                            headers={"Retry-After": "3"},
                             json={"error": {"message": UTTERANCE}},
                         )
 
@@ -311,7 +326,11 @@ class ChatCompletionsRouterTests(unittest.IsolatedAsyncioTestCase):
                         await router.classify(UTTERANCE, WEATHER)
                     reason = f"{provider}.rate_limited"
                     self.assertEqual(str(error.exception), message(reason, spoken=True))
-                    self.assertIsNone(error.exception.__cause__)
+                    self.assertEqual(
+                        failure_response(error.exception),
+                        {"reason": reason, "http_status": 429, "retry_after_s": 3},
+                    )
+                    self.assertNotIn(UTTERANCE, repr(error.exception.__cause__))
 
     async def test_rejects_missing_key_and_incomplete_classification(self) -> None:
         """Given a missing credential or truncated decision,

@@ -46,6 +46,7 @@ class _Attempt:
             None,
             self.turn,
             None,
+            diagnostics={"operation": "transcribe"},
         )
 
 
@@ -81,6 +82,7 @@ class _Recognizer:
         """Preserve the provider's configured capability and mutable endpoint flag."""
         self.api = api
         self.provider, self.model = api.provider, api.model
+        self.provides_partials = getattr(api, "provides_partials", True)
         self.request: Callable[[], int | None] = lambda: None
         self.initial_text_timeout_s = getattr(
             api, "initial_text_timeout_s", STREAM_IDLE_S

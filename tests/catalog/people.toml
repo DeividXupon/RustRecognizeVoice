@@ -1,5 +1,6 @@
 [suites]
 "tests/backend/adapters/speaker_identification/elevenlabs/test_speakers__api.py" = "backend/xupon/adapters/speaker_identification/elevenlabs"
+"tests/backend/adapters/speaker_identification/sherpa_onnx/test_camplus.py" = "backend/xupon/adapters/speaker_identification/sherpa_onnx"
 "tests/backend/people/application/test_registration.py" = "backend/xupon/features/people"
 "tests/backend/people/application/test_speakers__identity.py" = "backend/xupon/features/people"
 "tests/backend/people/application/test_speakers__worker.py" = "backend/xupon/features/people"

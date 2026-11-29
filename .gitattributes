@@ -1,0 +1,2 @@
+# Vite preserves upstream whitespace inside the generated flowchart templates.
+web/dist/assets/turn-flow-*.js whitespace=-blank-at-eol linguist-generated=true

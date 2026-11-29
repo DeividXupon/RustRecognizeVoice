@@ -1,6 +1,6 @@
 """Define the installation's versioned relational data model."""
 
-VERSION = 3
+VERSION = 4
 
 HOUSEHOLD = (
     """CREATE TABLE imports (

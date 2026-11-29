@@ -80,7 +80,7 @@
 .status-block { display: grid; justify-items: start; gap: .65rem; margin-inline: 1.5rem; }
 [data-slot='card-content'] > .status-block { margin-inline: 0; }
 .status-block, .turn-summary, .run-summary { font-size: .86rem; }
-.record-list, .summary-items, .stages { display: grid; gap: 0; }
+.record-list, .summary-items { display: grid; gap: 0; }
 .record-list li, .summary-items li {
   display: flex;
   align-items: center;
@@ -97,19 +97,6 @@
 .record-list p svg { display: inline-block; vertical-align: middle; }
 .summary-items { margin-top: .8rem; }
 .summary-items li span { flex: 1; }
-.stages li {
-  display: grid;
-  grid-template-columns: minmax(6rem, 1fr) minmax(5rem, 2fr) 3.7rem;
-  align-items: center;
-  gap: .55rem;
-  padding-block: .38rem;
-  font-size: .8rem;
-}
-.stages progress {
-  width: 100%;
-  height: .45rem;
-  accent-color: var(--primary);
-}
 .citations {
   display: grid;
   gap: .45rem;

@@ -166,7 +166,9 @@ def _listen_legacy(args: WorkerOptions, lifecycle: contextlib.ExitStack) -> None
             from xupon.voice_interaction.turns.pipeline import load_config
 
             context = LegacyConversationMemory(from_config(load_config()), emit)
-            api = providers.recognizer(project=args.cloud_project, streaming=False)
+            api = providers.recognizer(
+                project=args.cloud_project, streaming=False, emit=emit
+            )
             if (identifier := providers.speaker_identifier()) is not None:
                 speakers = SpeakerWorker(identifier, publish_speaker)
             transcriber = installed_transcriber(

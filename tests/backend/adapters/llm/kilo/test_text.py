@@ -122,27 +122,46 @@ class KiloWriterTests(unittest.IsolatedAsyncioTestCase):
 
         async with httpx.AsyncClient(transport=httpx.MockTransport(respond)) as client:
             writer = KiloTextWriter(voice_enabled=False, client=client)
-            result = [
-                part
-                async for part in writer.write(
-                    "What station?",
-                    [
-                        {"role": "user", "text": "Earlier question"},
-                        {"role": "model", "text": "Earlier response"},
-                    ],
-                    {"station": "Aster Vale"},
-                    preferences="Be brief",
-                )
-            ]
+            with (
+                patch("xupon.storage.telemetry.active", return_value=object()),
+                patch("xupon.storage.telemetry.record_provider") as recorded,
+            ):
+                result = [
+                    part
+                    async for part in writer.write(
+                        "What station?",
+                        [
+                            {"role": "user", "text": "Earlier question"},
+                            {"role": "model", "text": "Earlier response"},
+                        ],
+                        {"station": "Aster Vale"},
+                        preferences="Be brief",
+                    )
+                ]
             self.assertEqual(result, ["Aster Vale"])
             self.assertEqual(writer.last_usage, {"totalTokenCount": 42})
+            self.assertEqual(
+                recorded.call_args.kwargs["diagnostics"],
+                {
+                    "operation": "write",
+                    "response": {
+                        "http_status": 200,
+                        "body": {
+                            "choices": [{"finish_reason": "stop"}],
+                            "usage": {"total_tokens": 42},
+                        },
+                    },
+                },
+            )
             await writer.aclose()
             self.assertFalse(client.is_closed)
 
-    async def test_reports_quota_and_never_exposes_the_response_body(self) -> None:
-        """Given an authenticated request rejected with HTTP 429,
+    async def test_reports_generic_rate_limit_without_exposing_the_response_body(
+        self,
+    ) -> None:
+        """Given an authenticated request rejected with HTTP 429 and a provider error,
         When the writer starts generation,
-        Then it reports the free quota once without exposing remote response details.
+        Then it reports the restriction once and exposes neither a quota claim nor the response body.
 
         Source: docs/guides/providers.md#connect-kilo-gateway
         """
@@ -165,11 +184,39 @@ class KiloWriterTests(unittest.IsolatedAsyncioTestCase):
             ) as client:
                 writer = KiloTextWriter(client=client)
                 with self.assertRaisesRegex(
-                    AnswerError, "200 requests per hour per IP"
+                    AnswerError, "reported a rate limit"
                 ) as error:
                     await anext(writer.write("Question", ()))
         self.assertNotIn("private provider body", str(error.exception))
+        self.assertNotIn("200 requests", str(error.exception))
         self.assertEqual(requests, 1)
+
+    async def test_reports_ip_quota_only_with_gateway_evidence(self) -> None:
+        """Given the documented Kilo free-model quota response,
+        When it arrives as an HTTP error or as an error inside a stream,
+        Then the writer reports the 200-request IP quota.
+
+        Source: docs/guides/providers.md#connect-kilo-gateway
+        """
+        body = {
+            "error": {
+                "message": "Rate limit exceeded for free models. Please try again later.",
+                "code": 429,
+            }
+        }
+        for response in (
+            httpx.Response(429, json=body),
+            httpx.Response(200, text=f"data: {json.dumps(body)}\n\n"),
+        ):
+            with self.subTest(status=response.status_code):
+                async with httpx.AsyncClient(
+                    transport=httpx.MockTransport(lambda _: response)
+                ) as client:
+                    writer = KiloTextWriter(client=client)
+                    with self.assertRaisesRegex(
+                        AnswerError, "200 requests per hour per IP"
+                    ):
+                        await anext(writer.write("Question", ()))
 
     async def test_closing_reply_releases_the_response(self) -> None:
         """Given a Kilo response that has started but is still open,
