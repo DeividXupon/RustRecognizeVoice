@@ -71,14 +71,13 @@ impl Dashboard {
                 self.feed
                     .publish(serde_json::to_string(&self.activity).unwrap());
                 drop(worker.take());
+                let starting = Worker::start(args);
                 let url = std::mem::take(&mut app.dashboard_url);
                 *app = App::new(args);
                 app.dashboard_url = url;
                 self.activity = Activity::default();
                 self.activity.apply = "restarting";
-                match crate::i18n::initialize(crate::worker::project_root().ok().as_deref())
-                    .and_then(|()| Worker::start(args))
-                {
+                match starting {
                     Ok(new) => *worker = Some(new),
                     Err(error) => app.fail(error.to_string()),
                 }

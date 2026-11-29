@@ -20,15 +20,27 @@ from numpy.typing import NDArray
 CHECKOUT = Path(__file__).resolve().parents[1]
 ROOT = Path(os.environ.get("XUPON_ROOT") or CHECKOUT).expanduser().resolve()
 sys.path.insert(0, str(CHECKOUT / "backend"))
-from xupon.adapters.tts.elevenlabs.voice import ElevenLabsVoice, load_voice_config
-from xupon.voice_interaction.speech_output.audio import validate_wav
-from xupon.voice_interaction.speech_output.waiting_audio import Preset, cached_clip, fingerprint, load_settings
+from xupon.adapters.tts.elevenlabs.voice import ElevenLabsVoice, load_voice_config  # noqa: E402
+from xupon.storage.database import select_existing  # noqa: E402
+from xupon.voice_interaction.speech_output.audio import validate_wav  # noqa: E402
+from xupon.voice_interaction.speech_output.waiting_audio import (  # noqa: E402
+    Preset,
+    cached_clip,
+    fingerprint,
+    load_settings,
+)
 
 HUMS: list[Preset] = [
-    {"id": "research-humming-01", "label": "Cantarolar suave",
-     "script": "[humming softly with closed lips, a playful original wordless melody, no instruments] Mmm-mm-mmm... mm-mmm... mmm."},
-    {"id": "research-humming-02", "label": "Cantarolar distraído",
-     "script": "[humming a different gentle original tune with closed lips, relaxed and distracted, no words or instruments] Mm-mmm-mm... mmm-mmm... mm-mm-mmm."},
+    {
+        "id": "research-humming-01",
+        "label": "Cantarolar suave",
+        "script": "[humming softly with closed lips, a playful original wordless melody, no instruments] Mmm-mm-mmm... mm-mmm... mmm.",
+    },
+    {
+        "id": "research-humming-02",
+        "label": "Cantarolar distraído",
+        "script": "[humming a different gentle original tune with closed lips, relaxed and distracted, no words or instruments] Mm-mmm-mm... mmm-mmm... mm-mm-mmm.",
+    },
 ]
 
 
@@ -43,12 +55,18 @@ def samples(audio: bytes) -> NDArray[np.float32]:
     """Validate a mono 24 kHz WAV before decoding normalized mixing samples."""
     validate_wav(audio)
     with wave.open(io.BytesIO(audio), "rb") as source:
-        return np.frombuffer(source.readframes(source.getnframes()), "<i2").astype(np.float32) / 32768
+        return (
+            np.frombuffer(source.readframes(source.getnframes()), "<i2").astype(
+                np.float32
+            )
+            / 32768
+        )
 
 
 def main() -> None:
     """Generate reusable humming takes and mix them with the verified keyboard loop."""
     os.chdir(ROOT)
+    select_existing(ROOT)
     config = load_settings()
     voice = load_voice_config()
     folder = Path(config["directory"])
@@ -58,7 +76,9 @@ def main() -> None:
     typing = typing_path.read_bytes()
     typing_hash = hashlib.sha256(typing).hexdigest()
     if typing_hash != manifest.get("research-typing", {}).get("sha256"):
-        raise ValueError("Prepare the keyboard track: .venv/bin/python scripts/download-research-typing.py")
+        raise ValueError(
+            "Prepare the keyboard track: .venv/bin/python scripts/download-research-typing.py"
+        )
     api = ElevenLabsVoice()
     takes = []
     for preset in HUMS:
@@ -72,8 +92,10 @@ def main() -> None:
             temporary.write_bytes(audio)
             temporary.replace(path)
             manifest[preset["id"]] = {
-                "label": preset["label"], "script": preset["script"],
-                "voice_id": voice["voice_id"], "model": voice["model"],
+                "label": preset["label"],
+                "script": preset["script"],
+                "voice_id": voice["voice_id"],
+                "model": voice["model"],
                 "fingerprint": fingerprint(voice, preset["script"]),
                 "sha256": hashlib.sha256(audio).hexdigest(),
                 "duration_s": round(len(samples(audio)) / 24000, 3),
@@ -97,12 +119,12 @@ def main() -> None:
         take = takes[index % len(takes)]
         if offset + len(take) > len(mix) - 6000:
             break
-        mix[offset:offset + len(take)] += take
+        mix[offset : offset + len(take)] += take
         offset += len(take) + 12000
         index += 1
     peak = float(np.max(np.abs(mix)))
-    if peak > .95:
-        mix *= .95 / peak
+    if peak > 0.95:
+        mix *= 0.95 / peak
     pcm = np.rint(mix * 32767).clip(-32768, 32767).astype("<i2")
     result = io.BytesIO()
     with wave.open(result, "wb") as writer:
@@ -114,13 +136,17 @@ def main() -> None:
     temporary.write_bytes(audio)
     temporary.replace(path)
     manifest["research-typing-humming"] = {
-        "label": "Digitando e cantarolando", "loop": True,
-        "voice_id": voice["voice_id"], "model": voice["model"],
+        "label": "Digitando e cantarolando",
+        "loop": True,
+        "voice_id": voice["voice_id"],
+        "model": voice["model"],
         "voice_fingerprint": fingerprint(voice, "research-humming-v1"),
         "typing_sha256": typing_hash,
         "humming_sha256": [manifest[p["id"]]["sha256"] for p in HUMS],
         "sha256": hashlib.sha256(audio).hexdigest(),
-        "duration_s": round(len(mix) / 24000, 3), "sample_rate": 24000, "channels": 1,
+        "duration_s": round(len(mix) / 24000, 3),
+        "sample_rate": 24000,
+        "channels": 1,
     }
     save_manifest(manifest_path, manifest)
     print(f"Local mix ready: {path} ({len(mix) / 24000:.2f} s)")

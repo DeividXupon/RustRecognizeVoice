@@ -82,13 +82,21 @@ fn reply(request: Request, status: u16, kind: &str, data: Vec<u8>) {
 
 /// Route only declared local operations and compiled assets.
 fn handle(mut request: Request, feed: &Feed, admin: &Mutex<Option<Admin>>, args: &Args) {
-    let path = request.url().split('?').next().unwrap_or("").to_owned();
+    let (path, query) = request.url().split_once('?').unwrap_or((request.url(), ""));
+    let path = path.to_owned();
+    let query = query.to_owned();
     let route = match (request.method(), path.as_str()) {
         (&Method::Get, "/api/events") => {
             let _ = feed.stream(request);
             return;
         }
         (&Method::Get, "/api/settings") => "read",
+        (&Method::Get, "/api/overview") => "overview",
+        (&Method::Get, "/api/activity") => "activity",
+        (&Method::Get, "/api/conversation") => "conversation",
+        (&Method::Get, "/api/agenda") => "agenda",
+        (&Method::Get, "/api/people") => "people",
+        (&Method::Get, asset) if asset.starts_with("/api/turns/") => "turn",
         (&Method::Post, "/api/settings") => "save",
         (&Method::Post, "/api/google/cancel") => "cancel",
         (&Method::Post, "/api/google/start") => "start",
@@ -118,7 +126,10 @@ fn handle(mut request: Request, feed: &Feed, admin: &Mutex<Option<Admin>>, args:
             return;
         }
     };
-    let mut body = json!({});
+    let mut body = json!({ "query": query });
+    if route == "turn" {
+        body["id"] = json!(path.strip_prefix("/api/turns/").unwrap_or(""));
+    }
     if request.method() == &Method::Post {
         let mut bytes = Vec::new();
         let json_type = request.headers().iter().any(|h| {
@@ -169,11 +180,12 @@ fn handle(mut request: Request, feed: &Feed, admin: &Mutex<Option<Admin>>, args:
         }
         result
     })()
-    .unwrap_or_else(|_| json!({"error":"save_failed"}));
-    let status = if response.get("error").is_some() {
-        400
-    } else {
-        200
+    .unwrap_or_else(|_| json!({"error":"storage_unavailable"}));
+    let status = match response.get("error").and_then(Value::as_str) {
+        Some("storage_unavailable") => 503,
+        Some("turn_not_found") => 404,
+        Some(_) => 400,
+        None => 200,
     };
     if status == 200 && matches!(route, "save" | "finish") {
         feed.pending.store(true, Ordering::Release);

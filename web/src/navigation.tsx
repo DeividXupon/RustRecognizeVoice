@@ -1,6 +1,10 @@
 import { useEffect, useRef, useState } from 'react'
 import {
+  Activity,
   AudioLines,
+  CalendarDays,
+  Globe,
+  Users,
   Check,
   Cloud,
   LayoutDashboard,
@@ -20,14 +24,18 @@ import { Button } from './ui/button'
 
 const entries = [
   { id: 'activity', label: 'dashboard', icon: LayoutDashboard },
+  { id: 'timeline', label: 'timeline', icon: Activity },
   { id: 'conversation', label: 'conversation', icon: MessagesSquare },
+  { id: 'agenda', label: 'agenda', icon: CalendarDays },
+  { id: 'people', label: 'people', icon: Users },
   { id: 'services', label: 'services', icon: Speech },
+  { id: 'websearch', label: 'websearch', icon: Globe },
   { id: 'google', label: 'google', icon: Cloud },
   { id: 'prefs', label: 'prefs', icon: SlidersHorizontal },
 ] as const
 export type Page = (typeof entries)[number]['id']
-export function currentPage(): Page {
-  return entries.find((e) => e.id === location.hash.slice(1))?.id ?? 'activity'
+export function currentPage(hash: string): Page {
+  return entries.find((e) => e.id === hash.slice(1).split('/')[0])?.id ?? 'activity'
 }
 type NavProps = { page: Page; t: Labels; online: boolean; onToggle: () => void }
 
@@ -82,9 +90,9 @@ export function Navigation({ page, t, online, onToggle }: NavProps) {
       </a>
       <nav className="side-nav">
         <p>{t.general}</p>
-        {entries.slice(0, 2).map(link)}
+        {entries.slice(0, 5).map(link)}
         <p>{t.setup}</p>
-        {entries.slice(2).map(link)}
+        {entries.slice(5).map(link)}
       </nav>
       <div className="host">
         <i className="avatar">
@@ -125,8 +133,8 @@ export function Navigation({ page, t, online, onToggle }: NavProps) {
           >
             {t.overview}
           </a>
-          <a className={page === 'services' ? 'selected' : ''} href="#services">
-            {t.services}
+          <a className={page === 'timeline' ? 'selected' : ''} href="#timeline">
+            {t.timeline}
           </a>
           <a className={page === 'prefs' ? 'selected' : ''} href="#prefs">
             {t.prefs}

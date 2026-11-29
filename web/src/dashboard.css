@@ -1,0 +1,158 @@
+.activity-filters {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr)) auto auto;
+  align-items: end;
+  gap: .7rem;
+}
+.activity-filters label, .month-filter {
+  display: grid;
+  gap: .35rem;
+  font-size: .82rem;
+  font-weight: 500;
+}
+.activity-filters select {
+  min-width: 0;
+  border: 1px solid var(--border);
+  background: var(--background);
+  min-height: 2.25rem;
+  border-radius: .5rem;
+  padding: 0 .45rem;
+}
+.records-scroll { width: 100%; overflow-x: auto; }
+.records {
+  width: 100%;
+  min-width: 36rem;
+  border-collapse: collapse;
+  text-align: left;
+  font-size: .85rem;
+}
+.records :is(td, th) {
+  padding: .65rem .75rem;
+  border-bottom: 1px solid var(--border);
+  vertical-align: middle;
+}
+.records :is(td, th):first-child { padding-left: 1.5rem; }
+.records :is(td, th):last-child { padding-right: 1.5rem; }
+.records th { font-size: .78rem; font-weight: 500; color: var(--muted-foreground); }
+.records tr:hover td { background: var(--accent); }
+.records small, .record-list small, .household-row small {
+  display: block;
+  color: var(--muted-foreground);
+}
+.records strong, .record-list strong, .household-row strong { font-weight: 600; }
+.record-link {
+  display: inline-flex;
+  align-items: center;
+  gap: .25rem;
+  width: fit-content;
+  color: var(--foreground);
+  font-size: .8rem;
+  font-weight: 600;
+  text-underline-offset: 3px;
+}
+.record-link:hover, .citations a:hover { text-decoration: underline; }
+.status-pill {
+  display: inline-block;
+  border-radius: 999px;
+  padding: .15rem .55rem;
+  background: var(--secondary);
+  color: var(--secondary-foreground);
+  white-space: nowrap;
+  font-size: .73rem;
+  font-weight: 550;
+}
+.status-pill.success {
+  background: color-mix(in srgb, #21ad70 16%, transparent);
+  color: light-dark(#176343, #74dfa7);
+}
+.status-pill.danger {
+  background: color-mix(in srgb, var(--destructive) 13%, transparent);
+  color: var(--destructive);
+}
+.paging, .turn-summary, .run-summary, .message-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .6rem .9rem;
+}
+.paging { justify-content: end; padding-inline: 1.5rem; }
+.number { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.status-block { display: grid; justify-items: start; gap: .65rem; margin-inline: 1.5rem; }
+[data-slot='card-content'] > .status-block { margin-inline: 0; }
+.status-block, .turn-summary, .run-summary { font-size: .86rem; }
+.record-list, .summary-items, .stages { display: grid; gap: 0; }
+.record-list li, .summary-items li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .8rem;
+  min-height: 2.8rem;
+  padding-block: .5rem;
+  border-top: 1px solid var(--border);
+  font-size: .85rem;
+  overflow-wrap: anywhere;
+}
+.record-list li:first-child { border-top: none; }
+.record-list li p { font-size: .8rem; }
+.record-list p svg { display: inline-block; vertical-align: middle; }
+.summary-items { margin-top: .8rem; }
+.summary-items li span { flex: 1; }
+.stages li {
+  display: grid;
+  grid-template-columns: minmax(6rem, 1fr) minmax(5rem, 2fr) 3.7rem;
+  align-items: center;
+  gap: .55rem;
+  padding-block: .38rem;
+  font-size: .8rem;
+}
+.stages progress {
+  width: 100%;
+  height: .45rem;
+  accent-color: var(--primary);
+}
+.citations {
+  display: grid;
+  gap: .45rem;
+  font-size: .85rem;
+}
+.citations ul {
+  display: grid;
+  gap: .3rem;
+}
+.citations a { display: inline-flex; align-items: baseline; gap: .35rem; overflow-wrap: anywhere; }
+.citations a svg { align-self: center; flex-shrink: 0; }
+.month-filter {
+  grid-template-columns: auto auto auto;
+  align-items: center;
+  width: fit-content;
+}
+.household-row {
+  border-block-start: 1px solid var(--border);
+  padding-block: .8rem;
+}
+.household-row summary {
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .8rem;
+  font-size: .85rem;
+}
+.household-row summary::after {
+  content: '›';
+  font-size: 1.25rem;
+  line-height: 1;
+}
+.household-row[open] summary::after { rotate: 90deg; }
+.household-row :is(.prose-text, .record-list) { margin-top: .7rem; }
+.household-row summary > :first-child { flex: 1; }
+.person-label { display: flex; gap: .6rem; align-items: center; }
+.prose-text { white-space: pre-wrap; font-size: .85rem; overflow-wrap: anywhere; }
+.turn .citations { padding-inline: .7rem; }
+@media (max-width: 1120px) {
+  .activity-filters { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+@media (max-width: 570px) {
+  .activity-filters { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .stages li { grid-template-columns: minmax(5rem, 2fr) minmax(2.5rem, 1fr) 3.5rem; }
+}

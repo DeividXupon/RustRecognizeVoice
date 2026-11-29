@@ -17,6 +17,17 @@ pub struct Snapshot {
     path: PathBuf,
 }
 
+impl Snapshot {
+    /// Use the private snapshot generation to identify one voice process.
+    pub(super) fn run_id(&self) -> String {
+        self.path
+            .file_name()
+            .unwrap()
+            .to_string_lossy()
+            .into_owned()
+    }
+}
+
 impl Drop for Snapshot {
     /// Remove the temporary snapshot when its final owner releases it.
     fn drop(&mut self) {
@@ -58,6 +69,12 @@ pub(crate) fn python_command(args: &Args) -> Result<(Snapshot, Command)> {
         fs::create_dir_all(file.parent().unwrap())?;
         fs::write(file, contents)?;
     }
+    let command = command_for(args, &snapshot)?;
+    Ok((snapshot, command))
+}
+
+/// Start another local Python entry point from an already extracted snapshot.
+pub(super) fn command_for(args: &Args, snapshot: &Snapshot) -> Result<Command> {
     let local_python = if cfg!(windows) {
         ".venv/Scripts/python.exe"
     } else {
@@ -78,7 +95,7 @@ pub(crate) fn python_command(args: &Args) -> Result<(Snapshot, Command)> {
         .env("XUPON_ROOT", &snapshot.root)
         .env("XUPON_RESOURCES", &snapshot.path)
         .env("PYTHONPATH", &snapshot.path);
-    Ok((snapshot, command))
+    Ok(command)
 }
 
 /// Build the voice process with its effective provider credentials and launch arguments.

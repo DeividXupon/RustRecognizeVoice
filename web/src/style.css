@@ -1,5 +1,6 @@
 @import 'tailwindcss' source(none);
 @import './theme.css';
+@import './dashboard.css';
 @source './';
 
 @font-face {
@@ -297,7 +298,7 @@ h1 {
   grid-template-columns: minmax(0, 4fr) minmax(0, 3fr);
   gap: 1rem;
 }
-.detail-grid [data-slot='card'] {
+.detail-grid.with-chart [data-slot='card'] {
   min-height: 25.5rem;
 }
 .chart-content {
@@ -568,7 +569,7 @@ dialog::backdrop {
   .detail-grid {
     grid-template-columns: 1fr;
   }
-  .detail-grid [data-slot='card'] {
+  .detail-grid.with-chart [data-slot='card'] {
     min-height: auto;
   }
 }

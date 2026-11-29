@@ -5,11 +5,21 @@ from __future__ import annotations
 from collections.abc import AsyncGenerator, Callable
 from contextlib import aclosing
 
-from xupon.bootstrap.regional import message as localized, regional
+from xupon.bootstrap.regional import message as localized
+from xupon.bootstrap.regional import regional
 from xupon.conversation.ports import AnswerError
+from xupon.conversation.tool_prompts import (
+    RESPONSE_FUNCTION,
+    UNAVAILABLE_REPLY,
+    _query,
+    _response_text,
+    research_summary,
+)
 from xupon.conversation.tools import ToolActor, ToolCall, ToolServices
 from xupon.features.calendar.events import (
     CalendarError,
+)
+from xupon.features.calendar.events import (
     validate_arguments as validate_calendar,
 )
 from xupon.features.calendar.service import spoken_result as calendar_spoken_result
@@ -17,16 +27,10 @@ from xupon.features.people.profiles import PeopleError
 from xupon.features.people.workflow import AUTHOR_FUNCTION, NOTIFICATION_FUNCTION
 from xupon.features.research.query import SearchQuery, prepare_search
 from xupon.features.weather.forecast import WeatherError, validate_arguments
-
-from xupon.conversation.tool_prompts import (
-    RESPONSE_FUNCTION,
-    UNAVAILABLE_REPLY,
-    _query,
-    research_summary,
-    _response_text,
-)
+from xupon.storage.spans import measure_tool
 
 
+@measure_tool
 async def execute_call(
     services: ToolServices,
     call: ToolCall,

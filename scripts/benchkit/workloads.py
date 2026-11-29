@@ -21,7 +21,9 @@ def interval(values: Measures, name: str, start: float, end: float) -> None:
 
 def calendar_row(session: Session) -> str:
     """Independently check the actual committed event and author in the temporary database."""
-    path = session.root / "data/calendar/calendar.sqlite3"
+    path = session.root / "data/xupon.sqlite3"
+    if not path.is_file():
+        path = session.root / "data/calendar/calendar.sqlite3"
     with closing(sqlite3.connect(path.as_uri() + "?mode=ro", uri=True)) as db:
         rows = db.execute("SELECT id, date, title, author_id FROM events").fetchall()
     if len(rows) != 1 or rows[0][1:] != (

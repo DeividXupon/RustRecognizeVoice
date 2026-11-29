@@ -35,19 +35,17 @@ fn main() -> Result<()> {
     if args.list_devices {
         return worker::list_devices(&args);
     }
+    let starting = if args.demo {
+        Ok(None)
+    } else {
+        worker::Worker::start(&args).map(Some)
+    };
     let mut app = app::App::new(&args);
     let dashboard = dashboard::Dashboard::start(&args, &mut app);
-    let mut worker = if args.demo {
+    let mut worker = starting.unwrap_or_else(|error| {
+        app.fail(format!("{error:#}"));
         None
-    } else {
-        match worker::Worker::start(&args) {
-            Ok(worker) => Some(worker),
-            Err(error) => {
-                app.fail(format!("{error:#}"));
-                None
-            }
-        }
-    };
+    });
 
     let mut terminal = ratatui::try_init().context(crate::tr!(
         "Open Xupon in an interactive terminal",
@@ -94,14 +92,16 @@ fn run(
             bail!(
                 "{}",
                 crate::tr!(
-                    "The audio process did not shut down. Check logs/worker.log.",
-                    "O processo de áudio não concluiu o encerramento. Confira logs/worker.log."
+                    "The audio process did not shut down. Check the dashboard.",
+                    "O processo de áudio não concluiu o encerramento. Confira o painel."
                 )
             );
         }
         if app.error {
             // Release the microphone after a watchdog timeout or protocol failure as well.
-            worker.take();
+            if let Some(worker) = worker.take() {
+                worker.fail();
+            }
         }
         if let Some(reason) = app.take_waiting_beep(now)
             && let Some(worker) = worker.as_mut()

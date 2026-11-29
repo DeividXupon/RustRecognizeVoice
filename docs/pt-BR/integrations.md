@@ -1,6 +1,6 @@
 # Pesquisa na web
 
-A pesquisa na web é opcional e começa desativada em instalações novas. Habilite `enabled` em `config/research.json` e reinicie o Xupon. Peça, por exemplo, “pesquise as notícias sobre…”. O painel exibe o andamento, o buscador utilizado e as fontes.
+A pesquisa na web é opcional e começa desativada em instalações novas. Abra **Pesquisa web** no painel, habilite o recurso e salve a ordem dos motores. Peça, por exemplo, “pesquise as notícias sobre…”. O painel exibe o andamento, o buscador utilizado e as fontes.
 
 ## Busca direta com DDGS e SearXNG
 

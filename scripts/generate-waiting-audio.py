@@ -16,14 +16,20 @@ CHECKOUT = Path(__file__).resolve().parents[1]
 ROOT = Path(os.environ.get("XUPON_ROOT") or CHECKOUT).expanduser().resolve()
 sys.path.insert(0, str(CHECKOUT / "backend"))
 
-from xupon.adapters.tts.elevenlabs.voice import ElevenLabsVoice, load_voice_config
-from xupon.voice_interaction.speech_output.ports import VoiceError
-from xupon.voice_interaction.speech_output.waiting_audio import cached_clip, fingerprint, load_settings
+from xupon.adapters.tts.elevenlabs.voice import ElevenLabsVoice, load_voice_config  # noqa: E402
+from xupon.storage.database import select_existing  # noqa: E402
+from xupon.voice_interaction.speech_output.ports import VoiceError  # noqa: E402
+from xupon.voice_interaction.speech_output.waiting_audio import (  # noqa: E402
+    cached_clip,
+    fingerprint,
+    load_settings,
+)
 
 
 def main() -> None:
     """Render missing or stale waiting presets and update the manifest after validating each WAV."""
     os.chdir(ROOT)
+    select_existing(ROOT)
     config = load_settings()
     voice = load_voice_config()
     directory = Path(config["directory"])
@@ -38,7 +44,10 @@ def main() -> None:
         except VoiceError:
             cached = None
         if cached:
-            print(f"{index:02}/{len(config['presets'])} cached: {preset['label']}", flush=True)
+            print(
+                f"{index:02}/{len(config['presets'])} cached: {preset['label']}",
+                flush=True,
+            )
             continue
         audio = api.synthesize_preset(preset["script"], threading.Event())
         with wave.open(io.BytesIO(audio)) as reader:
@@ -48,15 +57,21 @@ def main() -> None:
         temporary.write_bytes(audio)
         temporary.replace(path)
         manifest[preset["id"]] = {
-            "label": preset["label"], "script": preset["script"],
-            "voice_id": voice["voice_id"], "model": voice["model"],
+            "label": preset["label"],
+            "script": preset["script"],
+            "voice_id": voice["voice_id"],
+            "model": voice["model"],
             "fingerprint": fingerprint(voice, preset["script"]),
-            "sha256": hashlib.sha256(audio).hexdigest(), "duration_s": round(duration, 3),
+            "sha256": hashlib.sha256(audio).hexdigest(),
+            "duration_s": round(duration, 3),
         }
         temporary = manifest_path.with_suffix(".tmp")
         temporary.write_text(json.dumps(manifest, ensure_ascii=False, indent=2) + "\n")
         temporary.replace(manifest_path)
-        print(f"{index:02}/{len(config['presets'])} generated ({duration:.2f}s): {preset['label']}", flush=True)
+        print(
+            f"{index:02}/{len(config['presets'])} generated ({duration:.2f}s): {preset['label']}",
+            flush=True,
+        )
     print(f"Ready: {directory.resolve()}")
 
 

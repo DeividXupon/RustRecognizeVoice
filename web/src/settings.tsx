@@ -3,7 +3,9 @@ import { ExternalLink, LockKeyhole } from 'lucide-react'
 import { Card, CardContent, CardHeader, CardTitle } from './ui/card'
 import { Input } from './ui/input'
 import { Button } from './ui/button'
-import { post, message, type Field, type Settings, type Labels } from './api'
+import { post, message, timestamp, type Field, type Settings, type Labels } from './api'
+
+import { Status } from './observe'
 
 type FormProps = { settings: Settings; t: Labels; reload: () => Promise<void> }
 
@@ -105,24 +107,20 @@ export function SettingsForm({
   settings,
   reload,
   t,
-}: FormProps & { area: 'services' | 'prefs' | 'google' }) {
+}: FormProps & { area: 'services' | 'prefs' | 'google' | 'websearch' }) {
   const [draft, setDraft] = useState<
     Partial<Record<Field | 'api_key', string>>
   >({})
   const [notice, setNotice] = useState('')
   const [busy, setBusy] = useState(false)
-  const fields: Field[] =
-    area === 'services'
-      ? ['stt', 'voice_id']
-      : area === 'google'
-        ? ['project_id']
-        : [
-            'ui_language',
-            'speech_language',
-            'timezone',
-            'weather_location',
-            'units',
-          ]
+  const sections: Record<typeof area, Field[]> = {
+    services: ['stt', 'voice_id', 'tts_model', 'speaker_identification', 'router_model', 'windows_output_device'],
+    google: ['project_id'],
+    websearch: ['research_enabled', 'search_engines', 'searxng_url'],
+    prefs: ['ui_language', 'speech_language', 'timezone', 'holiday_region', 'weather_location', 'units',
+      'conversation_initial_minutes', 'conversation_extension_minutes'],
+  }
+  const fields = sections[area]
   const options: Partial<Record<Field, [string, string][]>> = {
     ui_language: [
       ['en', 'English'],
@@ -131,6 +129,13 @@ export function SettingsForm({
     stt: [
       ['elevenlabs', 'ElevenLabs'],
       ['google', 'Google'],
+    ],
+    tts_model: [['eleven_v4', 'Eleven v4'], ['eleven_v3', 'Eleven v3']],
+    speaker_identification: [['elevenlabs', 'ElevenLabs'], ['none', t.disabled]],
+    research_enabled: [['false', t.disabled], ['true', t.enabled]],
+    search_engines: [
+      ['ddgs,searxng', 'DDGS → SearXNG'], ['searxng,ddgs', 'SearXNG → DDGS'],
+      ['ddgs', 'DDGS'], ['searxng', 'SearXNG'],
     ],
     units: [
       ['metric', t.metric],
@@ -237,6 +242,30 @@ export function SettingsForm({
           {notice && <p role="alert">{notice}</p>}
         </form>
       </CardContent>
+    </Card>
+  )
+}
+
+export function SettingsHistory({ settings, t, zone }: { settings: Settings; t: Labels; zone?: string }) {
+  if (!settings.revisions.length) return null
+  return (
+    <Card>
+      <CardHeader><CardTitle>{t.settingsHistory}</CardTitle></CardHeader>
+      <CardContent><ul className="record-list">
+        {settings.revisions.map((revision) => <li key={revision.id}>
+          <div>
+            <strong>{revision.fields.map((field) => {
+              const names: Record<string, string> = {
+                model: t.tts_model, enabled: t.research_enabled, engines: t.search_engines,
+              }
+              const value = t[field as keyof Labels]
+              return names[field] ?? (typeof value === 'string' ? value : field)
+            }).join(', ')}</strong>
+            <small>{timestamp(revision.saved_at, zone)}{revision.completed_at ? ' → ' + timestamp(revision.completed_at, zone) : ''}</small>
+          </div>
+          <Status value={revision.state} t={t} />
+        </li>)}
+      </ul></CardContent>
     </Card>
   )
 }

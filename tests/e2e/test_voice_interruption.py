@@ -1,10 +1,7 @@
 """Interrupt a streaming voice turn through the packaged terminal and its audio host."""
 
 import json
-import shlex
-import sys
 
-from tests.support import CHECKOUT
 from tests.support.terminal import Terminal
 from tests.support.terminal_flow import TerminalJourney
 
@@ -19,12 +16,7 @@ class VoiceJourney(TerminalJourney):
 
         Source: docs/engineering/voice-interaction.md#response-interruption-and-memory
         """
-        launcher = self.root / "fixture-python"
-        script = CHECKOUT / "tests/fixtures/terminal/voice_worker.py"
-        launcher.write_text(
-            f'#!/bin/sh\nexec {shlex.quote(sys.executable)} {shlex.quote(str(script))} "$@"\n'
-        )
-        launcher.chmod(0o755)
+        launcher = self.voice_python()
 
         def device_events() -> list[dict[str, object]]:
             """Read completed JSON Lines written by the synthetic physical output."""

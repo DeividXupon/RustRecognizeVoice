@@ -7,6 +7,7 @@ import threading
 from typing import Protocol, TypeVar
 
 from xupon.bootstrap.regional import message as localized
+from xupon.storage.telemetry import in_turn
 from xupon.voice_interaction.events import EventPublisher
 
 
@@ -16,6 +17,7 @@ class SpeakerError(Exception):
 
 class SpeakerCancelled(Exception):
     """Signals that the caller has superseded the identification request."""
+
     pass
 
 
@@ -41,12 +43,18 @@ class SpeakerWorker:
     def __init__(self, api: SpeakerRecognizer, emit: EventPublisher) -> None:
         """Start the background recognizer with single-slot job and result queues."""
         self.api, self.emit = api, emit
-        self.jobs: queue.Queue[tuple[int, int, threading.Event, bytes] | None] = queue.Queue(maxsize=1)
-        self.results: queue.Queue[tuple[int, int, dict[str, str]]] = queue.Queue(maxsize=1)
+        self.jobs: queue.Queue[tuple[int, int, threading.Event, bytes] | None] = (
+            queue.Queue(maxsize=1)
+        )
+        self.results: queue.Queue[tuple[int, int, dict[str, str]]] = queue.Queue(
+            maxsize=1
+        )
         self.stopped = threading.Event()
         self.current: tuple[int, int, threading.Event] | None = None
         self.generation = 0
-        self.thread = threading.Thread(target=self._run, name="xupon-speaker", daemon=True)
+        self.thread = threading.Thread(
+            target=self._run, name="xupon-speaker", daemon=True
+        )
         self.thread.start()
 
     @staticmethod
@@ -89,7 +97,7 @@ class SpeakerWorker:
         """Run recognition off the capture thread and translate unexpected errors into local messages."""
         while not self.stopped.is_set():
             try:
-                job = self.jobs.get(timeout=.1)
+                job = self.jobs.get(timeout=0.1)
             except queue.Empty:
                 continue
             if job is None:
@@ -98,11 +106,17 @@ class SpeakerWorker:
             if cancelled.is_set():
                 continue
             try:
-                fields = self.api.identify(pcm, cancelled)
+                with in_turn(request_id):
+                    fields = self.api.identify(pcm, cancelled)
             except SpeakerCancelled:
                 continue
             except Exception:
-                fields = result("error", message=localized("identification.could_not_identify_the_speaker", spoken=True))
+                fields = result(
+                    "error",
+                    message=localized(
+                        "identification.could_not_identify_the_speaker", spoken=True
+                    ),
+                )
             if not self.stopped.is_set() and not cancelled.is_set():
                 self._replace(self.results, (generation, request_id, fields))
 
@@ -113,8 +127,12 @@ class SpeakerWorker:
                 generation, request_id, fields = self.results.get_nowait()
             except queue.Empty:
                 break
-            if (self.current is not None and generation == self.generation
-                    and request_id == self.current[1] and not self.stopped.is_set()):
+            if (
+                self.current is not None
+                and generation == self.generation
+                and request_id == self.current[1]
+                and not self.stopped.is_set()
+            ):
                 self.emit("speaker", id=request_id, **fields)
 
     def close(self) -> None:
@@ -122,4 +140,4 @@ class SpeakerWorker:
         self.stopped.set()
         self.cancel()
         self._replace(self.jobs, None)
-        self.thread.join(timeout=.15)
+        self.thread.join(timeout=0.15)

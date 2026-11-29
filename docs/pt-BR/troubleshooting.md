@@ -11,7 +11,7 @@ bash scripts/run.sh --pipeline legacy --list-devices
 
 No fluxo streaming, o host acompanha os dispositivos padrão do Windows para a função `eConsole`. Ele solicita captura RAW ao driver e mostra o resultado em `raw_capture`. Ao trocar ou desconectar um dispositivo, o host cancela buffers pendentes, reinicia o cancelador de eco e tenta reabrir a cada 500 ms. Repita um comando interrompido após o painel voltar a ouvir. O contexto válido permanece disponível. [Dispositivos padrão do Windows](https://learn.microsoft.com/en-us/windows/win32/coreaudio/getting-the-default-device-endpoint-for-stream-routing) · [Notificações de troca](https://learn.microsoft.com/en-us/windows/win32/api/mmdeviceapi/nn-mmdeviceapi-immnotificationclient)
 
-Se faltar o host, execute `bash scripts/setup-audio-host.sh` no WSL Ubuntu x86_64 com interoperabilidade Windows. Ele compila para `x86_64-pc-windows-gnu` usando o toolchain fixado e prepara `.runtime/audio-host/xupon-audio-host.exe`. Procure problemas de dispositivos em `logs/audio-host.log` e problemas do worker em `logs/worker.log`.
+Se faltar o host, execute `bash scripts/setup-audio-host.sh` no WSL Ubuntu x86_64 com interoperabilidade Windows. Ele compila para `x86_64-pc-windows-gnu` usando o toolchain fixado e prepara `.runtime/audio-host/xupon-audio-host.exe`. Abra **Atividade** no painel web e filtre por dispositivos de áudio ou por diagnóstico.
 
 ## Ouvindo durante a reprodução
 
@@ -60,6 +60,6 @@ Para restaurar os parâmetros do classificador Xupon avaliado, reinicie ou use `
 
 ## Medir a demora até a resposta
 
-O arquivo local `logs/pipeline-metrics.jsonl` registra por turno os instantes da última fala detectada, fim de captura, STT final, primeiro texto, primeiros bytes de áudio e início ou fim da reprodução, quando disponíveis. A métrica `response_latency_ms` usa a última fala detectada e o início confirmado da saída. Medir o instante em que o som chega ao ouvinte requer o dispositivo real.
+A página **Atividade** do painel usa a tabela `turn_metrics` para exibir por turno os instantes da última fala detectada, fim de captura, STT final, primeiro texto, primeiros bytes de áudio e início ou fim da reprodução, quando disponíveis. A métrica `response_latency_ms` usa a última fala detectada e o início confirmado da saída. Medir o instante em que o som chega ao ouvinte requer o dispositivo real.
 
 Para comparar os transportes legacy e streaming, comece pela prévia local com `.venv/bin/python scripts/benchmark-pipeline.py --count 30`. O guia técnico explica o que o teste inclui, os custos da opção `--live` e os resultados da avaliação histórica com 30 pares. Para medir a contribuição da classificação de intenção e das ferramentas, use a avaliação específica do roteador. [Medição da entrega de áudio](../engineering/voice-interaction.md#measure-audio-delivery) · [Avaliação do roteador](../engineering/intent-routing.md#evaluate-the-router)

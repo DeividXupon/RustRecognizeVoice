@@ -1,6 +1,6 @@
 # Installation settings
 
-Run `python3 scripts/setup-config.py` to create missing local profiles from the public `config/*.example.json` templates. Setup preserves existing files. Edit the generated profiles and restart the application. The defaults below describe a **fresh installation**. An installation with an older Portuguese voice profile can inherit Portuguese regional settings during setup. [Configuration initializer](../../scripts/setup-config.py)
+Run `python3 scripts/setup-config.py` to create missing local profiles from the public `config/*.example.json` templates. Setup preserves existing files. The first start imports the local profiles into SQLite. Use the web dashboard to edit the active installation settings. The defaults below describe a **fresh installation**. An installation with an older Portuguese voice profile can inherit Portuguese regional settings during setup. [Configuration initializer](../../scripts/setup-config.py)
 
 ## Launcher environment
 
@@ -21,7 +21,7 @@ To set overrides, copy `.env.example` to `.env` at the installation root and ena
 | `GOOGLE_CLOUD_PROJECT` | project in local configuration or active gcloud project | Google inference project. An explicit `--cloud-project` takes precedence. |
 | `ELEVENLABS_API_KEY`, `ELEVENLABS_API_KEY_FILE` | key file from TTS configuration | Provide either a key or its file path. An explicit key takes precedence. |
 | `XUPON_ROOT` | discovered installation directory | Export this in the shell when locating a separate installation before launch. |
-| `XUPON_CONFIG_DIR` | `config` in the installation | Directory containing the regional and provider-selection profiles. |
+| `XUPON_CONFIG_DIR` | `config` in the installation | Selects the regional and provider preference scope and its initial import directory. |
 
 ## Configuration files
 
@@ -32,7 +32,7 @@ To set overrides, copy `.env.example` to `.env` at the installation root and ena
 | [Speakers template](../../config/speakers.example.json) | Optional identification model and allowed Speaker Library IDs. |
 | [Research template](../../config/research.example.json) | Opt-in switch, search engine order and SearXNG base URL. |
 | [Audio template](../../config/audio.example.json) | Optional output selection for the legacy Windows player. The streaming host follows the Windows defaults. |
-| [Pipeline settings](../../config/pipeline.json) | Follow-up and hesitation windows, memory lifetime and location, playback buffering and metrics output. |
+| [Pipeline settings](../../config/pipeline.json) | Defaults for follow-up, hesitation, context lifetime and playback buffering. |
 | [English feedback bank](../../config/waiting-audio.en.json) and [Portuguese feedback bank](../../config/waiting-audio.json) | Waiting and listening audio settings, delay and preset definitions. |
 
 ## Local files
@@ -40,9 +40,8 @@ To set overrides, copy `.env.example` to `.env` at the installation root and ena
 | Location | Contents |
 | --- | --- |
 | `models/` | Shared ONNX assets and the selected wake classifier. |
-| `data/people/` | Profile Markdown, enrollment samples, secret verifiers and notification test state. |
-| `data/calendar/calendar.sqlite3` | Calendar events, reminder state and holiday cache. |
-| `data/conversation.json` | Saved text of the active conversation and its expiration. |
+| `data/people/` | Enrollment audio files. |
+| `data/xupon.sqlite3` | Settings, household profiles, calendar, reminders, active context, sources and diagnostics. [Installation storage](../engineering/storage.md) |
 | `data/waiting-audio/`, `data/system-audio/` | Generated WAVs and manifests for prerecorded feedback. |
 | `logs/` | Worker and native host diagnostics, per-turn timing records and any locally produced benchmark reports. |
 

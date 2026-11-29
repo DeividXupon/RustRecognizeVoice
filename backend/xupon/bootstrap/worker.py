@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import contextlib
 import queue
-import re
+from typing import TYPE_CHECKING
 
 from xupon.adapters.wake_word.openwakeword.scorer import (
     load_model,
@@ -12,16 +12,22 @@ from xupon.adapters.wake_word.openwakeword.scorer import (
     reset_model,
 )
 from xupon.bootstrap.calendar import calendar_service
-from xupon.bootstrap.cli import WorkerOptions, dispatch, run_worker
+from xupon.bootstrap.cli import WorkerOptions, run_worker
 from xupon.bootstrap.protocol import WorkerCommand, emit, start_input
 from xupon.bootstrap.providers import Providers, waiting_bank
 from xupon.bootstrap.reminders import notification_settings, reminder_scheduler
 from xupon.bootstrap.tools import start_research
 from xupon.conversation.legacy_memory import LegacyConversationMemory
+from xupon.features.people.sqlite_store import installed_people
+from xupon.storage.database import current
 from xupon.voice_interaction.capture.frames import AudioFrames
 from xupon.voice_interaction.events import turn_fields
 from xupon.voice_interaction.speech_input.ports import SpeechRecognizer
+from xupon.voice_interaction.turns.input_updates import clean_question
 from xupon.voice_interaction.wake_word.policy import WakePolicy
+
+if TYPE_CHECKING:
+    from xupon.voice_interaction.speech_input.transcription import CommandTranscriber
 
 
 def listen_legacy(args: WorkerOptions) -> None:
@@ -86,6 +92,8 @@ def _listen_legacy(args: WorkerOptions, lifecycle: contextlib.ExitStack) -> None
         if event == "answer" and fields.get("phase") == "done":
             fields["text"], _ = prepare_speech(speech_text)
         emit(event, **fields)
+        if context and event == "research":
+            context.record_sources(fields)
         if voice and event == "research":
             if fields.get("phase") == "done":
                 voice.note_research(fields["id"], "done", sources=fields.get("sources"))
@@ -130,12 +138,7 @@ def _listen_legacy(args: WorkerOptions, lifecycle: contextlib.ExitStack) -> None
             publish_speaker(event, **fields)
             return
         if event == "transcription" and fields.get("phase") == "done":
-            fields["text"] = re.sub(
-                r"^xupon\b[\s,:;.!?]*",
-                "",
-                fields.get("text", "").strip(),
-                flags=re.IGNORECASE,
-            ).strip()
+            fields["text"] = clean_question(fields.get("text", ""))
         emit(event, **fields)
         if context and event == "transcription" and fields.get("phase") == "done":
             history = context.begin(fields["id"], fields.get("text", ""))
@@ -153,8 +156,8 @@ def _listen_legacy(args: WorkerOptions, lifecycle: contextlib.ExitStack) -> None
 
     if not args.no_transcription:
         try:
-            from xupon.voice_interaction.speech_input.transcription import (
-                CommandTranscriber,
+            from xupon.voice_interaction.speech_input.observed import (
+                transcriber as installed_transcriber,
             )
 
             providers = Providers.from_config()
@@ -166,7 +169,7 @@ def _listen_legacy(args: WorkerOptions, lifecycle: contextlib.ExitStack) -> None
             api = providers.recognizer(project=args.cloud_project, streaming=False)
             if (identifier := providers.speaker_identifier()) is not None:
                 speakers = SpeakerWorker(identifier, publish_speaker)
-            transcriber = CommandTranscriber(
+            transcriber = installed_transcriber(
                 api,
                 publish_transcription,
                 audio_ready=lambda i, pcm: interview.capture(
@@ -196,6 +199,7 @@ def _listen_legacy(args: WorkerOptions, lifecycle: contextlib.ExitStack) -> None
                         answer_api, "reset_routing_context", None
                     )
                 interview = Interview(
+                    store=installed_people() if current() else None,
                     project=args.cloud_project,
                     structured=getattr(answer_api, "structured_reply", None),
                 )
@@ -428,7 +432,9 @@ def listen(args: WorkerOptions) -> None:
 
 def main() -> None:
     """Dispatch the command line using this module's listening pipeline."""
-    dispatch(listen)
+    from xupon.bootstrap.runtime import dispatch_installed
+
+    dispatch_installed(listen)
 
 
 if __name__ == "__main__":

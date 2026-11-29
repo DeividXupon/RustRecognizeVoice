@@ -7,66 +7,27 @@ the expiry. A background writer persists the latest pending snapshot outside the
 import json
 import math
 import os
-import re
+import sqlite3
 import tempfile
 import threading
 import time
-import unicodedata
 from collections.abc import Callable
 from pathlib import Path
-from typing import TypeGuard
+from typing import cast
 
 from xupon.bootstrap.regional import message as localized
 from xupon.conversation.identifiers import issue_id
 from xupon.conversation.ports import HistoryItem
-
-SCHEMA_VERSION = 1
-CLOSE_TIMEOUT_S = 1.0
-_SESSION_ID = re.compile(r"[0-9a-f]{32}")
-_RESET_REQUEST = re.compile(
-    r"^(?:xupon\s*[,!:]?\s*)?(?:por favor[, ]+)?(?:"
-    r"(?:eu\s+)?quero (?:falar|conversar) (?:de|sobre) outra coisa|"
-    r"vamos (?:falar|conversar) (?:de|sobre) outra coisa|"
-    r"(?:vamos mudar|quero mudar|muda|mude) de assunto|"
-    r"(?:(?:vamos|quero) )?(?:comecar|comeca|comece) (?:uma nova conversa|outra conversa|do zero)|"
-    r"(?:(?:quero|pode|poderia) (?:resetar|reiniciar|limpar|zerar)|reseta|resete|reinicia|reinicie|limpa|limpe|zera|zere) "
-    r"(?:o (?:contexto|historico)|a (?:sessao|conversa)|nossa conversa)"
-    r")(?!\s+(?:significa|quer dizer)\b)(?=$|[.!?,;:]|\s)",
+from xupon.conversation.reset import (
+    requests_new_conversation as requests_new_conversation,
 )
+from xupon.storage import context, telemetry
+from xupon.storage.context import SCHEMA_VERSION
+from xupon.storage.context import SESSION_ID as _SESSION_ID
+from xupon.storage.context import finite as _number
+from xupon.storage.database import Database, current
 
-
-def requests_new_conversation(text: object) -> bool:
-    """Match an explicit reset at the beginning of an utterance while preserving questions, quotes and negations."""
-    if not isinstance(text, str):
-        return False
-    normalized = "".join(
-        c
-        for c in unicodedata.normalize("NFKD", text.casefold())
-        if not unicodedata.combining(c)
-    )
-    normalized = " ".join(normalized.split())
-    if re.search(
-        r"\b(?:nao (?:resete|reseta|reinicie|reinicia|apague|apaga|limpe|limpa)|sem (?:resetar|reiniciar|apagar|limpar))\b",
-        normalized,
-    ):
-        return False
-    if re.fullmatch(
-        r"(?:xupon[, ]+)?(?:please )?(?:start a new conversation|change the subject|"
-        r"let.s talk about something else|reset (?:this |the |our )?(?:conversation|context))"
-        r"(?: please)?[.!]*",
-        normalized,
-    ):
-        return True
-    return _RESET_REQUEST.match(normalized) is not None
-
-
-def _number(value: object) -> TypeGuard[float]:
-    """Require a finite JSON number, excluding boolean values."""
-    return (
-        isinstance(value, (int, float))
-        and type(value) in (int, float)
-        and math.isfinite(value)
-    )
+CLOSE_TIMEOUT_S = 1.0
 
 
 def from_config(
@@ -89,6 +50,7 @@ def from_config(
         raise ValueError(localized("memory.check_the_conversation_context_settings"))
     return ConversationMemory(
         path=path,
+        database=current() if path is not None else None,
         clock=clock,
         initial_seconds=initial * 60,
         extension_seconds=extension * 60,
@@ -104,6 +66,8 @@ class ConversationMemory:
         clock: Callable[[], float] = time.time,
         initial_seconds: float = 3600,
         extension_seconds: float = 1200,
+        *,
+        database: Database | None = None,
     ) -> None:
         """Validate durations and restore any compatible unexpired session from disk."""
         if (
@@ -113,7 +77,13 @@ class ConversationMemory:
             or extension_seconds <= 0
         ):
             raise ValueError(localized("memory.context_durations_must_be_positive_and"))
-        self.path = Path(path).expanduser() if path is not None else None
+        self.database = database
+        self.path = (
+            Path(path).expanduser() if path is not None and database is None else None
+        )
+        self._refs: dict[str, tuple[str, int]] = {}
+        self._searches: dict[str, tuple[context.Search, ...]] = {}
+        self._interrupted: set[str] = set()
         self.clock = clock
         self.initial_seconds = initial_seconds
         self.extension_seconds = extension_seconds
@@ -127,7 +97,7 @@ class ConversationMemory:
         self._pending: dict[str, object] | None = None
         self._closing = self._closed = False
         self._thread: threading.Thread | None = None
-        if self.path is not None:
+        if self.path is not None or self.database is not None:
             self._load()
 
     @property
@@ -152,67 +122,33 @@ class ConversationMemory:
 
     def _load(self) -> None:
         """Validate the saved schema and recover a session only within its expiry."""
-        if self.path is None:
-            return
         try:
-            data = json.loads(self.path.read_text(encoding="utf-8"))
-            if (
-                not isinstance(data, dict)
-                or type(data.get("version")) is not int
-                or data["version"] != SCHEMA_VERSION
-            ):
-                raise ValueError()
-            session_id, started_at, expires_at = (
-                data.get("session_id"),
-                data.get("started_at"),
-                data.get("expires_at"),
-            )
-            records = data.get("records")
-            if not isinstance(records, list) or not isinstance(session_id, str):
-                raise ValueError()
-            if session_id == "":
-                if records or started_at is not None or expires_at is not None:
-                    raise ValueError()
-                return
-            if (
-                not _SESSION_ID.fullmatch(session_id)
-                or not records
-                or not _number(started_at)
-                or not _number(expires_at)
-                or not 0 <= started_at < expires_at
-            ):
-                raise ValueError()
-            seen = set()
-            clean_records = []
-            for record in records:
-                if not isinstance(record, dict):
-                    raise ValueError()
-                token, question, answer = (
-                    record.get("id"),
-                    record.get("question"),
-                    record.get("answer"),
+            if self.database is not None:
+                snapshot = context.load(self.database, self._now())
+                context.announce(snapshot)
+            elif self.path is not None:
+                snapshot = context.validate_snapshot(
+                    json.loads(self.path.read_text(encoding="utf-8"))
                 )
-                if (
-                    not isinstance(token, str)
-                    or not re.fullmatch(re.escape(session_id) + r":[0-9a-f]{32}", token)
-                    or token in seen
-                    or not isinstance(question, str)
-                    or not question.strip()
-                    or not isinstance(answer, str)
-                ):
-                    raise ValueError()
-                seen.add(token)
-                clean_records.append(dict(id=token, question=question, answer=answer))
-            self.session_id, self.started_at, self.expires_at = (
-                session_id,
-                started_at,
-                expires_at,
+            else:
+                return
+            self.session_id = snapshot["session_id"]
+            self.started_at, self.expires_at = (
+                snapshot["started_at"],
+                snapshot["expires_at"],
             )
-            self.records = clean_records
+            self.records = snapshot["records"]
             self.expire()
         except FileNotFoundError:
             return
-        except (OSError, UnicodeError, ValueError, TypeError, RecursionError):
+        except (
+            OSError,
+            UnicodeError,
+            ValueError,
+            TypeError,
+            RecursionError,
+            sqlite3.Error,
+        ):
             self.records = []
             self.session_id = ""
             self.started_at = self.expires_at = None
@@ -228,7 +164,11 @@ class ConversationMemory:
         return messages
 
     def begin(
-        self, question: str, *, automatic_reset: bool = True
+        self,
+        question: str,
+        *,
+        automatic_reset: bool = True,
+        worker_turn: int | None = None,
     ) -> tuple[str, list[HistoryItem]]:
         """Registra a pergunta e devolve o histórico anterior junto de um token."""
         if self._closed:
@@ -255,6 +195,12 @@ class ConversationMemory:
         self.expires_at = deadline
         token = self.session_id + ":" + issue_id()
         self.records.append(dict(id=token, question=question.strip(), answer=""))
+        if (
+            self.database is not None
+            and worker_turn is not None
+            and (ref := telemetry.link(worker_turn))
+        ):
+            self._refs[token] = ref
         self._queue_snapshot()
         return token, history
 
@@ -282,10 +228,16 @@ class ConversationMemory:
         self.session_id, self.started_at = session_id, now
         self.expires_at = now + self.initial_seconds
         self.records = [dict(record, id=new_token)]
+        ref = self._refs.get(token)
+        self._refs = {new_token: ref} if ref is not None else {}
+        self._searches.clear()
+        self._interrupted.clear()
         self._queue_snapshot()
         return new_token
 
-    def update(self, token: str | None, answer: str) -> bool:
+    def update(
+        self, token: str | None, answer: str, *, interrupted: bool = False
+    ) -> bool:
         """Update only the current session’s answer and preserve its original expiry."""
         if self._closed:
             return False
@@ -300,11 +252,34 @@ class ConversationMemory:
             return False
         for record in reversed(self.records):
             if record["id"] == token:
-                if record["answer"] != answer:
-                    record["answer"] = answer
+                changed = record["answer"] != answer
+                record["answer"] = answer
+                if (
+                    self.database is not None
+                    and interrupted
+                    and token not in self._interrupted
+                ):
+                    changed = True
+                    self._interrupted.add(token)
+                if changed:
                     self._queue_snapshot()
                 return True
         return False
+
+    def note_sources(
+        self, token: str | None, payload: object, tool_id: str | None
+    ) -> None:
+        """Persist citations with the live turn so context expiry also removes its links."""
+        if self.database is None or token is None or not self.active_turn(token):
+            return
+        result = context.search_sources(payload, tool_id)
+        if result is not None:
+            previous = self._searches.get(token, ())
+            if result.tool_id is None or all(
+                item.tool_id != result.tool_id for item in previous
+            ):
+                self._searches[token] = (*previous, result)
+                self._queue_snapshot()
 
     def reset(self) -> None:
         """Discard the session and invalidate old tokens so late replies cannot repopulate memory."""
@@ -313,6 +288,9 @@ class ConversationMemory:
         self.records = []
         self.session_id = ""
         self.started_at = self.expires_at = None
+        self._refs.clear()
+        self._searches.clear()
+        self._interrupted.clear()
         self._queue_snapshot()
 
     def _expire(self, now: float) -> bool:
@@ -341,16 +319,24 @@ class ConversationMemory:
 
     def _queue_snapshot(self) -> None:
         """Hand the newest consistent snapshot to the asynchronous writer."""
-        if self.path is None or self._closed:
+        if (self.path is None and self.database is None) or self._closed:
             return
         # Strings are immutable. Copy the records to isolate mutable state from the writer thread.
-        snapshot = dict(
+        content = context.Snapshot(
             version=SCHEMA_VERSION,
             session_id=self.session_id,
             started_at=self.started_at,
             expires_at=self.expires_at,
             records=[dict(record) for record in self.records],
         )
+        snapshot: dict[str, object] = dict(content)
+        if self.database is not None:
+            context.announce(content)
+            snapshot.update(
+                refs=self._refs.copy(),
+                searches=self._searches.copy(),
+                interrupted=self._interrupted.copy(),
+            )
         with self._condition:
             self._pending = snapshot
             if self._thread is None:
@@ -371,7 +357,14 @@ class ConversationMemory:
                 snapshot, self._pending = self._pending, None
             try:
                 self._write_snapshot(snapshot)
-            except (OSError, UnicodeError, ValueError, TypeError, RecursionError):
+            except (
+                OSError,
+                UnicodeError,
+                ValueError,
+                TypeError,
+                RecursionError,
+                sqlite3.Error,
+            ):
                 self._write_issue = localized(
                     "memory.unable_to_save_conversation_context_it"
                 )
@@ -379,7 +372,21 @@ class ConversationMemory:
                 self._write_issue = ""
 
     def _write_snapshot(self, snapshot: dict[str, object]) -> None:
-        """Publish a replacement file atomically so readers cannot see partial JSON."""
+        """Commit one SQLite snapshot or atomically replace an explicit legacy file."""
+        if self.database is not None:
+            with self.database.transaction() as conn:
+                content = cast(context.Snapshot, snapshot)
+                if not context.latest(content):
+                    return
+                context.save(
+                    conn,
+                    content,
+                    self._now(),
+                    cast(dict[str, tuple[str, int]], snapshot["refs"]),
+                    cast(dict[str, tuple[context.Search, ...]], snapshot["searches"]),
+                    cast(set[str], snapshot["interrupted"]),
+                )
+            return
         if self.path is None:
             return
         self.path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)

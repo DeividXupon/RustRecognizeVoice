@@ -31,7 +31,7 @@ Diga a frase para a qual o classificador foi treinado. `--word` altera o rótulo
 
 ## Escolher idioma e serviços
 
-Novas instalações iniciam em inglês. O setup cria arquivos locais a partir dos modelos em `config/` e preserva personalizações existentes. Para repetir apenas essa etapa, use `python3 scripts/setup-config.py`. Em `config/regional.json`, configure os campos que se aplicam à sua instalação. Este exemplo escolhe português brasileiro e feriados nacionais do Brasil.
+Novas instalações iniciam em inglês. O setup cria arquivos locais a partir dos modelos em `config/` e preserva personalizações existentes. Para repetir apenas essa etapa, use `python3 scripts/setup-config.py`. Configure idioma, fuso e feriados em **Preferências** no painel web. O primeiro início importa o perfil local para SQLite. Este exemplo escolhe português brasileiro e feriados nacionais do Brasil.
 
 ```json
 {

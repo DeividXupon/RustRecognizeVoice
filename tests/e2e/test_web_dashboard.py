@@ -2,11 +2,9 @@
 
 import json
 import re
-import shlex
 import shutil
-import sys
 from http.client import HTTPConnection
-from urllib.parse import urlsplit
+from urllib.parse import quote, urlsplit
 
 from tests.support import CHECKOUT
 from tests.support.terminal import Terminal
@@ -25,6 +23,7 @@ class DashboardJourney(TerminalJourney):
         """
         for path in (CHECKOUT / "config").glob("*.example.json"):
             shutil.copy(path, self.root / "config")
+        (self.root / "fixture-search").touch()
         sdk = self.root / "gcloud"
         sdk.write_text(
             '#!/bin/sh\nprintf "%s\n" "https://accounts.google.com/o/oauth2/auth?fixture"\n'
@@ -33,15 +32,7 @@ class DashboardJourney(TerminalJourney):
         )
         sdk.chmod(0o755)
         self.env["PATH"] = str(self.root) + ":" + self.env["PATH"]
-        launcher = self.root / "fixture-python"
-        python = shlex.quote(sys.executable)
-        script = shlex.quote(str(CHECKOUT / "tests/fixtures/terminal/voice_worker.py"))
-        launcher.write_text(
-            '#!/bin/sh\nif [ "$3" = xupon.bootstrap.worker ]; then\n'
-            "if [ -f fail-next-start ]; then exit 1; fi\n"
-            f'exec {python} {script} "$@"\nfi\nexec {python} "$@"\n'
-        )
-        launcher.chmod(0o755)
+        launcher = self.voice_python()
         with Terminal(
             [self.binary, "--python", str(launcher)], self.env, self.artifacts
         ) as term:
@@ -88,6 +79,35 @@ class DashboardJourney(TerminalJourney):
                 lambda: b"The first phrase" in request("/api/events")[1],
             )
             self.assertIn(b"describe the sound", request("/api/events")[1])
+            term.until(
+                "persisted conversation sources",
+                lambda: b"Public fixture source" in request("/api/conversation")[1],
+            )
+            turns = json.loads(request("/api/activity?kind=turn&limit=1")[1])["items"]
+            self.assertEqual(len(turns), 1)
+            url_turn = "/api/turns/" + quote(turns[0]["id"], safe="")
+            term.until(
+                "engine fallback recorded", lambda: b"searxng" in request(url_turn)[1]
+            )
+            status, raw = request(url_turn)
+            self.assertEqual(status, 200, raw)
+            details = json.loads(raw)
+            self.assertEqual(
+                [
+                    (call["provider"], call["outcome"])
+                    for call in details["providers"]
+                    if call["capability"] == "research"
+                ],
+                [("ddgs", "error"), ("searxng", "done")],
+            )
+            self.assertEqual(details["sources"][0]["url"], "https://example.org/voice")
+            self.assertNotIn(b"Fixture public query", raw)
+            self.assertEqual(
+                json.loads(request("/api/overview")[1])["stats"]["wakes"], 1
+            )
+            for endpoint in ("/api/agenda", "/api/people"):
+                self.assertEqual(request(endpoint)[0], 200)
+
             status, raw = request(
                 "/api/settings", {"stt": "google", "api_key": "fictional-key-for-test"}
             )
@@ -142,4 +162,13 @@ class DashboardJourney(TerminalJourney):
                 "voice recovered from dashboard",
                 lambda: b'"apply":"applied"' in request("/api/events")[1],
             )
+            term.until(
+                "the current revision applied in SQLite",
+                lambda: (
+                    json.loads(request("/api/settings")[1])["revisions"][0]["state"]
+                    == "applied"
+                ),
+            )
             term.quit()
+            for name in ("worker.log", "audio-host.log", "pipeline-metrics.jsonl"):
+                self.assertFalse((self.root / "logs" / name).exists())

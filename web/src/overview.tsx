@@ -1,58 +1,9 @@
-import {
-  Activity,
-  AudioLines,
-  Bot,
-  ChevronRight,
-  CircleAlert,
-  Cloud,
-  MessagesSquare,
-  Mic,
-  Speech,
-} from 'lucide-react'
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from './ui/card'
-import type { Labels, Settings, Snapshot } from './api'
+import { Activity, CircleAlert, Clock3, MessagesSquare, Radio, RotateCw } from 'lucide-react'
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from './ui/card'
+import { duration, label, timestamp, type Labels, type OverviewData, type Snapshot } from './api'
+import { Logs, QueryState, Status, useQuery } from './observe'
 
-type Props = { live: Snapshot; settings: Settings | null; t: Labels }
-
-function Conversation({ live, t }: Pick<Props, 'live' | 't'>) {
-  return (
-    <Card>
-      <CardHeader>
-        <CardTitle>{t.conversation}</CardTitle>
-      </CardHeader>
-      <CardContent>
-        {live.turns.length === 0 ? (
-          <p className="empty">{t.empty}</p>
-        ) : (
-          <div className="thread">
-            {live.turns.map((turn, index) => (
-              <div className="turn" key={index}>
-                {turn.user && (
-                  <div className="message">
-                    <strong>{t.you}</strong>
-                    <p>{turn.user}</p>
-                  </div>
-                )}
-                {turn.assistant && (
-                  <div className="message assistant">
-                    <strong>Xupon</strong>
-                    <p>{turn.assistant}</p>
-                  </div>
-                )}
-              </div>
-            ))}
-          </div>
-        )}
-      </CardContent>
-    </Card>
-  )
-}
+type Props = { live: Snapshot; t: Labels; zone?: string }
 
 function MicrophoneChart({ live, t }: Pick<Props, 'live' | 't'>) {
   const samples = live.levels ?? []
@@ -106,116 +57,61 @@ function MicrophoneChart({ live, t }: Pick<Props, 'live' | 't'>) {
   )
 }
 
-export function Overview({
-  live,
-  settings,
-  t,
-  conversation,
-}: Props & { conversation: boolean }) {
-  const recognizer =
-    ({ google: 'Google', elevenlabs: 'ElevenLabs' } as Record<string, string>)[
-      settings?.values.stt ?? ''
-    ] ?? t.none
+export function Overview({ live, t, zone }: Props) {
+  const { data, error, refresh } = useQuery<OverviewData>('overview', 6000)
   const metrics = [
-    { label: t.phase, value: t[live.phase], hint: t.session, icon: Activity },
-    {
-      label: t.service,
-      value: live.service || t.none,
-      hint: t.local,
-      icon: AudioLines,
-    },
-    {
-      label: t.transcription,
-      value: recognizer,
-      hint: t.transcriptNote,
-      icon: Mic,
-    },
-    {
-      label: t.turns,
-      value: String(live.turns.length),
-      hint: t.turnNote,
-      icon: MessagesSquare,
-    },
-  ]
-  const rows = [
-    {
-      icon: Mic,
-      label: t.transcription,
-      service: recognizer,
-      href: '#services',
-    },
-    { icon: Bot, label: t.replies, service: 'Gemini', href: '#google' },
-    {
-      icon: Speech,
-      label: t.synthesis,
-      service: 'ElevenLabs',
-      href: '#services',
-    },
-    {
-      icon: Cloud,
-      label: t.google,
-      service: settings
-        ? settings.google_configured
-          ? t.connected
-          : t.unconnected
-        : t.none,
-      href: '#google',
-    },
+    { label: t.phase, value: t[live.phase], hint: live.service || t.local, icon: Activity },
+    { label: t.turns, value: data?.stats.turns ?? t.none, hint: t.lastDay, icon: MessagesSquare },
+    { label: t.latency, value: duration(data?.p95_ms), hint: 'P95 · ' + t.lastDay, icon: Clock3 },
+    { label: t.failures, value: data?.stats.errors ?? t.none, hint: t.lastDay, icon: CircleAlert },
   ]
   return (
     <div className="stack">
-      {live.failure && (
-        <section className="issue">
-          <CircleAlert size={18} />
-          <div>
-            <strong>{t.failure}</strong>
-            <p>{live.failure}</p>
-          </div>
-        </section>
-      )}
-      {conversation ? (
-        <Conversation live={live} t={t} />
-      ) : (
-        <>
-          <div className="stats">
-            {metrics.map(({ label, value, hint, icon: Icon }) => (
-              <Card key={label}>
-                <CardHeader className="metric-header">
-                  <CardTitle>{label}</CardTitle>
-                  <Icon size={16} />
-                </CardHeader>
-                <CardContent>
-                  <div className="metric">{value}</div>
-                  <div className="metric-hint">{hint}</div>
-                </CardContent>
-              </Card>
-            ))}
-          </div>
-          <div className="detail-grid">
-            <MicrophoneChart live={live} t={t} />
-            <Card>
-              <CardHeader>
-                <CardTitle>{t.integrations}</CardTitle>
-              </CardHeader>
-              <CardContent className="service-rows">
-                {rows.map(({ icon: Icon, label, service, href }) => (
-                  <a href={href} key={label}>
-                    <span className="avatar">
-                      <Icon size={17} />
-                    </span>
-                    <span>
-                      <b>{label}</b>
-                      <small>{service}</small>
-                    </span>
-                    <ChevronRight size={15} />
-                  </a>
-                ))}
-              </CardContent>
-            </Card>
-          </div>
-          {live.turns.length > 0 && <Conversation live={live} t={t} />}
-        </>
-      )}
+      {live.failure && <section className="issue">
+        <CircleAlert size={18} />
+        <div><strong>{t.failure}</strong><p>{live.failure}</p></div>
+      </section>}
+      <div className="stats">
+        {metrics.map(({ label, value, hint, icon: Icon }) => <Card key={label}>
+          <CardHeader className="metric-header"><CardTitle>{label}</CardTitle><Icon size={16} /></CardHeader>
+          <CardContent><div className="metric">{value}</div><div className="metric-hint">{hint}</div></CardContent>
+        </Card>)}
+      </div>
+      <div className="detail-grid with-chart">
+        <MicrophoneChart live={live} t={t} />
+        <Card>
+          <CardHeader><CardTitle>{t.integrations}</CardTitle><CardDescription>{t.recentProviders}</CardDescription></CardHeader>
+          <CardContent>
+            {!data ? <QueryState error={error} refresh={refresh} t={t} />
+              : data.services.length === 0 ? <p className="empty">{t.noProviderCalls}</p>
+              : <ul className="record-list">{data.services.map((row) => <li key={row.provider + row.capability}>
+                <div><strong>{row.provider}</strong><small>{label(t, row.capability)} · {duration(row.duration_ms)}</small></div>
+                <Status value={row.outcome} t={t} />
+              </li>)}</ul>}
+          </CardContent>
+        </Card>
+      </div>
+      {data && <div className="detail-grid">
+        <Card>
+          <CardHeader><CardTitle>{t.currentRun}</CardTitle></CardHeader>
+          <CardContent>
+            {data.run ? <div className="run-summary">
+              <Status value={data.run.outcome} t={t} />
+              <span>{label(t, data.run.mode)} · v{data.run.version}</span>
+              <small>{timestamp(data.run.started_at, zone)}</small>
+            </div> : <p className="empty">{t.noActivity}</p>}
+            <ul className="summary-items">
+              <li><Radio size={16} /><span>{t.activations}</span><strong>{data.stats.wakes}</strong></li>
+              <li><MessagesSquare size={16} /><span>{t.emptyActivations}</span><strong>{data.stats.empty_wakes}</strong></li>
+              <li><RotateCw size={16} /><span>{t.restarts}</span><strong>{data.stats.restarts}</strong></li>
+            </ul>
+          </CardContent>
+        </Card>
+        <Card>
+          <CardHeader><CardTitle>{t.recentErrors}</CardTitle></CardHeader>
+          <CardContent>{data.errors.length > 0 ? <Logs logs={data.errors} zone={zone} t={t} /> : <p className="empty">{t.noRecentErrors}</p>}</CardContent>
+        </Card>
+      </div>}
     </div>
   )
 }

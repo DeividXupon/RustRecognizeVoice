@@ -31,8 +31,8 @@ impl Network {
         let ip = self
             .interfaces
             .iter()
-            .map(|i| i.0)
-            .find(|ip| !ip.is_loopback())
+            .find(|(ip, mask)| !ip.is_loopback() && *mask != Ipv4Addr::BROADCAST)
+            .map(|(ip, _)| *ip)
             .unwrap_or(Ipv4Addr::LOCALHOST);
         format!("http://{ip}:{}", self.port)
     }
@@ -63,5 +63,30 @@ impl Network {
             && header("Sec-Fetch-Site") != Some("cross-site")
             && (request.method() != &Method::Post
                 || header("Origin") == Some(&format!("http://{host}")))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Given a private host-only address and an Ethernet subnet,
+    /// When the terminal displays its dashboard address,
+    /// Then it chooses the shared network's address.
+    ///
+    /// Source: docs/engineering/frontend-worker.md#local-web-dashboard
+    #[test]
+    fn shows_connected_subnet_address() {
+        let network = Network {
+            interfaces: vec![
+                (Ipv4Addr::new(10, 255, 255, 254), Ipv4Addr::BROADCAST),
+                (
+                    Ipv4Addr::new(192, 168, 1, 2),
+                    Ipv4Addr::new(255, 255, 255, 0),
+                ),
+            ],
+            port: 8765,
+        };
+        assert_eq!(network.url(), "http://192.168.1.2:8765");
     }
 }

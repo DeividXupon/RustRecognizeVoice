@@ -5,12 +5,12 @@ Start at the first stage that fails. The local demo checks the terminal. Offline
 | Symptom | What to check |
 | --- | --- |
 | The demo works, but live mode waits for a model | Supply `models/xupon.onnx` or select another trained classifier with `--model`. Confirm its shared mel and embedding extractors are beside it. A changing microphone level means input is reaching the worker. |
-| Streaming cannot open a device in WSL | Check the default Windows input and output devices and microphone permissions. Run `bash scripts/setup-audio-host.sh`, then `bash scripts/run.sh --list-devices`. Inspect `logs/audio-host.log` for native host errors and `logs/worker.log` for worker errors. |
+| Streaming cannot open a device in WSL | Check the default Windows input and output devices and microphone permissions. Run `bash scripts/setup-audio-host.sh`, then `bash scripts/run.sh --list-devices`. Open Activity in the web dashboard and filter for diagnostics or audio devices. |
 | Linux or WSLg legacy input is quiet | Run `pactl info` and `pactl list short sources`. Select a physical microphone rather than an output monitor. Use `bash scripts/run.sh --pipeline legacy --list-devices` before supplying a PortAudio device index with `--device INDEX`. |
 | A wake fires but there is no final transcript | Run with `--no-answer` and speak after the listening indicator. Check the transcription account and network. With the default STT, the ElevenLabs key needs Speech to Text access. The green indicator also appears in demo mode, which uses simulated input. |
 | A transcript appears but the reply fails | Check the project, billing, Vertex AI API, Google login and access to both Gemini models. Try `--no-voice` to isolate this stage from TTS. The dashboard reports authorization and service failures. |
 | Text appears but speech fails | Confirm the selected ElevenLabs voice belongs to the key's workspace. Run `.venv/bin/python scripts/setup-elevenlabs.py --check` with the correct voice ID. Check the output device and the voice permissions. On Linux use `--pipeline legacy` with PulseAudio playback. |
-| A web research request reports an unavailable capability | Check `enabled` and `engines` in `config/research.json`. For SearXNG, confirm that the configured instance is reachable and accepts JSON. [Web research setup](providers.md#optional-web-research) |
+| A web research request reports an unavailable capability | Check **Web research** in the dashboard and inspect the attempted engines in Activity. For SearXNG, confirm that the configured instance is reachable and accepts JSON. [Web research setup](providers.md#optional-web-research) |
 | A spoken follow-up receives no response | The streaming microphone window opens after playback and times out. Say the wake word again. After a device disconnect, wait for input to recover and repeat the request. |
 
 ## WSL audio paths

@@ -7,9 +7,28 @@ from contextlib import aclosing
 
 from xupon.bootstrap.regional import message as localized
 from xupon.conversation.ports import AnswerError
+from xupon.conversation.tool_execution import execute_call as execute_call
+from xupon.conversation.tool_prompts import (
+    DECLARATION,
+    RESPONSE_DECLARATION,
+    RESPONSE_INSTRUCTION,
+    _finish_tool,
+    instruction,
+)
+from xupon.conversation.tool_prompts import (
+    FUNCTION as FUNCTION,
+)
+from xupon.conversation.tool_prompts import (
+    RESPONSE_FUNCTION as RESPONSE_FUNCTION,
+)
+from xupon.conversation.tool_prompts import (
+    _response_text as _response_text,
+)
 from xupon.conversation.tools import ToolCall, ToolServices, ToolSession
 from xupon.features.calendar.service import (
-    DECLARATION as CALENDAR_DECLARATION,
+    declaration as calendar_declaration,
+)
+from xupon.features.calendar.service import (
     instruction as calendar_instruction,
 )
 from xupon.features.people.workflow import (
@@ -19,20 +38,10 @@ from xupon.features.people.workflow import (
 )
 from xupon.features.weather.forecast import (
     DECLARATION as WEATHER_DECLARATION,
+)
+from xupon.features.weather.forecast import (
     instruction as weather_instruction,
 )
-
-from xupon.conversation.tool_prompts import (
-    FUNCTION as FUNCTION,
-    RESPONSE_FUNCTION as RESPONSE_FUNCTION,
-    RESPONSE_DECLARATION,
-    RESPONSE_INSTRUCTION,
-    DECLARATION,
-    instruction,
-    _response_text as _response_text,
-    _finish_tool,
-)
-from xupon.conversation.tool_execution import execute_call as execute_call
 
 
 async def stream_with_research(
@@ -50,7 +59,7 @@ async def stream_with_research(
     declarations = (
         ([DECLARATION] if research is not None else [])
         + ([WEATHER_DECLARATION] if weather is not None else [])
-        + ([CALENDAR_DECLARATION] if calendar is not None else [])
+        + ([calendar_declaration()] if calendar is not None else [])
         + (people.declarations() if people and allow_external else [])
         + [RESPONSE_DECLARATION]
     )

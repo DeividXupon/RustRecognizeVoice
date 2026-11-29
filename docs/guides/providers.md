@@ -6,7 +6,7 @@ Use `XUPON_SPEAKER_IDENTIFICATION_PROVIDER=none` to turn off identification inde
 
 ## Connect ElevenLabs
 
-1. In your ElevenLabs workspace, choose a voice you can access and copy its voice ID. Put the ID in `voice_id` in your local `config/tts.json`. The launcher also accepts `XUPON_TTS_VOICE_ID`. If you set that only in the launcher's `.env`, export it in the shell before running a Python setup utility directly. [Voice configuration template](../../config/tts.example.json)
+1. In your ElevenLabs workspace, choose a voice you can access and copy its voice ID. Enter the ID under **Voice and services** in the web dashboard. The launcher also accepts `XUPON_TTS_VOICE_ID`. If you set that only in the launcher's `.env`, export it in the shell before running a Python setup utility directly. [Voice configuration template](../../config/tts.example.json)
 2. Create a key in the same workspace. Enable **Speech to Text** for transcription and speaker identification, **Text to Speech** for spoken replies and **Voices: Read** to run the voice-access check. Restrict the key to the capabilities you use. [ElevenLabs authentication](https://elevenlabs.io/docs/api-reference/authentication)
 3. From the repository root, enter the key at the hidden prompt. The utility checks access to that voice, then saves the key with mode `0600` at `api_key_file`. To check an existing key without generating audio, use the second command.
 
@@ -17,12 +17,12 @@ Use `XUPON_SPEAKER_IDENTIFICATION_PROVIDER=none` to turn off identification inde
 
 For a transcription-only installation, provide `ELEVENLABS_API_KEY` in the launcher environment or set `ELEVENLABS_API_KEY_FILE` to your private key file. The recognition adapter can use either without a voice ID. Run `bash scripts/run.sh --no-answer` and check the final transcript. On a Linux desktop include `--pipeline legacy` in launch commands. [Key lookup](../../backend/xupon/adapters/auth/elevenlabs/credentials.py)
 
-Speaker identification is an optional additional ElevenLabs request per utterance. To enable it, register the voices in your ElevenLabs Speaker Library, enable `config/speakers.json`, and list the exact speaker IDs. Associate those IDs with the corresponding local profiles for recognition. [Speaker settings](../../config/speakers.example.json) · [People and reminders](features.md#people-calendar-and-reminders)
+Speaker identification is an optional additional ElevenLabs request per utterance. To enable it, register the voices in your ElevenLabs Speaker Library, then associate each ID with its local profile using the installation storage command. [Link a speaker](../engineering/storage.md#upgrade-an-installation) [Speaker settings](../../config/speakers.example.json) · [People and reminders](features.md#people-calendar-and-reminders)
 
 ## Connect Gemini on Google Cloud
 
 1. Choose a Google Cloud project with billing and Vertex AI enabled (`aiplatform.googleapis.com`). Grant the account inference access to both the routing and writing models. [Vertex AI authentication](https://cloud.google.com/vertex-ai/generative-ai/docs/start/gcp-auth)
-2. Set `GOOGLE_CLOUD_PROJECT` in the launcher's environment or set `project_id` in `config/cloud.json`. You can select another project for a single run with `--cloud-project PROJECT_ID`. [Cloud configuration template](../../config/cloud.example.json)
+2. Set `GOOGLE_CLOUD_PROJECT` in the launcher's environment or enter the project ID under **Google account** in the dashboard. You can select another project for a single run with `--cloud-project PROJECT_ID`. [Cloud configuration template](../../config/cloud.example.json)
 3. For local development, install the Google Cloud CLI and run the command below with the account that has access. Xupon's Gemini client prefers Application Default Credentials (ADC) and can use an existing `gcloud auth login` session when ADC is unavailable. [Set up ADC](https://cloud.google.com/docs/authentication/provide-credentials-adc)
 
 ```sh
@@ -35,7 +35,7 @@ To select **Google Speech** for transcription, enable the Cloud Speech-to-Text A
 
 ## Optional web research
 
-Enable `config/research.json` and restart Xupon. The research panel shows progress, the engine that provided the evidence, and its source links. A query contains only public context needed for the lookup, including exact names, places, numbers and dates resolved in the configured time zone. [Research template](../../config/research.example.json) · [Query preparation](../engineering/intent-routing.md#web-search-queries)
+Enable research under **Web research** in the dashboard and save the search engine order. The research panel shows progress, the engine that provided the evidence, and its source links. A query contains only public context needed for the lookup, including exact names, places, numbers and dates resolved in the configured time zone. [Research template](../../config/research.example.json) · [Query preparation](../engineering/intent-routing.md#web-search-queries)
 
 ### Direct search
 

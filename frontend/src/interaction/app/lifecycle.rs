@@ -119,8 +119,8 @@ impl App {
         } else if now.duration_since(self.started) > Duration::from_secs(60) {
             self.fail(
                 crate::tr!(
-                    "Detector failed to start within 60 s. Check logs/worker.log and restart.",
-                    "O detector não iniciou em 60 s. Consulte logs/worker.log e reinicie."
+                    "Detector failed to start within 60 s. Check the dashboard and restart.",
+                    "O detector não iniciou em 60 s. Consulte o painel e reinicie."
                 )
                 .into(),
             );

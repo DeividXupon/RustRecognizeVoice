@@ -9,6 +9,7 @@ from xupon.bootstrap.regional import message as localized
 from xupon.conversation.tools import Research
 from xupon.features.research.direct import DirectResearch, SearchEngine
 from xupon.features.research.errors import ResearchError
+from xupon.storage.configuration import profile as stored_profile
 
 
 class UnavailableResearch:
@@ -66,7 +67,9 @@ def start_research() -> Research | None:
     """Enable research from the local profile or defer a display-safe setup failure."""
     try:
         try:
-            config: object = json.loads(Path("config/research.json").read_text())
+            config: object = stored_profile("research")
+            if config is None:
+                config = json.loads(Path("config/research.json").read_text())
         except FileNotFoundError:
             return None
         if (

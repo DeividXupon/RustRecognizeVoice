@@ -2,15 +2,22 @@ import { useCallback, useEffect, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import { currentPage, Navigation } from './navigation'
 import { Overview } from './overview'
+import { Agenda, ConversationView, People } from './household'
+import { Timeline, TurnView } from './timeline'
 import { Main } from './ui/main'
 import { Card, CardContent } from './ui/card'
 import { Button } from './ui/button'
 import { catalog, readSettings, type Snapshot, type Settings } from './api'
-import { GoogleAccount, SettingsForm } from './settings'
+import { GoogleAccount, SettingsForm, SettingsHistory } from './settings'
 import './style.css'
 
+function decodeTurn(value: string) {
+  try { return decodeURIComponent(value) } catch { return '' }
+}
+
 function App() {
-  const [page, setPage] = useState(currentPage)
+  const [route, setRoute] = useState(() => location.hash)
+  const page = currentPage(route)
   const [collapsed, setCollapsed] = useState(false)
   const [settings, setSettings] = useState<Settings | null>(null)
   const [failed, setFailed] = useState(false)
@@ -45,7 +52,7 @@ function App() {
       }
     }
     function navigate() {
-      setPage(currentPage())
+      setRoute(location.hash)
     }
     window.addEventListener('hashchange', navigate)
     return () => {
@@ -58,7 +65,15 @@ function App() {
       settings?.values.ui_language || navigator.language
     document.title = t[page] + ' · Xupon'
   }, [settings, t, page])
-  const activity = page === 'activity' || page === 'conversation'
+  const turnId = page === 'timeline' && route.startsWith('#timeline/')
+    ? decodeTurn(route.slice('#timeline/'.length))
+    : ''
+  const zone = settings?.values.timezone
+  const overview = page === 'activity'
+  const setup = page === 'services' || page === 'prefs' || page === 'google' || page === 'websearch'
+  useEffect(() => {
+    if (setup) refresh()
+  }, [setup, page, live.apply, refresh])
   return (
     <div className={'shell' + (collapsed ? ' collapsed' : '')}>
       <Navigation
@@ -69,62 +84,26 @@ function App() {
       />
       <Main>
         <div className="page-title">
-          <h1>{activity ? t.dashboard : t[page]}</h1>
-          {activity && (
-            <Button asChild size="sm">
-              <a href="#services">{t.configure}</a>
-            </Button>
-          )}
+          <h1>{turnId ? t.turnDetails : overview ? t.overview : t[page]}</h1>
+          {overview && <Button asChild size="sm"><a href="#timeline">{t.timeline}</a></Button>}
         </div>
-        {activity && (
-          <nav className="view-tabs" aria-label={t.dashboard}>
-            <a
-              href="#activity"
-              aria-current={page === 'activity' ? 'page' : undefined}
-            >
-              {t.overview}
-            </a>
-            <a
-              href="#conversation"
-              aria-current={page === 'conversation' ? 'page' : undefined}
-            >
-              {t.conversation}
-            </a>
-          </nav>
-        )}
-        {live.apply && live.apply !== 'idle' && (
-          <p className="notice" role="status">
-            {t[live.apply]}
-          </p>
-        )}
-        {activity ? (
-          <Overview
-            live={live}
-            settings={settings}
-            t={t}
-            conversation={page === 'conversation'}
-          />
-        ) : failed || !settings ? (
-          <Card>
-            <CardContent>
-              <p>{failed ? t.load_failed : t.loading}</p>
-              {failed && <Button onClick={refresh}>{t.retry}</Button>}
-            </CardContent>
-          </Card>
+        {live.apply && live.apply !== 'idle' && <p className="notice" role="status">{t[live.apply]}</p>}
+        {overview && <Overview live={live} t={t} zone={zone} />}
+        {page === 'timeline' && (turnId ? <TurnView id={turnId} t={t} zone={zone} /> : <Timeline t={t} zone={zone} />)}
+        {page === 'conversation' && <ConversationView live={live} t={t} zone={zone} />}
+        {page === 'agenda' && <Agenda t={t} zone={zone} />}
+        {page === 'people' && <People t={t} zone={zone} />}
+        {setup && (failed || !settings ? (
+          <Card><CardContent><p>{failed ? t.load_failed : t.loading}</p>
+            {failed && <Button onClick={refresh}>{t.retry}</Button>}
+          </CardContent></Card>
         ) : (
           <div className="stack form-column">
-            <SettingsForm
-              key={page}
-              area={page}
-              settings={settings}
-              t={t}
-              reload={reload}
-            />
-            {page === 'google' && (
-              <GoogleAccount settings={settings} t={t} reload={reload} />
-            )}
+            <SettingsForm key={page} area={page} settings={settings} t={t} reload={reload} />
+            {page === 'google' && <GoogleAccount settings={settings} t={t} reload={reload} />}
+            <SettingsHistory settings={settings} t={t} zone={zone} />
           </div>
-        )}
+        ))}
       </Main>
     </div>
   )

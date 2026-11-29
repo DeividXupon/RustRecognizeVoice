@@ -32,7 +32,7 @@ pub(super) struct Activity {
     failure: String,
     turns: Vec<Turn>,
     pub(super) apply: &'static str,
-    #[serde(skip)]
+    #[serde(rename = "session_id")]
     session: String,
     #[serde(skip)]
     hidden_turn: Option<u64>,

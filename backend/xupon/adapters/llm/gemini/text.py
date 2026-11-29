@@ -19,6 +19,7 @@ from xupon.adapters.llm.gemini.structured import structured_reply
 from xupon.adapters.llm.gemini.tool_session import GeminiPayload
 from xupon.bootstrap.regional import message as localized
 from xupon.conversation.ports import AnswerError, HistoryItem
+from xupon.storage.spans import measure
 from xupon.voice_interaction.speech_output.reactions import REACTION_INSTRUCTION
 
 
@@ -115,6 +116,7 @@ class GeminiTextWriter:
             },
         }
 
+    @measure("gemini", "writer")
     async def write(
         self,
         text: str,

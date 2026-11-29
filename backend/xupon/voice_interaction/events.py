@@ -30,12 +30,25 @@ class TurnFields(TypedDict, total=False):
     endpoint_reason: str
     tool: str
     sources: object
+    diagnostic_tool_id: str
 
 
 def turn_fields(fields: dict[str, object]) -> TurnFields:
     """Check fields read by the turn state machine while retaining extension fields for the terminal."""
-    for key in ("phase", "text", "reason", "speaker_id", "session_id", "profile_id", "session",
-                "prompt", "outcome", "endpoint_reason", "tool"):
+    for key in (
+        "phase",
+        "text",
+        "reason",
+        "speaker_id",
+        "session_id",
+        "profile_id",
+        "session",
+        "prompt",
+        "outcome",
+        "endpoint_reason",
+        "tool",
+        "diagnostic_tool_id",
+    ):
         if key in fields and not isinstance(fields[key], str):
             raise ValueError(f"Invalid turn field {key}")
     farewell = fields.get("farewell_kind")

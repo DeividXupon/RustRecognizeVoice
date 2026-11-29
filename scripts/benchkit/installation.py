@@ -56,9 +56,9 @@ def prepare(root: Path, tree: Path, model_dir: Path) -> None:
     )
     launcher = root / "bench-python"
     launcher.write_text(
-        "#!/bin/sh\nexec "
+        '#!/bin/sh\nif [ "$3" = xupon.bootstrap.worker ]; then\nexec '
         + shlex.join([sys.executable, str(ROOT / "scripts/bench-worker.py")])
-        + ' "$@"\n'
+        + f' "$@"\nfi\nexec {shlex.quote(sys.executable)} "$@"\n'
     )
     launcher.chmod(0o700)
 
