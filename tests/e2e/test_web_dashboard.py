@@ -116,6 +116,10 @@ class DashboardJourney(TerminalJourney):
             status, raw = request(url_turn)
             self.assertEqual(status, 200, raw)
             details = json.loads(raw)
+            self.assertIn(
+                {"operation": "search"},
+                [call["diagnostics"] for call in details["providers"]],
+            )
             self.assertEqual(
                 [
                     (call["provider"], call["outcome"])

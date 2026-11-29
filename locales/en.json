@@ -127,6 +127,7 @@
   "kilo.config": "Kilo Gateway rejected the request. Check the model in Voice and services.",
   "kilo.billing": "Kilo Gateway requires credits for this model.",
   "kilo.quota": "Kilo Gateway rate limit reached. Free models allow 200 requests per hour per IP.",
+  "kilo.rate_limited": "Kilo Gateway reported a rate limit. Try again shortly.",
   "kilo.unavailable": "Kilo Gateway is unavailable. Try another turn.",
   "kilo.timeout": "Kilo Gateway timed out. Try another turn.",
   "kilo.invalid": "Kilo Gateway returned an invalid or incomplete reply.",

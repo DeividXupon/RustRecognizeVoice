@@ -1,5 +1,6 @@
 """Exercise relational storage and upgrades through public local feature entry points."""
 
+import asyncio
 import json
 import sqlite3
 import tempfile
@@ -9,7 +10,11 @@ from contextlib import contextmanager
 from pathlib import Path
 from unittest.mock import patch
 
+import httpx
+
+from xupon.adapters.intent_routing.kilo.router import KiloIntentRouter
 from xupon.conversation.memory import ConversationMemory
+from xupon.conversation.routing.contracts import RouterUnavailable
 from xupon.features.calendar.events import validate_arguments
 from xupon.features.calendar.sqlite_store import CalendarStore
 from xupon.features.dashboard import activity, household, settings
@@ -153,6 +158,104 @@ class InstallationTests(unittest.TestCase):
             self.assertEqual(
                 tuple(job), (None, event, "cancel_pending", "xupon-tester-123456")
             )
+
+    def test_service_details_keep_old_records_and_project_the_kilo_response(
+        self,
+    ) -> None:
+        """Given a v3 installation with an older service error and a new Kilo 429,
+        When the database upgrades and the dashboard reads the turn,
+        Then it preserves the older record and shows bounded evidence for the new response.
+
+        Source: docs/engineering/storage.md#conversation-and-diagnostics
+        """
+        initialize(self.db)
+        begin_run(self.db, "run", "run", "fixture", "streaming")
+        with self.db.transaction() as conn:
+            conn.execute("ALTER TABLE provider_calls DROP COLUMN diagnostics")
+            conn.execute("PRAGMA user_version = 3")
+            conn.execute(
+                "INSERT INTO turn_metrics(id,run_id,worker_turn_id,started_at) VALUES ('run:2','run',2,1)"
+            )
+            conn.execute("""INSERT INTO provider_calls(id,run_id,turn_id,occurred_at,provider,capability,duration_ms,outcome,error_code)
+                VALUES ('old','run','run:2',1,'kilo','routing',588,'error','RouterUnavailable')""")
+        initialize(self.db)
+        initialize(self.db)
+        runtime = telemetry.Runtime(self.db, "run")
+        telemetry.activate(runtime)
+        self.addCleanup(runtime.close)
+        self.addCleanup(telemetry.activate, None)
+
+        async def call_router() -> None:
+            router = KiloIntentRouter(
+                "vendor/model:free",
+                "pt-BR",
+                httpx.MockTransport(
+                    lambda _: httpx.Response(
+                        429,
+                        headers={"Retry-After": "17"},
+                        json={
+                            "error": {
+                                "message": "Provider returned error",
+                                "code": 429,
+                                "metadata": {
+                                    "raw": "private fixture response",
+                                    "limit_source": "upstream_provider_shared_pool",
+                                },
+                            }
+                        },
+                    )
+                ),
+            )
+            try:
+                with (
+                    telemetry.in_turn(2),
+                    patch(
+                        "xupon.adapters.intent_routing.kilo.router.api_key",
+                        return_value="synthetic-key",
+                    ),
+                    self.assertRaises(RouterUnavailable),
+                ):
+                    await router.classify(
+                        "Private fixture prompt", ("conversation.answer",)
+                    )
+            finally:
+                await router.aclose()
+
+        asyncio.run(call_router())
+        runtime.close()
+        detail = activity.turn_details(self.db, "run:2")
+        assert detail is not None and isinstance(detail["providers"], list)
+        old, new = detail["providers"]
+        self.assertEqual(old["error_code"], "RouterUnavailable")
+        self.assertIsNone(old["diagnostics"])
+        self.assertEqual(new["model"], "vendor/model:free")
+        self.assertEqual(
+            new["diagnostics"],
+            {
+                "operation": "classify",
+                "response": {
+                    "reason": "kilo.rate_limited",
+                    "http_status": 429,
+                    "provider_code": 429,
+                    "retry_after_s": 17,
+                    "body": {
+                        "error": {
+                            "code": 429,
+                            "message": "Provider returned error",
+                            "metadata": {
+                                "limit_source": "upstream_provider_shared_pool"
+                            },
+                        }
+                    },
+                },
+            },
+        )
+        for private in (
+            "private fixture response",
+            "Private fixture prompt",
+            "synthetic-key",
+        ):
+            self.assertNotIn(private, json.dumps(detail))
 
     def test_expiration_removes_private_context_and_keeps_turn_metrics(self) -> None:
         """Given a turn linked to a run, sources and an identity request,

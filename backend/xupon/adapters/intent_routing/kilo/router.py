@@ -6,7 +6,14 @@ from collections.abc import Sequence
 
 import httpx
 
-from xupon.adapters.llm.kilo import URL, api_key, http_error_key
+from xupon.adapters.llm.kilo import (
+    URL,
+    api_key,
+    completion_diagnostic,
+    error_diagnostic,
+    response_failure,
+    token_usage,
+)
 from xupon.bootstrap.regional import message
 from xupon.conversation.routing.contracts import (
     Clarification,
@@ -24,7 +31,8 @@ from xupon.conversation.routing.decisions import (
     tool_decision,
 )
 from xupon.conversation.tools import ToolCall
-from xupon.storage.spans import measure
+from xupon.storage.provider_details import ProviderFailure
+from xupon.storage.spans import provider_attempt
 
 
 class KiloIntentRouter:
@@ -61,7 +69,7 @@ class KiloIntentRouter:
 
     async def _complete(
         self, payload: dict[str, object], finish_reason: str
-    ) -> dict[str, object]:
+    ) -> tuple[dict[str, object], dict[str, int]]:
         """Require one complete candidate and sanitize errors from the gateway."""
         if self.client.is_closed:
             raise RoutingError("Intent router is closed")
@@ -76,18 +84,28 @@ class KiloIntentRouter:
                     URL, json=payload, headers=headers, follow_redirects=False
                 )
                 if response.status_code != 200:
+                    failure = await response_failure(response)
                     raise RouterUnavailable(
-                        message(http_error_key(response.status_code), spoken=True)
-                    )
+                        message(failure.response["reason"], spoken=True)
+                    ) from failure
                 data: object = response.json()
         except (TimeoutError, httpx.TimeoutException):
-            raise RouterUnavailable(message("kilo.timeout", spoken=True)) from None
+            raise RouterUnavailable(
+                message("kilo.timeout", spoken=True)
+            ) from ProviderFailure({"reason": "kilo.timeout"})
         except httpx.HTTPError:
-            raise RouterUnavailable(message("kilo.unavailable", spoken=True)) from None
+            raise RouterUnavailable(
+                message("kilo.unavailable", spoken=True)
+            ) from ProviderFailure({"reason": "kilo.unavailable"})
         except ValueError:
             raise RoutingError("Invalid Kilo routing response") from None
-        if not isinstance(data, dict) or data.get("error"):
+        if not isinstance(data, dict):
             raise RoutingError("Invalid Kilo routing response")
+        if error := data.get("error"):
+            failure = error_diagnostic(response.status_code, error)
+            raise RouterUnavailable(
+                message(failure.response["reason"], spoken=True)
+            ) from failure
         choices = data.get("choices")
         if not isinstance(choices, list) or len(choices) != 1:
             raise RoutingError("Expected one Kilo routing candidate")
@@ -98,26 +116,33 @@ class KiloIntentRouter:
             or not isinstance(reply := choice.get("message"), dict)
         ):
             raise RoutingError("Incomplete Kilo routing candidate")
-        return reply
+        return reply, token_usage(data.get("usage"))
 
-    @measure("kilo", "routing")
     async def classify(
         self, text: str, routes: Sequence[str], context: RouteContext = ()
     ) -> tuple[RouteStep, ...]:
         """Request a JSON route decision and enforce the enabled-path schema locally."""
-        instruction, schema = classification_request(routes)
-        payload = self._request(instruction, text, context)
-        payload["response_format"] = {
-            "type": "json_schema",
-            "json_schema": {"name": "route_decision", "schema": schema},
-        }
-        reply = await self._complete(payload, "stop")
-        encoded = reply.get("content")
-        if reply.get("tool_calls") or not isinstance(encoded, str):
-            raise RoutingError("Expected a structured route decision")
-        return route_decision(encoded, schema, text, routes, context)
+        with provider_attempt(
+            "kilo", "routing", self.model, operation="classify"
+        ) as diagnostics:
+            instruction, schema = classification_request(routes)
+            payload = self._request(instruction, text, context)
+            payload["response_format"] = {
+                "type": "json_schema",
+                "json_schema": {"name": "route_decision", "schema": schema},
+            }
+            reply, usage = await self._complete(payload, "stop")
+            encoded = reply.get("content")
+            if reply.get("tool_calls") or not isinstance(encoded, str):
+                raise RoutingError("Expected a structured route decision")
+            steps = route_decision(encoded, schema, text, routes, context)
+            diagnostics["response"] = completion_diagnostic(
+                "stop",
+                usage,
+                {"content": {"steps": [{"path": step.path} for step in steps]}},
+            )
+            return steps
 
-    @measure("kilo", "routing")
     async def select(
         self,
         step: RouteStep,
@@ -126,43 +151,52 @@ class KiloIntentRouter:
         hints: str = "",
     ) -> ToolCall | Clarification:
         """Require one native tool or clarification and validate its arguments."""
-        instruction, specs = selection_request(tools, hints)
-        payload = self._request(instruction, step.text, context)
-        payload["tools"] = [
-            {
-                "type": "function",
-                "function": {
-                    "name": spec.name,
-                    "description": spec.description,
-                    "parameters": spec.input_schema,
-                },
-            }
-            for spec in specs
-        ]
-        # Auto is supported by Kimi's reasoning endpoints. Only one declared call can pass.
-        payload["tool_choice"] = "auto"
-        payload["parallel_tool_calls"] = False
-        reply = await self._complete(payload, "tool_calls")
-        calls = reply.get("tool_calls")
-        if not isinstance(calls, list) or len(calls) != 1:
-            raise RoutingError("The router must select exactly one leaf function")
-        raw = calls[0]
-        if (
-            not isinstance(raw, dict)
-            or raw.get("type") != "function"
-            or not isinstance(identifier := raw.get("id"), str)
-            or not isinstance(function := raw.get("function"), dict)
-            or not isinstance(name := function.get("name"), str)
-            or not isinstance(encoded := function.get("arguments"), str)
-        ):
-            raise RoutingError("Malformed Kilo tool call")
-        try:
-            arguments: object = json.loads(encoded)
-        except ValueError:
-            raise RoutingError("Invalid Kilo tool arguments") from None
-        if not isinstance(arguments, dict):
-            raise RoutingError("Invalid Kilo tool arguments")
-        return tool_decision(ToolCall(name, arguments, identifier), tools)
+        with provider_attempt(
+            "kilo", "routing", self.model, operation="select"
+        ) as diagnostics:
+            instruction, specs = selection_request(tools, hints)
+            payload = self._request(instruction, step.text, context)
+            payload["tools"] = [
+                {
+                    "type": "function",
+                    "function": {
+                        "name": spec.name,
+                        "description": spec.description,
+                        "parameters": spec.input_schema,
+                    },
+                }
+                for spec in specs
+            ]
+            # Auto is supported by Kimi's reasoning endpoints. Only one declared call can pass.
+            payload["tool_choice"] = "auto"
+            payload["parallel_tool_calls"] = False
+            reply, usage = await self._complete(payload, "tool_calls")
+            calls = reply.get("tool_calls")
+            if not isinstance(calls, list) or len(calls) != 1:
+                raise RoutingError("The router must select exactly one leaf function")
+            raw = calls[0]
+            if (
+                not isinstance(raw, dict)
+                or raw.get("type") != "function"
+                or not isinstance(identifier := raw.get("id"), str)
+                or not isinstance(function := raw.get("function"), dict)
+                or not isinstance(name := function.get("name"), str)
+                or not isinstance(encoded := function.get("arguments"), str)
+            ):
+                raise RoutingError("Malformed Kilo tool call")
+            try:
+                arguments: object = json.loads(encoded)
+            except ValueError:
+                raise RoutingError("Invalid Kilo tool arguments") from None
+            if not isinstance(arguments, dict):
+                raise RoutingError("Invalid Kilo tool arguments")
+            decision = tool_decision(ToolCall(name, arguments, identifier), tools)
+            diagnostics["response"] = completion_diagnostic(
+                "tool_calls",
+                usage,
+                {"tool_calls": [{"type": "function", "function": {"name": name}}]},
+            )
+            return decision
 
     async def aclose(self) -> None:
         """Release the intent router's dedicated connection pool."""

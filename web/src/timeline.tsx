@@ -6,6 +6,8 @@ import { Input } from './ui/input'
 import { label, timestamp, type ActivityData, type Labels, type TurnDetails } from './api'
 import { Citations, Logs, Pages, QueryState, RecordsTable, Status, TimeValue, turnLink, useQuery } from './observe'
 
+import { ProviderCalls } from './provider-calls'
+
 const kinds = ['run', 'turn', 'log', 'provider', 'tool', 'wake', 'device', 'settings']
 type Filters = { days: string; kind: string; component: string; status: string }
 const initial = { days: '7', kind: '', component: '', status: '' }
@@ -111,16 +113,7 @@ export function TurnView({ id, t, zone }: { id: string; t: Labels; zone?: string
           </td><td><Status t={t} value={tool.outcome} /></td><td><TimeValue ms={tool.duration_ms} /></td></tr>)}
         </RecordsTable>
       </Card>}
-      {data.providers.length > 0 && <Card>
-        <CardHeader><CardTitle>{t.providersTitle}</CardTitle></CardHeader>
-        <RecordsTable columns={[t.service, t.category, t.result, t.elapsed, t.usage]}>
-          {data.providers.map((call) => <tr key={call.id}><td><strong>{call.provider}</strong><small>{call.model}</small></td>
-            <td>{label(t, call.capability)}</td><td><Status t={t} value={call.outcome} />{call.error_code && <small>{call.error_code}</small>}</td>
-            <td><TimeValue ms={call.duration_ms} /></td>
-            <td>{call.usage ? Object.entries(call.usage).map(([key, count]) => <small key={key}>{label(t, key)} {count}</small>) : t.none}</td>
-          </tr>)}
-        </RecordsTable>
-      </Card>}
+      {data.providers.length > 0 && <ProviderCalls calls={data.providers} t={t} zone={zone} />}
       {data.sources.length > 0 && <Card><CardContent><Citations sources={data.sources} t={t} /></CardContent></Card>}
       {data.logs.length > 0 && <Card><CardHeader><CardTitle>{t.diagnostics}</CardTitle></CardHeader>
         <CardContent><Logs logs={data.logs} zone={zone} t={t} /></CardContent></Card>}

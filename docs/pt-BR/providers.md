@@ -42,6 +42,8 @@ Para transcrever com Google no lugar de ElevenLabs, configure `XUPON_STT_PROVIDE
 
 ## Kilo Gateway
 
+O Kilo Gateway e o provedor que executa o modelo podem impor limites de requisições. O Xupon mostra a cota de 200 por hora por IP quando o gateway a identifica na resposta. Para os demais códigos HTTP 429, o Xupon informa que a requisição foi limitada. [Cota dos modelos gratuitos](https://kilo.ai/docs/gateway/usage-and-billing#free-model-rate-limits) · [Limites dos provedores](https://kilo.ai/docs/getting-started/using-kilo-for-free)
+
 No painel web, abra **Voz e serviços** e selecione **Kilo Gateway** em **Provedor de respostas**. Use o padrão `kilo-auto/free` ou informe um ID do catálogo. Os modelos gratuitos permitem **200 requisições por hora por IP**, com ou sem chave. Para um modelo que exige autenticação, informe a chave do Kilo. Para voltar ao acesso anônimo, selecione **Remover chave salva** e salve. [Catálogo de modelos](https://kilo.ai/models) · [Limites do Kilo](https://kilo.ai/docs/gateway/usage-and-billing)
 
 Para usar o Kilo na interpretação, selecione **Kilo Gateway** em **Provedor de intenção**. O modelo padrão é `baidu/ernie-5.5-flash-preview:free` e aceita requisições sem chave. Para usar um modelo pago, como `moonshotai/kimi-k2.6`, informe uma chave do Kilo com acesso ao modelo. A interpretação e a redação têm configurações independentes. O cadastro privado de perfis continua usando Gemini no Vertex AI.

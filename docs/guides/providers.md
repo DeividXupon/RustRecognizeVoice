@@ -51,6 +51,8 @@ Open **Voice & services** in the dashboard and select **Kilo Gateway** under **R
 
 To route intent through Kilo, select **Kilo Gateway** under **Intent provider**. The default model is `baidu/ernie-5.5-flash-preview:free` and supports anonymous requests. Enter a Kilo key when using a paid model such as `moonshotai/kimi-k2.6`. The intent and reply models are configured independently. Private profile registration still uses Gemini on Vertex AI.
 
+The Kilo Gateway and the provider serving a model can both apply rate limits. Xupon shows the 200-per-hour IP quota when the gateway identifies it in the response. Other HTTP 429 responses show a general rate-limit message. [Free model limits](https://kilo.ai/docs/gateway/usage-and-billing#free-model-rate-limits) · [Provider limits](https://kilo.ai/docs/getting-started/using-kilo-for-free)
+
 When selected for intent, Kilo receives the current utterance and eligible recent routing records. When selected for writing, Kilo receives the input for writing replies, including any conversation history, relevant preferences and tool results used for that reply. Kilo's Auto Free tier may route requests to providers that log prompts and outputs. Check the selected model's terms before sending personal or confidential information. [Kilo model data handling](https://kilo.ai/docs/gateway/models-and-providers)
 
 Use `XUPON_ROUTER_PROVIDER=kilo` and `XUPON_KILO_ROUTER_MODEL` for intent overrides. Use `XUPON_LLM_PROVIDER=kilo` and `XUPON_KILO_MODEL` for writing overrides. Both use `KILO_API_KEY` when supplied. [Environment template](../../.env.example)

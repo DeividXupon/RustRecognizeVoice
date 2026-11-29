@@ -15,6 +15,7 @@ from uuid import uuid4
 
 from xupon.storage.context import ensure_pending_session, ensure_turn
 from xupon.storage.database import Database
+from xupon.storage.provider_details import ProviderDetails
 from xupon.storage.session_history import TopicSnapshot, save_topics
 
 Write = Callable[[sqlite3.Connection], None]
@@ -218,8 +219,10 @@ def record_provider(
     usage: dict[str, int] | None,
     worker_turn: int | None,
     tool_ident: str | None,
+    *,
+    diagnostics: ProviderDetails | None = None,
 ) -> None:
-    """Record a provider attempt with numeric usage and application-side outcome."""
+    """Record numeric usage, application outcome and structured service evidence."""
     runtime = active()
     if runtime is None:
         return
@@ -242,8 +245,8 @@ def record_provider(
         )
         conn.execute(
             """INSERT INTO provider_calls
-            (id,run_id,turn_id,tool_id,occurred_at,provider,capability,model,duration_ms,outcome,error_code,usage)
-            VALUES (?,?,?,?,?,?,?,?,?,?,?,?)""",
+            (id,run_id,turn_id,tool_id,occurred_at,provider,capability,model,duration_ms,outcome,error_code,usage,diagnostics)
+            VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)""",
             (
                 uuid4().hex,
                 runtime.id,
@@ -257,6 +260,7 @@ def record_provider(
                 outcome,
                 error,
                 json.dumps(usage) if usage else None,
+                json.dumps(diagnostics) if diagnostics else None,
             ),
         )
 

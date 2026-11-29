@@ -46,6 +46,7 @@ class _Attempt:
             None,
             self.turn,
             None,
+            diagnostics={"operation": "transcribe"},
         )
 
 
