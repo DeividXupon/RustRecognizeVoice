@@ -2,12 +2,26 @@
 
 import threading
 from unittest.mock import Mock
-from tests.support.playback import FakePlayer, wait_until, wav
 
+from tests.support.playback import FakePlayer, wait_until, wav
 from tests.support.waiting_playback import WaitingFlowFixture
+from xupon.voice_interaction.speech_output.legacy import VoiceWorker
 
 
 class WaitingFlowTests(WaitingFlowFixture):
+    def assert_reply_done(
+        self, worker: VoiceWorker, events: list[dict[str, object]]
+    ) -> None:
+        """Poll for the terminal event after the batch worker releases its temporary WAV."""
+
+        def completed() -> bool:
+            """Read the end of the public event sequence."""
+            worker.poll()
+            return bool(events) and events[-1]["phase"] == "done"
+
+        self.assertTrue(wait_until(completed), events)
+        self.assertFalse(worker.output_active.is_set())
+
     def test_research_notice_is_once_after_initial_filler_and_does_not_overlap_final(
         self,
     ) -> None:
@@ -39,8 +53,7 @@ class WaitingFlowTests(WaitingFlowFixture):
         self.assertTrue(wait_until(lambda: factory.call_count == 3))
         self.assertTrue(research.stopped.is_set())
         final.active = False
-        self.assertTrue(wait_until(lambda: not worker.output_active.is_set()))
-        worker.poll()
+        self.assert_reply_done(worker, events)
         self.assertEqual(
             sum(e.get("message", "").startswith("Vou ampliar") for e in events), 1
         )
@@ -89,8 +102,7 @@ class WaitingFlowTests(WaitingFlowFixture):
         self.assertTrue(wait_until(lambda: factory.call_count == 2))
         self.assertNotEqual(factory.call_args.args[0].name, "research.wav")
         final.active = False
-        self.assertTrue(wait_until(lambda: not worker.output_active.is_set()))
-        worker.poll()
+        self.assert_reply_done(worker, events)
         self.assertFalse(
             any(e.get("message", "").startswith("Vou ampliar") for e in events)
         )
@@ -167,9 +179,7 @@ class WaitingFlowTests(WaitingFlowFixture):
             worker.poll()
             self.assertEqual(events[-1]["phase"], "playing")
             final.active = False
-            self.assertTrue(wait_until(lambda: not worker.output_active.is_set()))
-            self.assertTrue(wait_until(lambda: not worker.results.empty()))
-            worker.poll()
+            self.assert_reply_done(worker, events)
             self.assertEqual(
                 [e["phase"] for e in events],
                 ["generating", "waiting", "generating", "playing", "done"],
@@ -193,8 +203,7 @@ class WaitingFlowTests(WaitingFlowFixture):
         worker.poll()
         self.assertEqual(events[-1]["phase"], "playing")
         player.active = False
-        self.assertTrue(wait_until(lambda: not worker.output_active.is_set()))
-        worker.poll()
+        self.assert_reply_done(worker, events)
         self.assertNotIn("waiting", [e["phase"] for e in events])
         factory.assert_called_once()
         self.assertIsNone(worker.waiting_bank.last_id)
