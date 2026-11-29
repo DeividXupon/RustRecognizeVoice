@@ -6,9 +6,13 @@ import sys
 from pathlib import Path
 from urllib.parse import parse_qsl, unquote
 
+import httpx
+
 from xupon.adapters.auth.elevenlabs.credentials import load_api_key, validate_api_key
 from xupon.adapters.auth.google.login import GoogleLogin
 from xupon.adapters.auth.google.paths import credentials_configured
+from xupon.adapters.intent_routing.groq import catalog as groq_catalog
+from xupon.adapters.intent_routing.openrouter import catalog as openrouter_catalog
 from xupon.features.calendar.events import CalendarError
 from xupon.features.dashboard.activity import activity, overview, turn_details
 from xupon.features.dashboard.household import agenda, conversation, people, sessions
@@ -26,12 +30,31 @@ def query(body: dict[str, object]) -> dict[str, str]:
     return dict(parse_qsl(value, max_num_fields=12))
 
 
+def intent_models(filters: dict[str, str]) -> dict[str, object]:
+    """Serve model suggestions and validate a catalog selection for the browser."""
+    provider, model = filters.get("provider"), filters.get("model")
+    if provider not in ("groq", "openrouter") or (
+        model is not None
+        and (provider != "openrouter" or not openrouter_catalog.valid_id(model))
+    ):
+        raise InputError("invalid_filter")
+    try:
+        if model is not None:
+            return {"compatible": openrouter_catalog.compatible(model)}
+        catalog = groq_catalog if provider == "groq" else openrouter_catalog
+        return {"models": catalog.models()}
+    except (httpx.HTTPError, ValueError):
+        raise InputError("model_catalog_unavailable") from None
+
+
 def dispatch(
     database: Database, login: GoogleLogin, route: str, body: dict[str, object]
 ) -> dict[str, object]:
     """Run an allowlisted read or configuration operation."""
     if route == "read":
         return settings(load_api_key, credentials_configured())
+    if route == "intent_models":
+        return intent_models(query(body))
     if route == "save":
         return {"revision": save(body, validate_api_key)}
     if route == "start":

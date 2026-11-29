@@ -45,6 +45,19 @@ ERROR_KINDS = {
 }
 
 
+def api_key(provider: str, key_file: Path) -> str | None:
+    """Read a bounded bearer credential, giving the environment precedence."""
+    key = os.environ.get(f"{provider.upper()}_API_KEY")
+    if not key:
+        try:
+            with key_file.open(encoding="utf-8") as source:
+                key = source.read(4097)
+        except (OSError, UnicodeError):
+            return None
+    key = key.strip()
+    return key if re.fullmatch(r"[!-~]{1,4096}", key) else None
+
+
 @dataclass
 class _Usage:
     """Keep numeric usage local to an individual provider attempt."""
@@ -85,15 +98,8 @@ class ChatCompletionsIntentRouter:
 
     def _api_key(self) -> str:
         """Read a required bearer key from the environment or private dashboard file."""
-        key = os.environ.get(f"{self._provider.upper()}_API_KEY")
+        key = api_key(self._provider, self._key_file)
         if not key:
-            try:
-                with self._key_file.open(encoding="utf-8") as source:
-                    key = source.read(4097)
-            except (OSError, UnicodeError):
-                self._unavailable("auth")
-        key = key.strip()
-        if not re.fullmatch(r"[!-~]{1,4096}", key):
             self._unavailable("auth")
         return key
 

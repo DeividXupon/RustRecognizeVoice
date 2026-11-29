@@ -91,6 +91,7 @@ fn handle(mut request: Request, feed: &Feed, admin: &Mutex<Option<Admin>>, args:
             return;
         }
         (&Method::Get, "/api/settings") => "read",
+        (&Method::Get, "/api/intent-models") => "intent_models",
         (&Method::Get, "/api/overview") => "overview",
         (&Method::Get, "/api/activity") => "activity",
         (&Method::Get, "/api/conversation") => "conversation",
@@ -183,7 +184,7 @@ fn handle(mut request: Request, feed: &Feed, admin: &Mutex<Option<Admin>>, args:
     })()
     .unwrap_or_else(|_| json!({"error":"storage_unavailable"}));
     let status = match response.get("error").and_then(Value::as_str) {
-        Some("storage_unavailable") => 503,
+        Some("storage_unavailable" | "model_catalog_unavailable") => 503,
         Some("turn_not_found") => 404,
         Some(_) => 400,
         None => 200,

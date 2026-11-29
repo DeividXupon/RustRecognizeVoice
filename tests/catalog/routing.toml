@@ -1,6 +1,7 @@
 [suites]
 "tests/backend/adapters/intent_routing/kilo/test_kilo_intent_router.py" = "backend/xupon/adapters/intent_routing/kilo"
 "tests/backend/adapters/intent_routing/test_chat_completions_router.py" = "backend/xupon/adapters/intent_routing/_chat_completions/router.py"
+"tests/backend/adapters/intent_routing/test_model_catalogs.py" = "backend/xupon/adapters/intent_routing"
 "tests/backend/routing/application/test_replay_window.py" = "backend/xupon/conversation/routing/state.py"
 "tests/backend/adapters/intent_routing/gemini/test_intent_router__routerhttp.py" = "backend/xupon/adapters/intent_routing/gemini"
 "tests/backend/routing/application/test_route_coordinator__ownership.py" = "backend/xupon/conversation/routing/coordinator.py"

@@ -6,6 +6,7 @@ import { Button } from './ui/button'
 import { post, message, timestamp, type Field, type Settings, type Labels } from './api'
 
 import { Status } from './observe'
+import { IntentModelCatalog } from './intent-model-catalog'
 
 type FormProps = { settings: Settings; t: Labels; reload: () => Promise<void> }
 type ProviderKey = 'kilo_api_key' | 'groq_api_key' | 'openrouter_api_key'
@@ -248,6 +249,11 @@ export function SettingsForm({
                     key === 'timezone' && <small>{t.timeHint}</small>
                   )}
                 </label>
+                {key === routerModel && (router === 'groq' || router === 'openrouter') && (
+                  <IntentModelCatalog key={router} provider={router} t={t}
+                    disabled={busy || settings.locked.includes(routerModel)}
+                    onSelect={(model) => setDraft((current) => ({ ...current, [routerModel]: model }))} />
+                )}
                 {key === 'llm' && kiloSelected && <small id="kilo-free-limit">{t.kiloFreeLimit}</small>}
                 {key === 'kilo_model' && (
                   <a
