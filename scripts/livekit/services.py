@@ -9,6 +9,7 @@ from datetime import date
 
 from livekit.catalog import Probe
 from livekit.checks import ContractError, require
+from xupon.conversation.routing.replies import TextWriter
 
 
 async def route(case: Probe) -> None:
@@ -51,6 +52,22 @@ async def write(case: Probe) -> None:
     from xupon.adapters.llm.gemini.text import GeminiTextWriter
 
     writer = GeminiTextWriter(os.environ["GOOGLE_CLOUD_PROJECT"], voice_enabled=False)
+    await check_writer(writer)
+
+
+async def write_kilo(case: Probe) -> None:
+    """Given a synthetic station name and the public free Kilo model,
+    When the writer streams an answer using the supplied evidence,
+    Then the answer names the station without an API key.
+    Source: docs/guides/providers.md#connect-kilo-gateway
+    """
+    from xupon.adapters.llm.kilo.text import KiloTextWriter
+
+    await check_writer(KiloTextWriter(voice_enabled=False))
+
+
+async def check_writer(writer: TextWriter) -> None:
+    """Require the visible stream to name the station supplied as tool evidence."""
     try:
         parts = [
             part

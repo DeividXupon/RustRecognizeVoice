@@ -16,7 +16,7 @@ class DashboardJourney(TerminalJourney):
 
     def test_configure_during_reply(self) -> None:
         """Given a fresh installation with synthetic audio and an active spoken reply,
-        When a browser updates transcription and voice settings during playback,
+        When a browser updates transcription, voice and reply settings during playback,
         Then the current reply finishes and the next worker receives the saved settings.
 
         Source: docs/engineering/frontend-worker.md#local-web-dashboard
@@ -66,6 +66,8 @@ class DashboardJourney(TerminalJourney):
             status, raw = request("/api/settings")
             self.assertEqual(status, 200, raw)
             self.assertFalse(json.loads(raw)["key_configured"])
+            self.assertEqual(json.loads(raw)["values"]["llm"], "gemini")
+            self.assertIn(b"200 requests per hour per IP", request("/app.js")[1])
             self.assertEqual(
                 request("/api/settings", {"stt": "google"}, "https://example.org")[0],
                 403,
@@ -109,7 +111,14 @@ class DashboardJourney(TerminalJourney):
                 self.assertEqual(request(endpoint)[0], 200)
 
             status, raw = request(
-                "/api/settings", {"stt": "google", "api_key": "fictional-key-for-test"}
+                "/api/settings",
+                {
+                    "stt": "google",
+                    "api_key": "fictional-key-for-test",
+                    "llm": "kilo",
+                    "kilo_model": "vendor/replies:free",
+                    "kilo_api_key": "fictional-kilo-key-for-test",
+                },
             )
             self.assertEqual(status, 200, raw)
             term.until(
@@ -119,7 +128,12 @@ class DashboardJourney(TerminalJourney):
             raw = request("/api/settings")[1]
             self.assertNotIn(b"fictional-key", raw)
             self.assertTrue(json.loads(raw)["key_configured"])
-            self.assertEqual(json.loads(raw)["values"]["stt"], "google")
+            self.assertNotIn(b"fictional-kilo-key", raw)
+            configured = json.loads(raw)
+            self.assertTrue(configured["kilo_key_configured"])
+            self.assertEqual(configured["values"]["stt"], "google")
+            self.assertEqual(configured["values"]["llm"], "kilo")
+            self.assertEqual(configured["values"]["kilo_model"], "vendor/replies:free")
             (self.root / "release-writer").touch()
             term.shows("The final sentence arrived.")
             term.until(

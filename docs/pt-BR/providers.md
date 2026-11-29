@@ -30,6 +30,14 @@ O cliente procura ADC primeiro e pode usar o login do CLI quando ADC está ausen
 
 Para transcrever com Google no lugar de ElevenLabs, configure `XUPON_STT_PROVIDER=google`, forneça um projeto com a API Speech-to-Text e credenciais Google. A troca de STT preserva a escolha de síntese. Para o reconhecimento local da palavra de ativação, use `--no-transcription`.
 
+## Kilo Gateway
+
+No painel web, abra **Voz e serviços** e selecione **Kilo Gateway** em **Provedor de respostas**. Use o padrão `kilo-auto/free` ou informe um ID do catálogo. Os modelos gratuitos permitem **200 requisições por hora por IP**, com ou sem chave. Para um modelo que exige autenticação, informe a chave do Kilo. Para voltar ao acesso anônimo, selecione **Remover chave salva** e salve. [Catálogo de modelos](https://kilo.ai/models) · [Limites do Kilo](https://kilo.ai/docs/gateway/usage-and-billing)
+
+O Gemini no Vertex AI interpreta a intenção e processa o cadastro privado de perfis. O Kilo recebe os dados usados para escrever a resposta, incluindo histórico, preferências relevantes e resultados de ferramentas quando disponíveis. O modo Auto Free pode encaminhar requisições a provedores que registram entradas e respostas. Confira os termos do modelo antes de enviar dados pessoais ou confidenciais. [Política de dados dos modelos](https://kilo.ai/docs/gateway/models-and-providers)
+
+O launcher também aceita `XUPON_LLM_PROVIDER=kilo`, `XUPON_KILO_MODEL` e `KILO_API_KEY`. [Modelo de ambiente](../../.env.example)
+
 ## Verificar cada etapa
 
 1. Inicie em `--no-transcription` e verifique o nível do microfone e a ativação.

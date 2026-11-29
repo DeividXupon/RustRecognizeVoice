@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react'
+import { Fragment, useState, type FormEvent } from 'react'
 import { ExternalLink, LockKeyhole } from 'lucide-react'
 import { Card, CardContent, CardHeader, CardTitle } from './ui/card'
 import { Input } from './ui/input'
@@ -109,18 +109,22 @@ export function SettingsForm({
   t,
 }: FormProps & { area: 'services' | 'prefs' | 'google' | 'websearch' }) {
   const [draft, setDraft] = useState<
-    Partial<Record<Field | 'api_key', string>>
+    Partial<Record<Field | 'api_key' | 'kilo_api_key', string>>
   >({})
   const [notice, setNotice] = useState('')
   const [busy, setBusy] = useState(false)
   const sections: Record<typeof area, Field[]> = {
-    services: ['stt', 'voice_id', 'tts_model', 'speaker_identification', 'router_model', 'windows_output_device'],
+    services: [
+      'stt', 'voice_id', 'tts_model', 'speaker_identification', 'router_model',
+      'llm', 'kilo_model', 'windows_output_device',
+    ],
     google: ['project_id'],
     websearch: ['research_enabled', 'search_engines', 'searxng_url'],
     prefs: ['ui_language', 'speech_language', 'timezone', 'holiday_region', 'weather_location', 'units',
       'conversation_initial_minutes', 'conversation_extension_minutes'],
   }
-  const fields = sections[area]
+  const kiloSelected = (draft.llm ?? settings.values.llm) === 'kilo'
+  const fields = sections[area].filter((key) => key !== 'kilo_model' || kiloSelected)
   const options: Partial<Record<Field, [string, string][]>> = {
     ui_language: [
       ['en', 'English'],
@@ -130,6 +134,7 @@ export function SettingsForm({
       ['elevenlabs', 'ElevenLabs'],
       ['google', 'Google'],
     ],
+    llm: [['gemini', 'Gemini'], ['kilo', 'Kilo Gateway']],
     tts_model: [['eleven_v4', 'Eleven v4'], ['eleven_v3', 'Eleven v3']],
     speaker_identification: [['elevenlabs', 'ElevenLabs'], ['none', t.disabled]],
     research_enabled: [['false', t.disabled], ['true', t.enabled]],
@@ -148,11 +153,13 @@ export function SettingsForm({
     setNotice('')
     try {
       const changed = Object.fromEntries(
-        Object.entries(draft).filter(([key, value]) =>
-          key === 'api_key'
-            ? Boolean(value)
-            : settings.values[key as Field] !== value,
-        ),
+        Object.entries(draft).filter(([key, value]) => {
+          if (value === undefined) return false
+          if (key === 'kilo_api_key') return kiloSelected
+          if (key === 'kilo_model' && !kiloSelected) return false
+          if (key === 'api_key') return Boolean(value)
+          return settings.values[key as Field] !== value
+        }),
       )
       if (Object.keys(changed).length) await post('settings', changed)
       setDraft({})
@@ -173,10 +180,6 @@ export function SettingsForm({
                 <dt>{t.voiceService}</dt>
                 <dd>ElevenLabs</dd>
               </div>
-              <div>
-                <dt>{t.writer}</dt>
-                <dd>Gemini</dd>
-              </div>
             </dl>
           )}
           {fields.map((key) => {
@@ -189,29 +192,84 @@ export function SettingsForm({
               ) => setDraft({ ...draft, [key]: event.target.value }),
             }
             return (
-              <label key={key}>
-                {t[key]}
-                {options[key] ? (
-                  <select {...props}>
-                    {options[key].map(([v, l]) => (
-                      <option value={v} key={v}>
-                        {l}
-                      </option>
-                    ))}
-                  </select>
-                ) : (
-                  <Input {...props} spellCheck={false} maxLength={256} />
+              <Fragment key={key}>
+                <label>
+                  {t[key]}
+                  {options[key] ? (
+                    <select {...props} aria-describedby={key === 'llm' && kiloSelected ? 'kilo-free-limit' : undefined}>
+                      {options[key].map(([v, l]) => (
+                        <option value={v} key={v}>
+                          {l}
+                        </option>
+                      ))}
+                    </select>
+                  ) : (
+                    <Input
+                      {...props}
+                      spellCheck={false}
+                      maxLength={key === 'kilo_model' ? 128 : 256}
+                      required={key === 'kilo_model'}
+                    />
+                  )}
+                  {settings.locked.includes(key) ? (
+                    <small>
+                      <LockKeyhole size={12} /> {t.locked}
+                    </small>
+                  ) : (
+                    key === 'timezone' && <small>{t.timeHint}</small>
+                  )}
+                </label>
+                {key === 'llm' && kiloSelected && <small id="kilo-free-limit">{t.kiloFreeLimit}</small>}
+                {key === 'kilo_model' && (
+                  <a
+                    className="auth-link"
+                    href="https://kilo.ai/models"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                  >
+                    {t.kiloModels} <ExternalLink size={15} />
+                  </a>
                 )}
-                {settings.locked.includes(key) ? (
-                  <small>
-                    <LockKeyhole size={12} /> {t.locked}
-                  </small>
-                ) : (
-                  key === 'timezone' && <small>{t.timeHint}</small>
-                )}
-              </label>
+              </Fragment>
             )
           })}
+          {area === 'services' && kiloSelected && (
+            <div className="fields">
+              <label>
+                {t.kilo_api_key}
+                <span className="field-status">
+                  {settings.kilo_key_configured ? t.configured : t.missing}
+                </span>
+                <Input
+                  type="password"
+                  autoComplete="new-password"
+                  maxLength={4096}
+                  disabled={busy || settings.locked.includes('kilo_api_key')}
+                  value={draft.kilo_api_key ?? ''}
+                  onChange={(event) =>
+                    setDraft({ ...draft, kilo_api_key: event.target.value || undefined })
+                  }
+                />
+                <small>{t.kiloKeyHint}</small>
+                {settings.locked.includes('kilo_api_key') && <small>{t.locked}</small>}
+                {draft.kilo_api_key === '' && <small>{t.kiloKeyRemovalPending}</small>}
+              </label>
+              {settings.kilo_key_configured && !settings.locked.includes('kilo_api_key') && (
+                <div>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    disabled={busy}
+                    onClick={() => setDraft({
+                      ...draft, kilo_api_key: draft.kilo_api_key === '' ? undefined : '',
+                    })}
+                  >
+                    {draft.kilo_api_key === '' ? t.cancel : t.kiloRemoveKey}
+                  </Button>
+                </div>
+              )}
+            </div>
+          )}
           {area === 'services' && (
             <label>
               {t.api_key}
@@ -235,7 +293,7 @@ export function SettingsForm({
             </label>
           )}
           <div>
-            <Button disabled={busy || !Object.keys(draft).length}>
+            <Button disabled={busy || !Object.values(draft).some((value) => value !== undefined)}>
               {busy ? t.saving : t.save}
             </Button>
           </div>

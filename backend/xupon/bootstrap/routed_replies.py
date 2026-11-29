@@ -3,7 +3,7 @@
 from collections.abc import Callable
 from dataclasses import dataclass
 
-from xupon.bootstrap.providers import ReplyOptions
+from xupon.bootstrap.providers import ProviderSettings, ReplyOptions
 from xupon.bootstrap.router import build_router
 from xupon.conversation.ports import StructuredReply
 from xupon.conversation.routing.coordinator import RouteCoordinator
@@ -26,6 +26,16 @@ def gemini_writer(options: ReplyOptions) -> WriterBinding:
 
     writer = GeminiTextWriter(options.project, voice_enabled=options.voice_enabled)
     return WriterBinding(writer, writer.project, writer.structured_reply)
+
+
+def kilo_writer(options: ReplyOptions) -> WriterBinding:
+    """Use Kilo for replies and keep private profile registration on Vertex."""
+    from xupon.adapters.llm.gemini.structured import structured_reply
+    from xupon.adapters.llm.kilo.text import KiloTextWriter
+
+    config = options.settings or ProviderSettings.load()
+    writer = KiloTextWriter(config.kilo_model, voice_enabled=options.voice_enabled)
+    return WriterBinding(writer, options.project, structured_reply)
 
 
 def routed_replies(
