@@ -7,6 +7,7 @@ import httpx
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 from tests.support.turns import FakeHost, Voice, wait_until
 from tests.support.recognition import FakeApi, SILENCE, TaggedVad, VOICE, capture
 from xupon.bootstrap.providers import Modes, ProviderSettings, Providers
@@ -30,6 +31,22 @@ class RecordedReply:
 
 
 class PlaybackContractTests(unittest.TestCase):
+    def test_piper_is_selectable_in_both_modes(self) -> None:
+        """Given a profile with independently selected recognition and reply providers,
+        When Piper is enabled as TTS,
+        Then both worker modes select Piper while preserving the other provider settings.
+
+        Source: docs/engineering/providers.md
+        """
+        settings = ProviderSettings(stt="google", llm="kilo", tts="piper")
+        with patch.object(ProviderSettings, "load", return_value=settings):
+            providers = Providers.from_config()
+        self.assertEqual(providers.settings, settings)
+        for streaming in (False, True):
+            with self.subTest(streaming=streaming):
+                voice = providers.synthesizer(streaming=streaming)
+                self.assertEqual(voice.provider, "piper")
+
     def test_replacement_drives_a_full_turn_without_terminal_or_vendor_clients(
         self,
     ) -> None:

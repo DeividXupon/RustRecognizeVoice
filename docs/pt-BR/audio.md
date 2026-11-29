@@ -1,16 +1,16 @@
 # Configurar a voz e os avisos sonoros
 
-[Configure a voz e a chave ElevenLabs](providers.md) antes de sintetizar falas. A resposta usa Eleven v4 e o perfil de voz da instalação. O ID escolhido define o timbre. A direção de interpretação e a estabilidade do perfil influenciam a dicção e a expressividade. Configure o idioma falado conforme o [guia de instalação](installation.md).
+Escolha [ElevenLabs](providers.md#elevenlabs) ou [Piper](providers.md#piper-para-voz-local) para sintetizar as respostas. O ElevenLabs usa o modelo, o ID de voz, a direção e a estabilidade do perfil da instalação. O Piper usa a voz carregada no servidor local. Configure o idioma falado conforme o [guia de instalação](installation.md).
 
 ## Ouvir e interromper
 
-No modo streaming, a síntese começa conforme o texto chega. O transporte normal é o WebSocket Text to Dialogue, com uma voz por resposta. Se falhar antes de entregar o primeiro áudio, o Xupon pode usar HTTP por frases com os mesmos modelo e voz. Uma falha após o início do áudio interrompe a fala e mantém o texto disponível. O PCM é mono, 16 bits, 24 kHz. Uma resposta pode receber até 12 MB de PCM, cerca de 250 s. O player confirma o fim da reprodução no dispositivo.
+No modo streaming, a síntese começa conforme o texto chega. O Piper solicita uma frase por vez ao servidor local. O ElevenLabs usa o WebSocket Text to Dialogue, com uma voz por resposta. Se esse transporte falhar antes de entregar o primeiro áudio, o Xupon pode usar HTTP por frases com os mesmos modelo e voz. Uma falha após o início do áudio interrompe a fala e mantém o texto disponível. O PCM é mono, 16 bits, 24 kHz. O player confirma o fim da reprodução no dispositivo.
 
-No modo legacy, o Xupon valida o WAV completo antes de reproduzi-lo. Em ambos os modos, use Espaço para parar a voz, ou inicie o app com `--no-voice` para ler respostas. Interromper a reprodução descarta buffers pendentes. Uma solicitação de síntese já enviada pode consumir créditos. O resultado e o tempo da síntese aparecem nos detalhes da interação em **Atividade**. [WebSocket](https://elevenlabs.io/docs/api-reference/text-to-dialogue/ttd-websocket) · [Streaming HTTP](https://elevenlabs.io/docs/api-reference/text-to-speech/stream) · [Continuidade entre frases](https://elevenlabs.io/docs/eleven-api/guides/how-to/text-to-speech/request-stitching)
+No modo legacy, o Xupon valida o WAV completo antes de reproduzi-lo. Em ambos os modos, use Espaço para parar a voz, ou inicie o app com `--no-voice` para ler respostas. Interromper a reprodução descarta buffers pendentes. Uma solicitação já enviada ao ElevenLabs pode consumir créditos. O resultado e o tempo da síntese aparecem nos detalhes da interação em **Atividade**. [WebSocket](https://elevenlabs.io/docs/api-reference/text-to-dialogue/ttd-websocket) · [Streaming HTTP](https://elevenlabs.io/docs/api-reference/text-to-speech/stream) · [Continuidade entre frases](https://elevenlabs.io/docs/eleven-api/guides/how-to/text-to-speech/request-stitching)
 
 ## Preparar os avisos locais
 
-Para usar esperas, respostas curtas de atenção e despedidas, gere os WAVs da voz configurada. Uma síntese de arquivo novo ou desatualizado usa a conta ElevenLabs. O gerador reaproveita arquivos que correspondem ao roteiro e à voz. A reprodução posterior é local. Na instalação em português, consulte o [banco de roteiros](../../config/waiting-audio.json).
+Com ElevenLabs, use os WAVs da voz configurada para esperas, respostas curtas de atenção e despedidas. Uma síntese de arquivo novo ou desatualizado usa a conta ElevenLabs. O gerador reaproveita arquivos que correspondem ao roteiro e à voz. A reprodução posterior é local. Na instalação em português, consulte o [banco de roteiros](../../config/waiting-audio.json).
 
 ```sh
 .venv/bin/python scripts/generate-waiting-audio.py
@@ -38,7 +38,7 @@ A preparação mantém o original em `data/waiting-audio/research-typing.wav`, a
 
 ## Expressão durante as respostas
 
-O Xupon tem uma interpretação teatral e curiosa. As direções locais orientam a fala e permanecem ocultas no texto exibido. O redator pode alternar a interpretação até três vezes e incluir até duas vocalizações e duas pausas. O som e a duração de cada pausa variam conforme o provedor.
+As direções do ElevenLabs orientam a fala e permanecem ocultas no texto exibido. O redator pode alternar a interpretação até três vezes e incluir até duas vocalizações e duas pausas. O Piper sintetiza apenas o texto falado.
 
 | Marcação | Resultado esperado |
 | --- | --- |

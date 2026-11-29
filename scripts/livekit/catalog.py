@@ -18,6 +18,7 @@ class Probe:
     required: tuple[str, ...]
     seconds: int
     local_only: bool = False
+    optional: tuple[str, ...] = ()
 
     @property
     def owner(self) -> str:
@@ -45,6 +46,16 @@ CASES = (
         "elevenlabs",
         (*ELEVEN, "XUPON_TTS_VOICE_ID"),
         45,
+    ),
+    Probe(
+        "tts.piper",
+        "speech",
+        "synthesize_piper",
+        "local",
+        (),
+        90,
+        local_only=True,
+        optional=("XUPON_PIPER_PORT",),
     ),
     Probe(
         "speaker_identification.elevenlabs",

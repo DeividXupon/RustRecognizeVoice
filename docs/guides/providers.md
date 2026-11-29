@@ -19,6 +19,22 @@ For a transcription-only installation, provide `ELEVENLABS_API_KEY` in the launc
 
 Speaker identification is an optional additional ElevenLabs request per utterance. To enable it, register the voices in your ElevenLabs Speaker Library, then associate each ID with its local profile using the installation storage command. [Link a speaker](../engineering/storage.md#upgrade-an-installation) [Speaker settings](../../config/speakers.example.json) · [People and reminders](features.md#people-calendar-and-reminders)
 
+## Use Piper for local speech
+
+Piper synthesizes replies offline once the engine and voice are installed. On a Raspberry Pi, use a 64-bit operating system. From the checkout, install Piper in a separate Python environment and start it with the Brazilian Portuguese Cadu voice.
+
+```sh
+python3 -m venv .runtime/piper
+.runtime/piper/bin/python -m pip install 'piper-tts[http]==1.8.0'
+mkdir -p models/piper
+.runtime/piper/bin/python -m piper.download_voices --download-dir models/piper pt_BR-cadu-medium
+.runtime/piper/bin/python -m piper.http_server --host 127.0.0.1 --model models/piper/pt_BR-cadu-medium.onnx
+```
+
+Leave Piper running. In another terminal, run `XUPON_TTS_PROVIDER=piper make run ARGS="--pipeline legacy"` on native Linux, or `XUPON_TTS_PROVIDER=piper make run` with the streaming host. Save `XUPON_TTS_PROVIDER=piper` in the installation's `.env` to use Piper on subsequent launches. Set `XUPON_SPEECH_LANGUAGE=pt-BR` to match the example voice. Set `XUPON_PIPER_PORT` if you start Piper with a custom `--port`.
+
+Piper uses the voice selected by `--model` and needs no ElevenLabs key for synthesis. Transcription, speaker identification and reply writing use their configured providers. Piper reads the reply without the ElevenLabs performance cues. [Piper HTTP server](https://github.com/OHF-Voice/piper1-gpl/blob/main/docs/API_HTTP.md) · [Voice licensing](https://github.com/OHF-Voice/piper1-gpl/blob/main/docs/LICENSING.md)
+
 ## Connect Gemini on Google Cloud
 
 1. Choose a Google Cloud project with billing and Vertex AI enabled (`aiplatform.googleapis.com`). Grant the account inference access to both the routing and writing models. [Vertex AI authentication](https://cloud.google.com/vertex-ai/generative-ai/docs/start/gcp-auth)

@@ -9,6 +9,7 @@ from xupon.storage.configuration import DEFAULT_KILO_MODEL
 from xupon.storage.configuration import profile as stored_profile
 
 if TYPE_CHECKING:
+    from xupon.adapters.tts.piper.voice import PiperVoice
     from xupon.features.people.identification import SpeakerRecognizer
     from xupon.features.people.workflow import PeopleWorkflow
 
@@ -197,6 +198,13 @@ def batch_eleven() -> BatchSpeechSynthesizer:
     return ElevenLabsVoice()
 
 
+def piper_voice() -> PiperVoice:
+    """Create the loopback Piper adapter shared by both synthesis modes."""
+    from xupon.adapters.tts.piper.voice import PiperVoice
+
+    return PiperVoice()
+
+
 def selected(registry: Mapping[str, Factory], name: str, capability: str) -> Factory:
     """Resolve a registered factory and report unsupported provider names before opening resources."""
     try:
@@ -229,7 +237,10 @@ class Providers:
                 "gemini": Modes(streaming_gemini, batch_gemini),
                 "kilo": Modes(streaming_kilo, batch_kilo),
             },
-            {"elevenlabs": Modes(streaming_eleven, batch_eleven)},
+            {
+                "elevenlabs": Modes(streaming_eleven, batch_eleven),
+                "piper": Modes(piper_voice, piper_voice),
+            },
         )
 
     def speaker_identifier(self) -> SpeakerRecognizer | None:
