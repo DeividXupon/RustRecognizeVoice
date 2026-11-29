@@ -39,15 +39,11 @@ Piper uses the voice selected by `--model` and needs no ElevenLabs key for synth
 
 1. Choose a Google Cloud project with billing and Vertex AI enabled (`aiplatform.googleapis.com`). Grant the account inference access to both the routing and writing models. [Vertex AI authentication](https://cloud.google.com/vertex-ai/generative-ai/docs/start/gcp-auth)
 2. Set `GOOGLE_CLOUD_PROJECT` in the launcher's environment or enter the project ID under **Google account** in the dashboard. You can select another project for a single run with `--cloud-project PROJECT_ID`. [Cloud configuration template](../../config/cloud.example.json)
-3. For local development, install the Google Cloud CLI and run the command below with the account that has access. Xupon's Gemini client prefers Application Default Credentials (ADC) and can use an existing `gcloud auth login` session when ADC is unavailable. [Set up ADC](https://cloud.google.com/docs/authentication/provide-credentials-adc)
-
-```sh
-gcloud auth application-default login
-```
+3. Install the Google Cloud CLI and make `gcloud` available on `PATH` for dashboard authorization. In **Google account**, choose **Connect Google account**, authorize with the account that has access and paste the code. Xupon saves the ADC file in `data/dashboard/google/` within the installation and refreshes tokens from that file during use. Automated deployments can explicitly select another ADC file with `GOOGLE_APPLICATION_CREDENTIALS`. [Dashboard settings](../reference/configuration.md#configure-from-a-phone-or-computer)
 
 Run `bash scripts/run.sh --no-voice` and ask a question to test routing and writing before enabling synthesis. A standalone question normally needs a classification and a written answer. A tool request also needs branch-specific function selection, and an ambiguous follow-up may need a second classification. The calendar speaks its stored outcome directly. [Routing architecture](../architecture.md#intent-routing)
 
-To select **Google Speech** for transcription, enable the Cloud Speech-to-Text API (`speech.googleapis.com`) and set `XUPON_STT_PROVIDER=google`. The legacy Google Speech adapter uses the CLI login from `gcloud auth login`. Google transcription and ElevenLabs synthesis can be selected independently. [Provider settings](../reference/configuration.md)
+To select **Google Speech** for transcription, enable the Cloud Speech-to-Text API (`speech.googleapis.com`) and set `XUPON_STT_PROVIDER=google`. Both modes use the same Google credentials as Gemini. Google transcription and ElevenLabs synthesis can be selected independently. [Provider settings](../reference/configuration.md)
 
 ## Connect Kilo Gateway
 

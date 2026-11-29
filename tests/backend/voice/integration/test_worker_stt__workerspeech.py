@@ -28,7 +28,7 @@ class WorkerSpeechTests(unittest.TestCase):
                 env.stream_voice.assert_not_called()
                 env.legacy_voice.assert_not_called()
                 env.resolve.assert_not_called()
-                env.gcloud.assert_not_called()
+                env.google_token.assert_not_called()
                 env.research_start.assert_not_called()
                 ready = next(
                     event for event in env.events if event["event"] == "speech_ready"
@@ -61,7 +61,7 @@ class WorkerSpeechTests(unittest.TestCase):
                     env.stream_voice,
                     env.legacy_voice,
                     env.resolve,
-                    env.gcloud,
+                    env.google_token,
                     env.research_start,
                 ):
                     client.assert_not_called()

@@ -1,4 +1,5 @@
 """Adapt Google Speech streams and final transcripts to the local recognition contract."""
+
 from __future__ import annotations
 
 from datetime import timedelta
@@ -12,7 +13,7 @@ import threading
 import time
 from collections.abc import Callable, Iterable, Iterator
 
-from xupon.adapters.auth.google.project import gcloud, resolve_project
+from xupon.adapters.auth.google.project import resolve_project
 from xupon.bootstrap.regional import message as localized, regional
 from xupon.voice_interaction.speech_input.ports import RecognitionEvent
 from xupon.voice_interaction.capture.command import SAMPLE_RATE, SILENCE_MS
@@ -50,7 +51,9 @@ class Transcript:
             alternative = result.alternatives[0]
             text = alternative.transcript.strip()
             if alternative.words:
-                self.word_end_ms = max(self.word_end_ms, duration_ms(alternative.words[-1].end_time))
+                self.word_end_ms = max(
+                    self.word_end_ms, duration_ms(alternative.words[-1].end_time)
+                )
             if result.is_final:
                 self.final.append(text)
                 self.final_end_ms = end_ms
@@ -60,6 +63,7 @@ class Transcript:
 
 class GoogleSpeech:
     """Provide streaming recognition and reuse the client in smart-turn mode."""
+
     provider = "google"
     model = "latest_long"
 
@@ -67,26 +71,22 @@ class GoogleSpeech:
         """Resolve the project and select credentials for the configured endpointing mode."""
         # Check dependencies and credentials before announcing availability.
         from google.cloud import speech_v1
+        from xupon.adapters.auth.google.credentials import (
+            SharedGoogleCredentials,
+            get_google_auth,
+        )
 
         self.speech = speech_v1
         self.smart_turn = smart_turn
         self.project = resolve_project(project)
+        self.auth = get_google_auth()
         self._client: StreamingClient | None = None
         self._client_lock = threading.Lock()
         self._closed = False
         if smart_turn:
-            from xupon.adapters.auth.google.credentials import SharedGoogleCredentials, get_google_auth
-            self.credentials = SharedGoogleCredentials(get_google_auth(), self.project)
+            self.credentials = SharedGoogleCredentials(self.auth, self.project)
         else:
-            self._access_token()
-
-    @staticmethod
-    def _access_token() -> str:
-        """Obtain a CLI access token for a short-lived recognition client."""
-        token = gcloud("auth", "print-access-token")
-        if not token or any(character.isspace() for character in token):
-            raise RuntimeError(localized("gemini.credential"))
-        return token
+            self.auth.access_token()
 
     def client(self) -> StreamingClient:
         """Return the shared smart-turn client or create a fresh client for this utterance."""
@@ -95,14 +95,20 @@ class GoogleSpeech:
         if self.smart_turn:
             with self._client_lock:
                 if self._closed:
-                    raise RuntimeError(localized("recognizer.the_transcription_client_has_closed"))
+                    raise RuntimeError(
+                        localized("recognizer.the_transcription_client_has_closed")
+                    )
                 if self._client is None:
-                    self._client = cast(StreamingClient, self.speech.SpeechClient(credentials=self.credentials))
+                    self._client = cast(
+                        StreamingClient,
+                        self.speech.SpeechClient(credentials=self.credentials),
+                    )
                 return self._client
 
-        # The gcloud token may be near expiry. Refresh it per session on the network thread so
-        # capture continues.
-        credentials = Credentials(token=self._access_token(), quota_project_id=self.project)
+        # Obtain a current token on the network thread so capture continues.
+        credentials = Credentials(
+            token=self.auth.access_token(), quota_project_id=self.project
+        )
         return cast(StreamingClient, self.speech.SpeechClient(credentials=credentials))
 
     def close(self) -> None:
@@ -124,11 +130,15 @@ class GoogleSpeech:
         return self.speech.StreamingRecognitionConfig(
             config=self.speech.RecognitionConfig(
                 encoding=self.speech.RecognitionConfig.AudioEncoding.LINEAR16,
-                sample_rate_hertz=SAMPLE_RATE, audio_channel_count=1,
-                language_code=regional().speech_language, model="latest_long",
-                enable_automatic_punctuation=True, enable_word_time_offsets=True,
+                sample_rate_hertz=SAMPLE_RATE,
+                audio_channel_count=1,
+                language_code=regional().speech_language,
+                model="latest_long",
+                enable_automatic_punctuation=True,
+                enable_word_time_offsets=True,
             ),
-            interim_results=True, enable_voice_activity_events=True,
+            interim_results=True,
+            enable_voice_activity_events=True,
             # The streaming coordinator owns endpointing. Google's latest_long model also requires
             # single_utterance to be disabled.
             voice_activity_timeout=timeouts,
@@ -144,7 +154,7 @@ def cloud_error(error: Exception) -> str:
     from google.api_core import exceptions
 
     if isinstance(error, (exceptions.Unauthenticated, exceptions.Unauthorized)):
-        return localized("recognizer.run_gcloud_auth_login_again_and")
+        return localized("credentials.connect_google_in_dashboard")
     if isinstance(error, exceptions.PermissionDenied):
         return localized("recognizer.check_the_speech_to_text_api")
     if isinstance(error, exceptions.ResourceExhausted):
@@ -183,9 +193,14 @@ class StreamingClient(Protocol):
         """Return the channel owner for explicit shutdown."""
         ...
 
-    def streaming_recognize(self, *, config: speech_v1.StreamingRecognitionConfig,
-                            requests: Iterator[speech_v1.StreamingRecognizeRequest],
-                            retry: None, timeout: float) -> RecognitionResponses:
+    def streaming_recognize(
+        self,
+        *,
+        config: speech_v1.StreamingRecognitionConfig,
+        requests: Iterator[speech_v1.StreamingRecognizeRequest],
+        retry: None,
+        timeout: float,
+    ) -> RecognitionResponses:
         """Send the configuration before the first audio chunk and return the active RPC."""
         ...
 
@@ -193,15 +208,21 @@ class StreamingClient(Protocol):
 class SpeechStream:
     """Feed gRPC from a bounded queue so network delays cannot block the capture thread."""
 
-    def __init__(self, api: GoogleSpeech, callback: Callable[[RecognitionEvent], None]) -> None:
+    def __init__(
+        self, api: GoogleSpeech, callback: Callable[[RecognitionEvent], None]
+    ) -> None:
         """Start one recognizer thread and retain cancellation and endpoint signals."""
         self.api = api
         self.callback = callback
-        self.audio: queue.Queue[bytes] = queue.Queue(maxsize=50)  # Allow up to four seconds of backlog while preserving all captured audio.
+        self.audio: queue.Queue[bytes] = queue.Queue(
+            maxsize=50
+        )  # Allow up to four seconds of backlog while preserving all captured audio.
         self.finishing = threading.Event()
         self.cancelled = threading.Event()
         self.responses: RecognitionResponses | None = None
-        self.thread = threading.Thread(target=self._run, name="google-speech", daemon=True)
+        self.thread = threading.Thread(
+            target=self._run, name="google-speech", daemon=True
+        )
         self.thread.start()
 
     def send(self, pcm: bytes) -> None:
@@ -211,9 +232,11 @@ class SpeechStream:
         # Bound request size while allowing the sender to recover the onset of speech.
         for offset in range(0, len(pcm), 2560):
             try:
-                self.audio.put_nowait(pcm[offset:offset + 2560])
+                self.audio.put_nowait(pcm[offset : offset + 2560])
             except queue.Full as error:
-                raise RuntimeError(localized("recognizer.the_connection_fell_behind_the_audio")) from error
+                raise RuntimeError(
+                    localized("recognizer.the_connection_fell_behind_the_audio")
+                ) from error
 
     def finish(self) -> None:
         """Tell the request iterator to drain and stop at the local endpoint."""
@@ -251,7 +274,10 @@ class SpeechStream:
             if self.cancelled.is_set():
                 return
             self.responses = client.streaming_recognize(
-                config=self.api.config(), requests=self._requests(), retry=None, timeout=45,
+                config=self.api.config(),
+                requests=self._requests(),
+                retry=None,
+                timeout=45,
             )
             assert self.responses is not None
             if self.cancelled.is_set():
@@ -263,23 +289,34 @@ class SpeechStream:
                     return
                 if response.error.code:
                     from google.api_core.exceptions import from_grpc_status
+
                     rpc_error: Callable[[int, str], Exception] = from_grpc_status
                     raise rpc_error(response.error.code, "Speech streaming failed")
                 if response.results:
                     transcript.update(response.results)
-                    self.callback({"kind": "partial", "text": transcript.text,
-                                   "word_end_ms": transcript.word_end_ms,
-                                   "result_end_ms": transcript.result_end_ms})
+                    self.callback(
+                        {
+                            "kind": "partial",
+                            "text": transcript.text,
+                            "word_end_ms": transcript.word_end_ms,
+                            "result_end_ms": transcript.result_end_ms,
+                        }
+                    )
                 if response.speech_event_type in (1, 4):
                     if getattr(self.api, "smart_turn", False) is not True:
                         self.finish()
                     self.callback({"kind": "endpoint"})
             if not self.cancelled.is_set():
                 # Publish only committed text as the final transcript.
-                self.callback({"kind": "done", "text": " ".join(transcript.final).strip()})
+                self.callback(
+                    {"kind": "done", "text": " ".join(transcript.final).strip()}
+                )
         except Exception as error:
             if not self.cancelled.is_set():
                 self.callback({"kind": "error", "message": cloud_error(error)})
         finally:
-            if client is not None and getattr(self.api, "smart_turn", False) is not True:
+            if (
+                client is not None
+                and getattr(self.api, "smart_turn", False) is not True
+            ):
                 client.transport.close()

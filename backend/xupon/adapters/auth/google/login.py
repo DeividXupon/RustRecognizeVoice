@@ -10,7 +10,8 @@ import tempfile
 import threading
 from pathlib import Path
 
-from xupon.features.dashboard.settings import PRIVATE_ADC, InputError, replace_files
+from xupon.adapters.auth.google.paths import private_adc_path
+from xupon.features.dashboard.settings import InputError, replace_files
 
 
 class GoogleLogin:
@@ -59,7 +60,9 @@ class GoogleLogin:
         if os.environ.get("GOOGLE_APPLICATION_CREDENTIALS"):
             raise InputError("locked")
         self.close()
-        executable = shutil.which("gcloud") or str(Path.home() / ".local/bin/gcloud")
+        executable = shutil.which("gcloud")
+        if executable is None:
+            raise InputError("google_unavailable")
         self.temp = tempfile.TemporaryDirectory()
         try:
             process = subprocess.Popen(
@@ -126,13 +129,8 @@ class GoogleLogin:
                 self.process.stdin.close()
                 if self.process.wait(timeout=30):
                     raise InputError("google_failed")
-                replace_files(
-                    {
-                        PRIVATE_ADC: (
-                            Path(self.temp.name) / PRIVATE_ADC.name
-                        ).read_bytes()
-                    }
-                )
+                adc = private_adc_path()
+                replace_files({adc: (Path(self.temp.name) / adc.name).read_bytes()})
             except (OSError, subprocess.TimeoutExpired) as error:
                 raise InputError("google_failed") from error
             finally:

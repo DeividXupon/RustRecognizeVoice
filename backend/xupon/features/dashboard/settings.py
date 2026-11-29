@@ -60,7 +60,6 @@ STORE_KEY = {
     "research_enabled": "enabled",
     "search_engines": "engines",
 }
-PRIVATE_ADC = Path("data/dashboard/google/application_default_credentials.json")
 
 
 class InputError(ValueError):
@@ -98,7 +97,9 @@ def locked_fields() -> list[str]:
     return fields
 
 
-def settings(load_api_key: Callable[[Mapping[str, object]], str]) -> dict[str, object]:
+def settings(
+    load_api_key: Callable[[Mapping[str, object]], str], google_configured: bool
+) -> dict[str, object]:
     """Return displayable settings and override flags, omitting key and credential contents."""
     profiles = {n: profile(n) for n in set(PROFILES.values())}
     values: dict[str, object] = {
@@ -136,12 +137,7 @@ def settings(load_api_key: Callable[[Mapping[str, object]], str]) -> dict[str, o
         key_present = True
     except VoiceError:
         key_present = False
-    default_adc = (
-        Path(os.environ.get("CLOUDSDK_CONFIG", "~/.config/gcloud")).expanduser()
-        / PRIVATE_ADC.name
-    )
-    external = os.environ.get("GOOGLE_APPLICATION_CREDENTIALS")
-    if external:
+    if os.environ.get("GOOGLE_APPLICATION_CREDENTIALS"):
         locked.append("google")
     database = current()
     return {
@@ -151,9 +147,7 @@ def settings(load_api_key: Callable[[Mapping[str, object]], str]) -> dict[str, o
         "key_configured": key_present,
         "kilo_key_configured": bool(os.environ.get("KILO_API_KEY"))
         or db_settings.KILO_API_KEY_FILE.is_file(),
-        "google_configured": Path(external).is_file()
-        if external
-        else PRIVATE_ADC.is_file() or default_adc.is_file(),
+        "google_configured": google_configured,
     }
 
 

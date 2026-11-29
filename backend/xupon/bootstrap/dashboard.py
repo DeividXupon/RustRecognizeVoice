@@ -8,6 +8,7 @@ from urllib.parse import parse_qsl, unquote
 
 from xupon.adapters.auth.elevenlabs.credentials import load_api_key, validate_api_key
 from xupon.adapters.auth.google.login import GoogleLogin
+from xupon.adapters.auth.google.paths import credentials_configured
 from xupon.features.calendar.events import CalendarError
 from xupon.features.dashboard.activity import activity, overview, turn_details
 from xupon.features.dashboard.household import agenda, conversation, people
@@ -30,7 +31,7 @@ def dispatch(
 ) -> dict[str, object]:
     """Run an allowlisted read or configuration operation."""
     if route == "read":
-        return settings(load_api_key)
+        return settings(load_api_key, credentials_configured())
     if route == "save":
         return {"revision": save(body, validate_api_key)}
     if route == "start":

@@ -265,7 +265,7 @@ class InstallationTests(unittest.TestCase):
         key = "fixture-kilo-key"
         key_path = self.root / "data/dashboard/kilo/api-key"
         with (
-            patch.dict("os.environ", {"HOME": str(self.root)}, clear=True),
+            patch.dict("os.environ", {}, clear=True),
             patch("xupon.storage.configuration.KILO_API_KEY_FILE", key_path),
         ):
             settings.save(
@@ -276,7 +276,7 @@ class InstallationTests(unittest.TestCase):
             self.assertEqual(
                 (config.llm, config.kilo_model), ("kilo", "vendor/model:free")
             )
-            shown = settings.settings(str)
+            shown = settings.settings(str, google_configured=False)
             self.assertTrue(shown["kilo_key_configured"])
             self.assertNotIn(key, json.dumps(shown))
             self.assertEqual(key_path.stat().st_mode & 0o777, 0o600)
@@ -290,7 +290,9 @@ class InstallationTests(unittest.TestCase):
                 settings.save({"kilo_model": "invalid model", "kilo_api_key": ""}, str)
             self.assertTrue(key_path.is_file())
             settings.save({"kilo_api_key": ""}, str)
-            self.assertFalse(settings.settings(str)["kilo_key_configured"])
+            self.assertFalse(
+                settings.settings(str, google_configured=False)["kilo_key_configured"]
+            )
             self.assertFalse(key_path.exists())
             self.assertEqual(api_key(), "")
 

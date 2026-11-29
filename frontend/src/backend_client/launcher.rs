@@ -101,17 +101,6 @@ pub(super) fn command_for(args: &Args, snapshot: &Snapshot) -> Result<Command> {
 /// Build the voice process with its effective provider credentials and launch arguments.
 pub(super) fn prepare(args: &Args) -> Result<(Snapshot, Command)> {
     let (snapshot, mut command) = python_command(args)?;
-    let adc = snapshot
-        .root
-        .join("data/dashboard/google/application_default_credentials.json");
-    if adc.is_file()
-        && env::var_os("GOOGLE_APPLICATION_CREDENTIALS").is_none()
-        && !command
-            .get_envs()
-            .any(|(k, _)| k == "GOOGLE_APPLICATION_CREDENTIALS")
-    {
-        command.env("GOOGLE_APPLICATION_CREDENTIALS", adc);
-    }
     command
         .args(["-u", "-m", "xupon.bootstrap.worker"])
         .arg("--playback-backend")
