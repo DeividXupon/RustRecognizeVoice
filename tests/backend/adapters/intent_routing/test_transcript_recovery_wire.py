@@ -8,7 +8,9 @@ import httpx
 
 from xupon.adapters.intent_routing.gemini.client import VertexClient
 from xupon.adapters.intent_routing.gemini.router import GeminiIntentRouter
+from xupon.adapters.intent_routing.groq.router import GroqIntentRouter
 from xupon.adapters.intent_routing.kilo.router import KiloIntentRouter
+from xupon.adapters.intent_routing.openrouter.router import OpenRouterIntentRouter
 from xupon.conversation.routing.contracts import SUMMARY_FIELD, RouteStep
 from xupon.conversation.routing.recovery import TranscriptRecovery
 
@@ -22,12 +24,12 @@ class FixtureAuth:
 
 
 class TranscriptRecoveryWireTests(unittest.IsolatedAsyncioTestCase):
-    """Exercise the structured repair on Gemini and Kilo Gateway."""
+    """Exercise the structured repair on every configured intent provider."""
 
     async def test_recovery_sends_one_request_with_context_and_no_tool_declarations(
         self,
     ):
-        """Given Gemini or Kilo Gateway and scoped evidence about Lisbon,
+        """Given every supported intent transport and scoped evidence about Lisbon,
         When the production adapter requests recovery,
         Then one structured request returns a validated correction and decision.
 
@@ -48,6 +50,8 @@ class TranscriptRecoveryWireTests(unittest.IsolatedAsyncioTestCase):
         for kind in (
             GeminiIntentRouter,
             KiloIntentRouter,
+            GroqIntentRouter,
+            OpenRouterIntentRouter,
         ):
             with self.subTest(provider=kind.__name__):
 
@@ -100,6 +104,8 @@ class TranscriptRecoveryWireTests(unittest.IsolatedAsyncioTestCase):
                     "os.environ",
                     {
                         "KILO_API_KEY": "fixture",
+                        "GROQ_API_KEY": "fixture",
+                        "OPENROUTER_API_KEY": "fixture",
                     },
                 ):
                     try:

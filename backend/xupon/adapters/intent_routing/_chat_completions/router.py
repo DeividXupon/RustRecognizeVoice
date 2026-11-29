@@ -5,9 +5,9 @@ import json
 import os
 import re
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
-from typing import NoReturn
+from typing import NoReturn, Unpack
 
 import httpx
 
@@ -27,11 +27,22 @@ from xupon.conversation.routing.decisions import (
     selection_request,
     tool_decision,
 )
+from xupon.conversation.routing.recovery import (
+    TranscriptRecovery,
+    read_recovery,
+    recovery_request,
+)
 from xupon.conversation.tools import ToolCall
+from xupon.storage.provider_details import ProviderFailure, ProviderResponse
 from xupon.storage.spans import provider_attempt
 
 # Allow room for reasoning tokens and multi-request decisions in the same response.
 COMPLETION_TOKEN_LIMIT = 4096
+USAGE_FIELDS = {
+    "prompt_tokens": "promptTokenCount",
+    "completion_tokens": "candidatesTokenCount",
+    "total_tokens": "totalTokenCount",
+}
 ERROR_KINDS = {
     400: "config",
     401: "auth",
@@ -47,9 +58,14 @@ ERROR_KINDS = {
 
 @dataclass
 class _Usage:
-    """Keep numeric usage local to an individual provider attempt."""
+    """Keep token totals local to a single provider attempt."""
 
-    last_usage: dict[str, int] | None = None
+    counts: dict[str, int] = field(default_factory=dict)
+
+    @property
+    def last_usage(self) -> dict[str, int]:
+        """Expose the counts using the labels used by the activity table."""
+        return {USAGE_FIELDS[name]: count for name, count in self.counts.items()}
 
 
 class ChatCompletionsIntentRouter:
@@ -77,11 +93,13 @@ class ChatCompletionsIntentRouter:
             timeout=httpx.Timeout(20, connect=5), transport=transport
         )
 
-    def _unavailable(self, kind: str) -> NoReturn:
-        """Report a localized reason without attaching the remote error."""
-        raise RouterUnavailable(
-            message(f"{self._provider}.{kind}", spoken=True)
-        ) from None
+    def _unavailable(self, kind: str, **details: Unpack[ProviderResponse]) -> NoReturn:
+        """Expose a localized error and retain only stable reason and numeric evidence."""
+        reason = f"{self._provider}.{kind}"
+        details["reason"] = reason
+        raise RouterUnavailable(message(reason, spoken=True)) from ProviderFailure(
+            details
+        )
 
     def _api_key(self) -> str:
         """Read a required bearer key from the environment or private dashboard file."""
@@ -113,12 +131,25 @@ class ChatCompletionsIntentRouter:
             ],
         }
 
+    def _http_error(self, response: httpx.Response) -> NoReturn:
+        """Classify an unsuccessful status without accessing the remote error body."""
+        kind = ERROR_KINDS.get(response.status_code, "unavailable")
+        details: ProviderResponse = {"http_status": response.status_code}
+        retry_after = response.headers.get("Retry-After", "").strip()
+        if re.fullmatch(r"[0-9]{1,6}", retry_after):
+            details["retry_after_s"] = int(retry_after)
+        self._unavailable(kind, **details)
+
     def _completion_error(self, error: object) -> NoReturn:
-        """Recognize a status inside an HTTP 200 without exposing its message."""
+        """Recognize provider errors inside an HTTP 200 without exposing their messages."""
         code: object = error.get("code") if isinstance(error, dict) else None
-        self._unavailable(
-            ERROR_KINDS.get(code, "unavailable") if type(code) is int else "unavailable"
-        )
+        if type(code) is int and 400 <= code <= 599:
+            self._unavailable(
+                ERROR_KINDS.get(code, "unavailable"),
+                http_status=200,
+                provider_code=code,
+            )
+        self._unavailable("unavailable", http_status=200)
 
     async def _complete(
         self, payload: dict[str, object], finish_reason: str, usage: _Usage
@@ -135,9 +166,7 @@ class ChatCompletionsIntentRouter:
                 ) as response,
             ):
                 if response.status_code != 200:
-                    self._unavailable(
-                        ERROR_KINDS.get(response.status_code, "unavailable")
-                    )
+                    self._http_error(response)
                 data: object = json.loads(await response.aread())
         except (TimeoutError, httpx.TimeoutException):
             self._unavailable("timeout")
@@ -161,43 +190,82 @@ class ChatCompletionsIntentRouter:
             or not isinstance(reply := choice.get("message"), dict)
         ):
             raise RoutingError("Incomplete routing candidate")
-        counts = data.get("usage")
-        usage.last_usage = {
-            label: count
-            for field, label in (
-                ("prompt_tokens", "promptTokenCount"),
-                ("completion_tokens", "candidatesTokenCount"),
-                ("total_tokens", "totalTokenCount"),
-            )
-            if isinstance(counts, dict)
-            and type(count := counts.get(field)) is int
+        raw_counts = data.get("usage")
+        usage.counts = {
+            name: count
+            for name in USAGE_FIELDS
+            if isinstance(raw_counts, dict)
+            and type(count := raw_counts.get(name)) is int
             and count >= 0
         }
         return reply
+
+    async def _structured(
+        self,
+        instruction: str,
+        schema: dict[str, object],
+        name: str,
+        text: str,
+        context: RouteContext,
+        usage: _Usage,
+    ) -> str:
+        """Return one complete JSON message with no native function call."""
+        payload = self._request(instruction, text, context)
+        # The shared schema allows optional fields. The local validator checks them.
+        payload["response_format"] = {
+            "type": "json_schema",
+            "json_schema": {"name": name, "schema": schema, "strict": False},
+        }
+        reply = await self._complete(payload, "stop", usage)
+        if reply.get("tool_calls") or not isinstance(
+            encoded := reply.get("content"), str
+        ):
+            raise RoutingError("Expected a structured route decision")
+        return encoded
 
     async def classify(
         self, text: str, routes: Sequence[str], context: RouteContext = ()
     ) -> tuple[RouteStep, ...]:
         """Request a JSON route decision and validate it against the enabled paths."""
         usage = _Usage()
-        with provider_attempt(self._provider, "routing", self.model, owner=usage):
+        with provider_attempt(
+            self._provider, "routing", self.model, owner=usage, operation="classify"
+        ) as diagnostics:
             instruction, schema = classification_request(routes)
-            payload = self._request(instruction, text, context)
-            # Optional fields in the shared schema are checked by the local validator.
-            payload["response_format"] = {
-                "type": "json_schema",
-                "json_schema": {
-                    "name": "route_decision",
-                    "schema": schema,
-                    "strict": False,
-                },
-            }
-            reply = await self._complete(payload, "stop", usage)
-            if reply.get("tool_calls") or not isinstance(
-                encoded := reply.get("content"), str
-            ):
-                raise RoutingError("Expected a structured route decision")
-            return route_decision(encoded, schema, text, routes, context)
+            encoded = await self._structured(
+                instruction, schema, "route_decision", text, context, usage
+            )
+            steps = route_decision(encoded, schema, text, routes, context)
+            diagnostics["response"] = _diagnostic(
+                "stop",
+                usage.counts,
+                {"content": {"steps": [{"path": step.path} for step in steps]}},
+            )
+            return steps
+
+    async def recover_transcript(
+        self, text: str, routes: Sequence[str], context: RouteContext = ()
+    ) -> TranscriptRecovery | None:
+        """Request one minimal correction and classify the repaired request together."""
+        usage = _Usage()
+        with provider_attempt(
+            self._provider,
+            "routing",
+            self.model,
+            owner=usage,
+            operation="recover_transcript",
+        ) as diagnostics:
+            instruction, schema = recovery_request(routes)
+            encoded = await self._structured(
+                instruction, schema, "transcript_recovery", text, context, usage
+            )
+            recovery = read_recovery(encoded, text, routes, context)
+            diagnostics["response"] = _diagnostic(
+                "stop",
+                usage.counts,
+                {"content": {"correction_proposed": recovery is not None}},
+            )
+            return recovery
 
     async def select(
         self,
@@ -208,7 +276,9 @@ class ChatCompletionsIntentRouter:
     ) -> ToolCall | Clarification:
         """Require a single native call and validate its arguments within the branch."""
         usage = _Usage()
-        with provider_attempt(self._provider, "routing", self.model, owner=usage):
+        with provider_attempt(
+            self._provider, "routing", self.model, owner=usage, operation="select"
+        ) as diagnostics:
             instruction, specs = selection_request(tools, hints)
             payload = self._request(instruction, step.text, context)
             payload["tools"] = [
@@ -224,7 +294,14 @@ class ChatCompletionsIntentRouter:
             ]
             payload["tool_choice"] = "required"
             reply = await self._complete(payload, "tool_calls", usage)
-            return tool_decision(_read_tool(reply.get("tool_calls")), tools)
+            call = _read_tool(reply.get("tool_calls"))
+            decision = tool_decision(call, tools)
+            diagnostics["response"] = _diagnostic(
+                "tool_calls",
+                usage.counts,
+                {"tool_calls": [{"type": "function", "function": {"name": call.name}}]},
+            )
+            return decision
 
     async def aclose(self) -> None:
         """Release the provider's connection pool."""
@@ -252,3 +329,15 @@ def _read_tool(calls: object) -> ToolCall:
     if not isinstance(arguments, dict):
         raise RoutingError("Invalid native tool arguments")
     return ToolCall(name, arguments, identifier)
+
+
+def _diagnostic(
+    finish_reason: str, usage: dict[str, int], fields: dict[str, object]
+) -> ProviderResponse:
+    """Keep token counts and selected route or function names in the activity log."""
+    body: dict[str, object] = {
+        "choices": [{"finish_reason": finish_reason, "message": fields}]
+    }
+    if usage:
+        body["usage"] = usage
+    return {"http_status": 200, "body": body}
