@@ -16,6 +16,22 @@ Use uma chave com **Speech to Text: Access** para transcrever e identificar locu
 
 Para verificar uma credencial existente, use `.venv/bin/python scripts/setup-elevenlabs.py --check`. O configurador consulta a voz sem gerar áudio e grava o arquivo de chave com permissão `600` após validar o acesso. A variável de ambiente tem prioridade. Reinicie a aplicação depois de alterar a configuração. Transcrição, identificação opcional pela Speaker Library e síntese usam a conta ElevenLabs. A [documentação das gravações de locutor](features.md#cadastro-e-autoria) explica o uso da Speaker Library. [Autenticação ElevenLabs](https://elevenlabs.io/docs/api-reference/authentication) · [Preços de API](https://elevenlabs.io/pricing/api)
 
+## Piper para voz local
+
+O Piper sintetiza as respostas sem internet depois da instalação do motor e do download da voz. No Raspberry Pi, use um sistema de 64 bits. Na raiz do repositório, instale o Piper em um ambiente Python próprio e inicie o servidor com a voz brasileira Cadu.
+
+```sh
+python3 -m venv .runtime/piper
+.runtime/piper/bin/python -m pip install 'piper-tts[http]==1.8.0'
+mkdir -p models/piper
+.runtime/piper/bin/python -m piper.download_voices --download-dir models/piper pt_BR-cadu-medium
+.runtime/piper/bin/python -m piper.http_server --host 127.0.0.1 --model models/piper/pt_BR-cadu-medium.onnx
+```
+
+Deixe o Piper rodando. Em outro terminal, use `XUPON_TTS_PROVIDER=piper make run ARGS="--pipeline legacy"` no Linux nativo ou `XUPON_TTS_PROVIDER=piper make run` com o host de streaming. Para manter a escolha nas próximas execuções, adicione `XUPON_TTS_PROVIDER=piper` ao `.env` da instalação. Use `XUPON_SPEECH_LANGUAGE=pt-BR` para combinar com a voz do exemplo. Se iniciar o Piper com uma `--port` personalizada, informe a mesma porta em `XUPON_PIPER_PORT`.
+
+O Piper usa a voz selecionada em `--model` e dispensa chave ElevenLabs para síntese. A transcrição, a identificação de locutor e a geração de respostas usam os provedores configurados. O Piper lê o texto da resposta sem as marcações de interpretação do ElevenLabs. [Servidor HTTP do Piper](https://github.com/OHF-Voice/piper1-gpl/blob/main/docs/API_HTTP.md) · [Licenças das vozes](https://github.com/OHF-Voice/piper1-gpl/blob/main/docs/LICENSING.md)
+
 ## Google e Gemini
 
 Configure `GOOGLE_CLOUD_PROJECT` ou o projeto em **Conta Google** no painel web. `--cloud-project ID` escolhe o projeto para uma execução. Ative a API Vertex AI (`aiplatform.googleapis.com`), o faturamento e a permissão de inferência para **o modelo de intenção e o redator**. O perfil atual usa `gemini-3.5-flash-lite` para selecionar os ramos e suas ferramentas e `gemini-3.1-flash-lite` para produzir o texto. A escolha do roteador aceita `XUPON_ROUTER_PROVIDER` e `XUPON_ROUTER_MODEL`. [Modelo de configuração Google](../../config/cloud.example.json) · [Roteamento e chamadas aos modelos](../architecture.md#intent-routing)

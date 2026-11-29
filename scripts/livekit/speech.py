@@ -9,6 +9,8 @@ import re
 import threading
 import time
 import wave
+from collections.abc import AsyncGenerator
+from contextlib import aclosing
 from pathlib import Path
 
 import numpy as np
@@ -71,13 +73,52 @@ async def synthesize(case: Probe) -> None:
     """
     voice = Providers.from_config().synthesizer(streaming=False)
     audio = voice.synthesize("The morning sky is clear.", threading.Event())
+    check_wav(audio)
+
+
+def check_wav(audio: bytes) -> None:
+    """Check the legacy audio format and require a non-silent waveform."""
     with wave.open(io.BytesIO(audio)) as wav:
         require(
             (wav.getnchannels(), wav.getsampwidth(), wav.getframerate())
             == (1, 2, 24000)
         )
-        samples = np.frombuffer(wav.readframes(wav.getnframes()), dtype="<i2")
-        require(len(samples) > 0 and bool(np.ptp(samples.astype(np.int32)) > 0))
+        check_pcm(wav.readframes(wav.getnframes()))
+
+
+def check_pcm(pcm: bytes) -> None:
+    """Require whole PCM16 samples with more than one amplitude."""
+    require(bool(pcm) and len(pcm) % 2 == 0)
+    samples = np.frombuffer(pcm, dtype="<i2")
+    require(bool(np.ptp(samples.astype(np.int32)) > 0))
+
+
+async def synthesize_piper(case: Probe) -> None:
+    """Given a locally running Piper server with a Brazilian Portuguese voice,
+    When both production modes synthesize a short public Portuguese reply,
+    Then batch returns a non-silent 24 kHz WAV and streaming yields ordered PCM.
+    Source: docs/engineering/providers.md#local-piper-synthesis
+    """
+    os.environ["XUPON_TTS_PROVIDER"] = "piper"
+    providers = Providers.from_config()
+    text = "Olá, a reunião começa às nove. Até logo!"
+    batch = providers.synthesizer(streaming=False)
+    check_wav(batch.synthesize(text, threading.Event()))
+
+    async def fragments() -> AsyncGenerator[str, None]:
+        """Yield the same test reply over multiple text deltas."""
+        yield text[:20]
+        yield text[20:]
+
+    stream = providers.synthesizer(streaming=True)
+    try:
+        async with aclosing(stream.stream(fragments())) as audio:
+            segments = [chunk async for chunk in audio]
+        require(len(segments) == 2)
+        for segment in segments:
+            check_pcm(segment)
+    finally:
+        await stream.aclose()
 
 
 async def identify(case: Probe) -> None:

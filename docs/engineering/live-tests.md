@@ -60,6 +60,10 @@ Enable Speech-to-Text and Vertex AI on the test project. Give the service accoun
 
 Each runner writes `logs/tests/live/<run>/summary.json` with selector, stage, elapsed seconds, outcome and reproduction command. The child returns a fixed exit code. Provider messages, response bodies, tokens, private IDs, audio and transcripts stay out of the report. Hosted runs publish the report for seven days. Installation or identity federation failures are marked as `ci_setup` when the checkout is available. Inspect the failed GitHub setup step to locate the prerequisite. A configuration failure is a failed check. Run the listed command with the required inputs to obtain provider evidence.
 
+## Local synthesis contract
+
+With a Piper server running on loopback and a pt-BR voice loaded, run `make test-live CASE=tts.piper`. The probe uses a public phrase and checks for non-silent audio in both production modes. Export `XUPON_PIPER_PORT` when using a port other than 5000. [Start Piper](../guides/providers.md#use-piper-for-local-speech)
+
 ## Hardware contracts
 
 Physical trials run on the selected machine with its installed device configuration. Choose one case explicitly. To find PortAudio IDs, run `.venv/bin/python -m sounddevice`. Speak during input tests. Audio is sampled in memory for two seconds. For the speaker trial, the operator confirms what they heard.

@@ -30,6 +30,9 @@ def environment(case: Probe, work: Path, source: Mapping[str, str]) -> dict[str,
         if not source.get(name, "").strip():
             raise FileNotFoundError(name)
         env[name] = source[name]
+    for name in case.optional:
+        if source.get(name, "").strip():
+            env[name] = source[name]
     if "GOOGLE_APPLICATION_CREDENTIALS" in env:
         adc = (
             Path(env["GOOGLE_APPLICATION_CREDENTIALS"])

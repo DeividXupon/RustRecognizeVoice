@@ -38,8 +38,13 @@ def main() -> int:
     if args.action == "list":
         for case in CASES:
             desc, source = case.evidence()
+            needs = ", ".join(case.required) or (
+                "local service" if case.account == "local" else "public endpoint"
+            )
+            if case.optional:
+                needs += f" (optional: {', '.join(case.optional)})"
             print(
-                f"make test-live CASE={case.key} ({case.seconds}s)\n  backend/xupon/adapters/{case.owner}\n  {desc}\n  {source}\n  Needs: {', '.join(case.required) or 'public endpoint'}"
+                f"make test-live CASE={case.key} ({case.seconds}s)\n  backend/xupon/adapters/{case.owner}\n  {desc}\n  {source}\n  Needs: {needs}"
             )
         for key, trial in HARDWARE.items():
             desc, source = trial.evidence()

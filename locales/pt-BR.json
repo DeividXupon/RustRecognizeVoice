@@ -99,6 +99,8 @@
   "ntfy.person_mismatch": "Esse nome não corresponde à voz identificada. De quem é o cadastro?",
   "ntfy.which_person": "Qual é o nome da pessoa que está confirmando as notificações?",
   "tts.unavailable": "O serviço de voz ElevenLabs está indisponível.",
+  "tts.piper_port": "Defina XUPON_PIPER_PORT com uma porta de 1 a 65535.",
+  "tts.piper_unavailable": "A síntese com Piper falhou. Confira se o servidor local está ativo na porta configurada.",
   "tts.400": "O ElevenLabs recusou a voz ou as configurações. Confira config/tts.json.",
   "tts.401": "Confira a chave ElevenLabs e a permissão Text to Speech.",
   "tts.402": "Confira o plano e os créditos de síntese no ElevenLabs.",

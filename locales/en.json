@@ -99,6 +99,8 @@
   "ntfy.person_mismatch": "That name does not match the identified speaker. Whose settings are these?",
   "ntfy.which_person": "Who is confirming receipt of notifications?",
   "tts.unavailable": "ElevenLabs speech synthesis is unavailable.",
+  "tts.piper_port": "Set XUPON_PIPER_PORT to a port from 1 to 65535.",
+  "tts.piper_unavailable": "Piper synthesis failed. Check that the local Piper server is running on the configured port.",
   "tts.400": "ElevenLabs rejected the voice settings. Check config/tts.json.",
   "tts.401": "Check your ElevenLabs key and Text to Speech permission.",
   "tts.402": "Check your ElevenLabs plan and synthesis credits.",

@@ -9,7 +9,7 @@ Choose the contract for the capability you want to change. The feature owns the 
 | Intent classification and function selection | [IntentRouter](../../backend/xupon/conversation/routing/contracts.py) | [Gemini](../../backend/xupon/adapters/intent_routing/gemini/) or [Kilo Gateway](../../backend/xupon/adapters/intent_routing/kilo/) |
 | Reply text | [TextWriter](../../backend/xupon/conversation/routing/replies.py) | [Gemini](../../backend/xupon/adapters/llm/gemini/text.py) or [Kilo Gateway](../../backend/xupon/adapters/llm/kilo/text.py) |
 | Web research | [Research](../../backend/xupon/conversation/tools.py) | [DDGS and SearXNG](../../backend/xupon/adapters/research/) |
-| Text to speech | [SpeechSynthesizer and BatchSpeechSynthesizer](../../backend/xupon/voice_interaction/speech_output/ports.py) | [ElevenLabs speech output](../../backend/xupon/adapters/tts/elevenlabs/) |
+| Text to speech | [SpeechSynthesizer and BatchSpeechSynthesizer](../../backend/xupon/voice_interaction/speech_output/ports.py) | [ElevenLabs](../../backend/xupon/adapters/tts/elevenlabs/) or [Piper](../../backend/xupon/adapters/tts/piper/) |
 
 ## Replace ElevenLabs speech output
 
@@ -21,6 +21,12 @@ Choose the contract for the capability you want to change. The feature owns the 
 ```sh
 .venv/bin/python scripts/test-backend.py test_provider_contracts test_provider_dependencies test_streaming_backpressure test_tts
 ```
+
+### Local Piper synthesis
+
+Select `piper` as the TTS provider independently of STT, reply writing and speaker identification. The adapter posts text to the separately installed Piper server on `127.0.0.1`, using its loaded voice. Set `XUPON_PIPER_PORT` when the server runs on a port other than 5000. [Setup](../guides/providers.md#use-piper-for-local-speech) · [Piper HTTP API](https://github.com/OHF-Voice/piper1-gpl/blob/main/docs/API_HTTP.md)
+
+Both modes discard performance directions and synthesize bounded text segments. Streaming starts when the first sentence is available and requests the next segment only after the consumer takes the current PCM. Legacy assembles a complete WAV. Both convert the voice's native mono PCM16 to 24 kHz. Invalid or incomplete audio is rejected. Interruption discards pending audio and skips unsent segments. A segment already submitted can finish on the Piper server. [Offline adapter tests](../../tests/backend/adapters/tts/piper/test_piper.py)
 
 ## Replace the speaker identifier
 

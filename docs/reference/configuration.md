@@ -19,7 +19,9 @@ To set overrides, copy `.env.example` to `.env` at the installation root and ena
 | `XUPON_KILO_MODEL`, `KILO_API_KEY` | `kilo-auto/free`, unset | Kilo model ID and optional API key. The key overrides the saved dashboard credential. |
 | `XUPON_ROUTER_PROVIDER`, `XUPON_ROUTER_MODEL` | `gemini`, `gemini-3.5-flash-lite` | Intent provider and the Vertex model used when Gemini is selected. Use `kilo` to route through Kilo Gateway. |
 | `XUPON_KILO_ROUTER_MODEL` | `moonshotai/kimi-k2.6` | Kilo intent model. It needs structured output and function calling. |
-| `XUPON_TTS_PROVIDER`, `XUPON_TTS_VOICE_ID` | `elevenlabs`, empty | Synthesis provider and your chosen voice. Supply a voice ID for spoken replies. |
+| `XUPON_TTS_PROVIDER` | `elevenlabs` | Synthesis provider. Choose `piper` to use a [local Piper server](../guides/providers.md#use-piper-for-local-speech). |
+| `XUPON_TTS_VOICE_ID` | empty | ElevenLabs voice ID for spoken replies. Piper uses the model selected on its server. |
+| `XUPON_PIPER_PORT` | `5000` | Port of the Piper synthesis server on `127.0.0.1`. |
 | `GOOGLE_CLOUD_PROJECT` | project in local configuration or active gcloud project | Google inference project. An explicit `--cloud-project` takes precedence. |
 | `ELEVENLABS_API_KEY`, `ELEVENLABS_API_KEY_FILE` | key file from TTS configuration | Provide either a key or its file path. An explicit key takes precedence. |
 | `XUPON_ROOT` | discovered installation directory | Export this in the shell when locating a separate installation before launch. |
