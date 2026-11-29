@@ -226,7 +226,7 @@ def save(
             )
             credentials.append(("credentials", field))
             continue
-        if field == "stt" and value not in ("elevenlabs", "google"):
+        if field == "stt" and value not in ("elevenlabs", "google", "uncloseai"):
             raise InputError("invalid_settings")
         if (
             field == "voice_id"

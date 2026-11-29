@@ -16,7 +16,7 @@ class DashboardJourney(TerminalJourney):
 
     def test_configure_during_reply(self) -> None:
         """Given a fresh installation with synthetic audio, an active spoken reply and a separate Cloud SDK profile,
-        When a browser updates transcription, voice, intent and reply settings during playback,
+        When a browser selects UncloseAI transcription and updates voice, intent and reply settings during playback,
         Then the dashboard lists the session, applies settings after the reply and reports Google as configured only after dashboard login.
 
         Source: docs/engineering/frontend-worker.md#local-web-dashboard
@@ -82,6 +82,7 @@ class DashboardJourney(TerminalJourney):
                 "baidu/ernie-5.5-flash-preview:free",
             )
             self.assertIn(b"Provedor de inten", request("/app.js")[1])
+            self.assertIn(b"UncloseAI (Parakeet V3)", request("/app.js")[1])
             self.assertIn(b"200 requests per hour per IP", request("/app.js")[1])
             self.assertEqual(data["values"]["searxng_url"], "")
             self.assertEqual(data["values"]["conversation_initial_minutes"], "15")
@@ -139,7 +140,7 @@ class DashboardJourney(TerminalJourney):
             status, raw = request(
                 "/api/settings",
                 {
-                    "stt": "google",
+                    "stt": "uncloseai",
                     "api_key": "fictional-key-for-test",
                     "llm": "kilo",
                     "router": "kilo",
@@ -159,7 +160,7 @@ class DashboardJourney(TerminalJourney):
             self.assertNotIn(b"fictional-kilo-key", raw)
             configured = json.loads(raw)
             self.assertTrue(configured["kilo_key_configured"])
-            self.assertEqual(configured["values"]["stt"], "google")
+            self.assertEqual(configured["values"]["stt"], "uncloseai")
             self.assertEqual(configured["values"]["llm"], "kilo")
             self.assertEqual(configured["values"]["router"], "kilo")
             self.assertEqual(configured["values"]["kilo_router_model"], "vendor/intent")

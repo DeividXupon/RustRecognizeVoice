@@ -42,7 +42,9 @@ def listen_streaming(args: WorkerOptions) -> None:
         try:
             if not args.no_transcription:
                 providers = Providers.from_config()
-                api = providers.recognizer(project=args.cloud_project, streaming=True)
+                api = providers.recognizer(
+                    project=args.cloud_project, streaming=True, emit=emit
+                )
                 research = None if args.no_answer else start_research()
                 answers = (
                     None

@@ -31,6 +31,35 @@ class RecordedReply:
 
 
 class PlaybackContractTests(unittest.TestCase):
+    def test_uncloseai_stt_is_selectable_in_both_modes(self) -> None:
+        """Given the UncloseAI STT override and independently selected providers,
+        When each worker mode constructs its recognizer,
+        Then it selects Parakeet V3 without service credentials.
+
+        Source: docs/engineering/providers.md#uncloseai-parakeet-v3
+        """
+        with tempfile.TemporaryDirectory() as directory:
+            settings = ProviderSettings.load(
+                Path(directory),
+                {"XUPON_STT_PROVIDER": "uncloseai", "XUPON_TTS_PROVIDER": "piper"},
+            )
+        with patch.object(ProviderSettings, "load", return_value=settings):
+            providers = Providers.from_config()
+        for streaming in (False, True):
+            with (
+                self.subTest(streaming=streaming),
+                patch("xupon.adapters.stt.uncloseai.model.Parakeet") as parakeet,
+            ):
+                self.assertIn("uncloseai", providers.recognizers)
+                speech = providers.recognizer(project=None, streaming=streaming)
+                self.addCleanup(speech.close)
+                parakeet.assert_called_once()
+                self.assertEqual(speech.provider, "uncloseai")
+                self.assertEqual(speech.model, "parakeet-tdt-0.6b-v3")
+                self.assertEqual(
+                    providers.synthesizer(streaming=streaming).provider, "piper"
+                )
+
     def test_piper_is_selectable_in_both_modes(self) -> None:
         """Given a profile with independently selected recognition and reply providers,
         When Piper is enabled as TTS,

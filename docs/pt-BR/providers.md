@@ -16,6 +16,12 @@ Use uma chave com **Speech to Text: Access** para transcrever e identificar locu
 
 Para verificar uma credencial existente, use `.venv/bin/python scripts/setup-elevenlabs.py --check`. O configurador consulta a voz sem gerar áudio e grava o arquivo de chave com permissão `600` após validar o acesso. A variável de ambiente tem prioridade. Reinicie a aplicação depois de alterar a configuração. Transcrição, identificação opcional pela Speaker Library e síntese usam a conta ElevenLabs. A [documentação das gravações de locutor](features.md#cadastro-e-autoria) explica o uso da Speaker Library. [Autenticação ElevenLabs](https://elevenlabs.io/docs/api-reference/authentication) · [Preços de API](https://elevenlabs.io/pricing/api)
 
+## UncloseAI Parakeet V3 para transcrição
+
+No painel **Voz e serviços**, selecione **UncloseAI (Parakeet V3)** em **Entender minha fala**. Também é possível selecionar pelo `XUPON_STT_PROVIDER=uncloseai`. Na primeira inicialização com o Parakeet selecionado, o Xupon baixa cerca de 2,5 GB para a pasta `models/` da instalação. Aguarde o carregamento antes de falar.
+
+O próprio Xupon executa o modelo na CPU. Com os arquivos baixados, a transcrição funciona offline e sem chave de API. O Parakeet detecta automaticamente o idioma, inclusive português, e a transcrição aparece ao fim da fala. [Modelo Parakeet](https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3)
+
 ## Piper para voz local
 
 O Piper sintetiza as respostas sem internet depois da instalação do motor e do download da voz. No Raspberry Pi, use um sistema de 64 bits. Na raiz do repositório, instale o Piper em um ambiente Python próprio e inicie o servidor com a voz brasileira Cadu.

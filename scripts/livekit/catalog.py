@@ -40,6 +40,15 @@ CASES = (
     Probe("stt.elevenlabs", "speech", "recognize", "elevenlabs", ELEVEN, 45),
     Probe("stt.google", "speech", "recognize", "google", GOOGLE, 45),
     Probe(
+        "stt.uncloseai",
+        "speech",
+        "recognize_parakeet",
+        "local_model",
+        (),
+        300,
+        local_only=True,
+    ),
+    Probe(
         "tts.elevenlabs",
         "speech",
         "synthesize",

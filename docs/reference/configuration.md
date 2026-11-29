@@ -13,7 +13,7 @@ To set overrides, copy `.env.example` to `.env` at the installation root and ena
 | `XUPON_TIMEZONE` | `auto` | Time zone for calendar, reminders and relative dates in web searches. Accepts an IANA name such as `Europe/London`. Automatic detection falls back to UTC. |
 | `XUPON_WEATHER_LOCATION`, `XUPON_UNITS` | empty, `metric` | City used when a forecast omits a place, and weather display units. `imperial` is also supported. |
 | `XUPON_HOLIDAY_REGION` | empty | Optional holiday calendar. `BR` selects Brazilian national holidays. |
-| `XUPON_STT_PROVIDER` | `elevenlabs` | Speech recognition. `google` is also available. |
+| `XUPON_STT_PROVIDER` | `elevenlabs` | Speech recognition. Choose `google` or use `uncloseai` for [local Parakeet V3](../guides/providers.md#use-uncloseai-parakeet-v3-for-transcription). |
 | `XUPON_SPEAKER_IDENTIFICATION_PROVIDER` | `elevenlabs` | Speaker identity in both pipelines. Choose `none` to skip identification while keeping transcription. |
 | `XUPON_LLM_PROVIDER` | `gemini` | Reply writer. Gemini uses `gemini-3.1-flash-lite`. Select `kilo` to use Kilo Gateway. |
 | `XUPON_KILO_MODEL`, `KILO_API_KEY` | `kilo-auto/free`, unset | Kilo model ID and optional API key. The key overrides the saved dashboard credential. |

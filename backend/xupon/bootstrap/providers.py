@@ -21,6 +21,8 @@ from pathlib import Path
 from typing import Generic, Literal, Protocol, TypeVar, overload, runtime_checkable
 
 from xupon.conversation.ports import BatchReplyGenerator, ReplyGenerator
+from xupon.voice_interaction.events import EventPublisher
+from xupon.bootstrap.regional import message as localized
 from xupon.voice_interaction.speech_input.ports import SpeechRecognizer
 from xupon.voice_interaction.speech_output.ports import (
     BatchSpeechSynthesizer,
@@ -159,6 +161,15 @@ def google_recognizer(project: str | None, streaming: bool) -> SpeechRecognizer:
     return GoogleSpeech(project, smart_turn=streaming)
 
 
+def unclose_recognizer(_project: str | None, streaming: bool) -> SpeechRecognizer:
+    """Prepare Parakeet V3 inside the voice worker when selected."""
+    from xupon.adapters.stt.uncloseai.model import MODEL_DIR, Parakeet
+    from xupon.adapters.stt.uncloseai.recognizer import UncloseSpeech
+
+    model = Parakeet(Path(os.getenv("XUPON_ROOT", ".")) / MODEL_DIR)
+    return UncloseSpeech(model.transcribe, smart_turn=streaming)
+
+
 def streaming_gemini(options: ReplyOptions) -> ReplyGenerator:
     """Construct the streaming reply implementation from the configured tool services."""
     from xupon.bootstrap.routed_replies import gemini_writer, routed_replies
@@ -237,7 +248,11 @@ class Providers:
         """Resolve installed provider registrations for this household."""
         return cls(
             ProviderSettings.load(),
-            {"elevenlabs": eleven_recognizer, "google": google_recognizer},
+            {
+                "elevenlabs": eleven_recognizer,
+                "google": google_recognizer,
+                "uncloseai": unclose_recognizer,
+            },
             {
                 "gemini": Modes(streaming_gemini, batch_gemini),
                 "kilo": Modes(streaming_kilo, batch_kilo),
@@ -257,9 +272,17 @@ class Providers:
         )
         return factory()
 
-    def recognizer(self, *, project: str | None, streaming: bool) -> SpeechRecognizer:
+    def recognizer(
+        self,
+        *,
+        project: str | None,
+        streaming: bool,
+        emit: EventPublisher | None = None,
+    ) -> SpeechRecognizer:
         """Build the selected recognizer for the requested worker mode."""
         factory = selected(self.recognizers, self.settings.stt, "STT")
+        if emit is not None and self.settings.stt == "uncloseai":
+            emit("notice", message=localized("stt.uncloseai_preparing"), error=False)
         return factory(project, streaming)
 
     @overload

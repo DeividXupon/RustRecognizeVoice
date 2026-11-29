@@ -1,6 +1,6 @@
 # Configure speech and language providers
 
-After [installing the worker](installation.md), choose the capabilities you need. The default spoken conversation uses ElevenLabs for transcription and synthesis and Google Vertex AI for intent routing and writing. Each provider charges its own account for live usage. Local wake detection and the terminal demo can run without credentials.
+After [installing the worker](installation.md), choose the capabilities you need. The default spoken conversation uses ElevenLabs for transcription and synthesis and Google Vertex AI for intent routing and writing. Hosted services can charge the account used to access them. Local wake detection and the terminal demo can run without credentials.
 
 Use `XUPON_SPEAKER_IDENTIFICATION_PROVIDER=none` to turn off identification independently of transcription, replies and speech output.
 
@@ -18,6 +18,12 @@ Use `XUPON_SPEAKER_IDENTIFICATION_PROVIDER=none` to turn off identification inde
 For a transcription-only installation, provide `ELEVENLABS_API_KEY` in the launcher environment or set `ELEVENLABS_API_KEY_FILE` to your private key file. The recognition adapter can use either without a voice ID. Run `bash scripts/run.sh --no-answer` and check the final transcript. On a Linux desktop include `--pipeline legacy` in launch commands. [Key lookup](../../backend/xupon/adapters/auth/elevenlabs/credentials.py)
 
 Speaker identification is an optional additional ElevenLabs request per utterance. To enable it, register the voices in your ElevenLabs Speaker Library, then associate each ID with its local profile using the installation storage command. [Link a speaker](../engineering/storage.md#upgrade-an-installation) [Speaker settings](../../config/speakers.example.json) · [People and reminders](features.md#people-calendar-and-reminders)
+
+## Use UncloseAI Parakeet V3 for transcription
+
+In the Xupon dashboard, open **Voice & services** and select **UncloseAI (Parakeet V3)** under **Understand my speech**. You can also select it with `XUPON_STT_PROVIDER=uncloseai`. On the first start with Parakeet selected, Xupon downloads about 2.5 GB of model files into the installation's `models/` directory. Allow the model to finish loading before speaking.
+
+The worker runs the model itself on the CPU. Once the files are cached, transcription can run offline and requires no API key. Parakeet automatically detects the spoken language, including Portuguese, and displays the transcript at the end of the utterance. [Parakeet model card](https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3)
 
 ## Use Piper for local speech
 

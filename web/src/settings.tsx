@@ -131,6 +131,7 @@ export function SettingsForm({
     stt: [
       ['elevenlabs', 'ElevenLabs'],
       ['google', 'Google'],
+      ['uncloseai', 'UncloseAI (Parakeet V3)'],
     ],
     llm: [['gemini', 'Gemini'], ['kilo', 'Kilo Gateway']],
     router: [['gemini', 'Gemini'], ['kilo', 'Kilo Gateway']],
@@ -205,6 +206,7 @@ export function SettingsForm({
             placeholder={key === 'searxng_url' ? t.managedSearxng : undefined}
           />
         )}
+        {key === 'stt' && value === 'uncloseai' && <small>{t.parakeetHint}</small>}
         {locked ? <small><LockKeyhole size={12} /> {t.locked}</small>
           : key === 'timezone' && <small>{t.timeHint}</small>}
       </div>

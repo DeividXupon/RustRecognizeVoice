@@ -7,6 +7,7 @@
 "tests/backend/adapters/audio/portaudio/test_microphone.py" = "backend/xupon/adapters/audio/portaudio"
 "tests/backend/adapters/stt/elevenlabs/test_eleven_stt.py" = "backend/xupon/adapters/stt/elevenlabs"
 "tests/backend/adapters/stt/google/test_transcription__cloud.py" = "backend/xupon/adapters/stt/google"
+"tests/backend/adapters/stt/uncloseai/test_unclose_stt.py" = "backend/xupon/adapters/stt/uncloseai"
 "tests/backend/adapters/tts/elevenlabs/test_streaming__eleven.py" = "backend/xupon/adapters/tts/elevenlabs"
 "tests/backend/adapters/tts/elevenlabs/test_streaming_backpressure.py" = "backend/xupon/adapters/tts/elevenlabs"
 "tests/backend/adapters/tts/elevenlabs/test_tts__api.py" = "backend/xupon/adapters/tts/elevenlabs"

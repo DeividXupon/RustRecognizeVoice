@@ -64,7 +64,9 @@ Hosted preflight reports a case as `skipped` when any of its required repository
 
 Each runner writes `logs/tests/live/<run>/summary.json` with selector, stage, elapsed seconds, outcome and reproduction command. The child returns a fixed exit code. Provider messages, response bodies, tokens, private IDs, audio and transcripts stay out of the report. Hosted runs publish the report for seven days. Installation or identity federation failures are marked as `ci_setup` when the checkout is available. Inspect the failed GitHub setup step to locate the prerequisite. Run the listed command with the required inputs to obtain provider evidence.
 
-## Local synthesis contract
+## Self-hosted speech contracts
+
+Run `make test-live CASE=stt.uncloseai` to transcribe the public synthetic appointment request with the local Parakeet V3 model. The probe shares the public, pinned model cache in the checkout's `models/` directory. Xupon downloads the weights automatically on a cold cache. Inference runs entirely within the probe process. [Parakeet setup](../guides/providers.md#use-uncloseai-parakeet-v3-for-transcription)
 
 With a Piper server running on loopback and a pt-BR voice loaded, run `make test-live CASE=tts.piper`. The probe uses a public phrase and checks for non-silent audio in both production modes. Export `XUPON_PIPER_PORT` when using a port other than 5000. [Start Piper](../guides/providers.md#use-piper-for-local-speech)
 
