@@ -25,7 +25,7 @@ async def route(case: Probe) -> None:
 
 
 async def route_kilo(case: Probe) -> None:
-    """Given a synthetic Lisbon forecast request and the configured Kimi router,
+    """Given a synthetic Lisbon forecast request and the default free Kilo router,
     When Kilo classifies the utterance and selects from the weather branch,
     Then the validated call targets Lisbon without dispatching a tool.
     Source: docs/engineering/intent-routing.md#follow-a-request

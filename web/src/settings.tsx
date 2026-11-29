@@ -143,7 +143,7 @@ export function SettingsForm({
       ['google', 'Google'],
     ],
     llm: [['gemini', 'Gemini'], ['kilo', 'Kilo Gateway']],
-    router: [['gemini', 'Gemini'], ['kilo', 'Kimi (Kilo Gateway)']],
+    router: [['gemini', 'Gemini'], ['kilo', 'Kilo Gateway']],
     tts_model: [['eleven_v4', 'Eleven v4'], ['eleven_v3', 'Eleven v3']],
     speaker_identification: [['elevenlabs', 'ElevenLabs'], ['none', t.disabled]],
     research_enabled: [['false', t.disabled], ['true', t.enabled]],

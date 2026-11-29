@@ -78,9 +78,10 @@ class DashboardJourney(TerminalJourney):
             self.assertEqual(data["values"]["llm"], "gemini")
             self.assertEqual(data["values"]["router"], "gemini")
             self.assertEqual(
-                data["values"]["kilo_router_model"], "moonshotai/kimi-k2.6"
+                data["values"]["kilo_router_model"],
+                "baidu/ernie-5.5-flash-preview:free",
             )
-            self.assertIn(b"Kimi (Kilo Gateway)", request("/app.js")[1])
+            self.assertIn(b"Provedor de inten", request("/app.js")[1])
             self.assertIn(b"200 requests per hour per IP", request("/app.js")[1])
             self.assertEqual(data["values"]["searxng_url"], "")
             self.assertEqual(data["values"]["conversation_initial_minutes"], "15")

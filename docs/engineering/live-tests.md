@@ -20,7 +20,7 @@ The full command attempts every hosted network case once and returns failure if 
 | `tts.elevenlabs` | One short utterance in the selected voice, validated as non-silent mono 24 kHz PCM16 WAV | `ELEVENLABS_API_KEY`, `XUPON_TTS_VOICE_ID` |
 | `speaker_identification.elevenlabs` | One Scribe speaker-library request. The synthetic speaker must be unknown | `ELEVENLABS_API_KEY`, `XUPON_LIVE_SPEAKER_ID` for a different enrolled test voice |
 | `intent_routing.gemini` | One classification and one schema-validated tool selection for Lisbon. No tool dispatch | Google project and ADC as above |
-| `intent_routing.kilo` | Local classification and one schema-validated tool selection for Lisbon using Kimi K2.6 | `KILO_API_KEY` with access to Kimi K2.6 |
+| `intent_routing.kilo` | Local classification and one schema-validated tool selection for Lisbon using the default ERNIE router | Public free model |
 | `llm.gemini` | One streamed answer naming the fictional station supplied as evidence | Google project and ADC as above |
 | `llm.kilo` | One streamed answer naming the fictional station supplied as evidence | Public free model |
 | `weather.open_meteo` | Geocoding and a forecast for Lisbon with a dated metric temperature | Public |
@@ -31,9 +31,9 @@ Use a dedicated ntfy topic without household subscribers. If cancellation fails 
 
 The deterministic offline tests still cover malformed replies, timeouts, cancellation, duplicate actions and simulated devices. Real API assertions check observable meaning and format. Model wording and current weather can vary. [Offline test selection](testing.md)
 
-### Kimi intent contract
+### Kilo intent contract
 
-With a Kilo API key authorized for Kimi K2.6, run `make test-live CASE=intent_routing.kilo`. This local check can incur model charges. It sends a synthetic weather question and validates one tool selection without dispatching it.
+Run `make test-live CASE=intent_routing.kilo` to verify anonymous routing through the default ERNIE model. The local probe sends a synthetic weather question and validates one tool selection without dispatching it.
 
 ### Direct research contracts
 
