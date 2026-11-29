@@ -5,7 +5,12 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 from xupon.conversation.tools import Calendar, Forecast, Research
-from xupon.storage.configuration import DEFAULT_KILO_MODEL, DEFAULT_KILO_ROUTER_MODEL
+from xupon.storage.configuration import (
+    DEFAULT_GROQ_ROUTER_MODEL,
+    DEFAULT_KILO_MODEL,
+    DEFAULT_KILO_ROUTER_MODEL,
+    DEFAULT_OPENROUTER_ROUTER_MODEL,
+)
 from xupon.storage.configuration import profile as stored_profile
 
 if TYPE_CHECKING:
@@ -41,6 +46,8 @@ class ProviderSettings:
     speaker_identification: str = "elevenlabs"
     kilo_model: str = DEFAULT_KILO_MODEL
     kilo_router_model: str = DEFAULT_KILO_ROUTER_MODEL
+    groq_router_model: str = DEFAULT_GROQ_ROUTER_MODEL
+    openrouter_router_model: str = DEFAULT_OPENROUTER_ROUTER_MODEL
 
     @classmethod
     def load(
@@ -76,11 +83,11 @@ class ProviderSettings:
         if not isinstance(model, str) or not model.strip():
             raise ValueError("Invalid intent router model")
 
-        def read_kilo_model(key: str, fallback: str) -> str:
+        def read_model(key: str, fallback: str, provider: str) -> str:
             """Resolve a nonempty model ID from the capability setting or its override."""
             value = env.get(f"XUPON_{key.upper()}", profile.get(key, fallback))
             if not isinstance(value, str) or not value.strip():
-                raise ValueError(f"Invalid Kilo Gateway model for {key}")
+                raise ValueError(f"Invalid {provider} model for {key}")
             return value.strip()
 
         return cls(
@@ -90,8 +97,14 @@ class ProviderSettings:
             read("router", defaults.router),
             model.strip(),
             read("speaker_identification", defaults.speaker_identification),
-            read_kilo_model("kilo_model", defaults.kilo_model),
-            read_kilo_model("kilo_router_model", defaults.kilo_router_model),
+            read_model("kilo_model", defaults.kilo_model, "Kilo Gateway"),
+            read_model("kilo_router_model", defaults.kilo_router_model, "Kilo Gateway"),
+            read_model("groq_router_model", defaults.groq_router_model, "Groq"),
+            read_model(
+                "openrouter_router_model",
+                defaults.openrouter_router_model,
+                "OpenRouter",
+            ),
         )
 
 

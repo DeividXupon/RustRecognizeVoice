@@ -14,7 +14,7 @@ Python owns SQL and schema upgrades. Features preserve the transaction boundarie
 
 Regional and provider preferences are scoped to the selected `XUPON_CONFIG_DIR`. The database overlays the shipped defaults. Explicit launch flags, process variables and the launcher's `.env` select overrides in that order. The voice process loads a consistent snapshot at startup. Each settings revision stores the names of changed fields and its application result. Readiness applies the revision used by the actual worker generation. Saving during a turn defers the restart until the voice interaction is idle.
 
-ElevenLabs and Kilo Gateway keys remain in private credential files or the environment. The dashboard saves the Kilo key at `data/dashboard/kilo/api-key` with owner-only access. The dashboard saves Google ADC under `data/dashboard/google/` within the installation. An explicit `GOOGLE_APPLICATION_CREDENTIALS` can select another file. The dashboard shows only the configured status.
+ElevenLabs, Kilo Gateway, Groq and OpenRouter keys are stored in private credential files or supplied through the environment. The dashboard saves the Kilo, Groq and OpenRouter keys at `data/dashboard/<provider>/api-key` with owner-only access. The dashboard saves Google ADC under `data/dashboard/google/` within the installation. An explicit `GOOGLE_APPLICATION_CREDENTIALS` can select another file. The dashboard shows only the configured status.
 
 ## Conversation and diagnostics
 

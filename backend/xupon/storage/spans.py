@@ -71,7 +71,9 @@ def provider_attempt(
         telemetry.record_provider(
             provider,
             capability,
-            _label(model),
+            model
+            if model and re.fullmatch(r"[A-Za-z0-9_.:/@+ -]{1,160}", model)
+            else None,
             at,
             round((time.monotonic() - started) * 1000, 2),
             outcome,

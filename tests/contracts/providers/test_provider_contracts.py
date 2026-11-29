@@ -11,6 +11,7 @@ from unittest.mock import patch
 from tests.support.turns import FakeHost, Voice, wait_until
 from tests.support.recognition import FakeApi, SILENCE, TaggedVad, VOICE, capture
 from xupon.bootstrap.providers import Modes, ProviderSettings, Providers
+from xupon.bootstrap.router import build_router
 from xupon.adapters.holidays.brasilapi.source import BrasilAPI
 from xupon.features.calendar.service import CalendarService, CalendarStore
 from xupon.conversation.memory import ConversationMemory
@@ -28,6 +29,50 @@ class RecordedReply:
 
     async def aclose(self):
         pass
+
+
+class IntentProviderContractTests(unittest.IsolatedAsyncioTestCase):
+    async def test_cloud_intent_providers_resolve_models_independently(self) -> None:
+        """Given a profile with a Kilo writer and an independently selected router,
+        When Groq or OpenRouter is selected and a model override is supplied,
+        Then the production factory uses that model and retains the writer choice.
+
+        Source: docs/engineering/intent-routing.md#cloud-intent-providers
+        """
+        providers = (
+            ("groq", "GroqIntentRouter", "openai/gpt-oss-20b"),
+            (
+                "openrouter",
+                "OpenRouterIntentRouter",
+                "baidu/ernie-5.5-flash-preview:free",
+            ),
+        )
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory)
+            for name, adapter, model in providers:
+                with self.subTest(provider=name):
+                    model_key = f"{name}_router_model"
+                    profile = path / "providers.json"
+                    profile.write_text(json.dumps({"llm": "kilo", "router": name}))
+                    settings = ProviderSettings.load(path, {})
+                    self.assertEqual(getattr(settings, model_key, None), model)
+                    profile.write_text(
+                        json.dumps(
+                            {"llm": "kilo", "router": name, model_key: "org/profile"}
+                        )
+                    )
+                    self.assertEqual(
+                        getattr(ProviderSettings.load(path, {}), model_key),
+                        "org/profile",
+                    )
+                    settings = ProviderSettings.load(
+                        path, {f"XUPON_{model_key.upper()}": "org/override"}
+                    )
+                    router = build_router(None, settings=settings)
+                    self.addAsyncCleanup(router.aclose)
+                    self.assertEqual(type(router).__name__, adapter)
+                    self.assertEqual(getattr(router, "model"), "org/override")
+                    self.assertEqual(settings.llm, "kilo")
 
 
 class PlaybackContractTests(unittest.TestCase):

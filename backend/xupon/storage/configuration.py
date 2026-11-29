@@ -13,7 +13,11 @@ from xupon.storage.database import Database, current
 
 DEFAULT_KILO_MODEL = "kilo-auto/free"
 DEFAULT_KILO_ROUTER_MODEL = "baidu/ernie-5.5-flash-preview:free"
+DEFAULT_GROQ_ROUTER_MODEL = "openai/gpt-oss-20b"
+DEFAULT_OPENROUTER_ROUTER_MODEL = "baidu/ernie-5.5-flash-preview:free"
 KILO_API_KEY_FILE = Path("data/dashboard/kilo/api-key")
+GROQ_API_KEY_FILE = Path("data/dashboard/groq/api-key")
+OPENROUTER_API_KEY_FILE = Path("data/dashboard/openrouter/api-key")
 
 FIELDS = {
     "audio": ("windows_output_device", "windows_output_name"),
@@ -33,6 +37,8 @@ FIELDS = {
         "router",
         "router_model",
         "kilo_router_model",
+        "groq_router_model",
+        "openrouter_router_model",
         "tts",
     ),
     "regional": (
