@@ -10,6 +10,7 @@ from typing import cast
 from urllib.parse import urlsplit
 
 from xupon.bootstrap.regional import load_settings
+from xupon.features.research.settings import external_searxng_url
 from xupon.storage import configuration as db_settings
 from xupon.storage.database import current
 from xupon.voice_interaction.speech_output.ports import VoiceError
@@ -121,6 +122,10 @@ def settings(
         ",".join(str(engine) for engine in engines)
         if isinstance(engines, list)
         else "ddgs,searxng"
+    )
+    endpoint = values["searxng_url"]
+    values["searxng_url"] = (
+        external_searxng_url(endpoint) or "" if isinstance(endpoint, str) else ""
     )
     for key in ("conversation_initial_minutes", "conversation_extension_minutes"):
         values[key] = (
@@ -296,7 +301,7 @@ def _parse_field(field: str, value: str) -> object:
         ) != len(engines):
             raise InputError("invalid_settings")
         return engines
-    if field == "searxng_url":
+    if field == "searxng_url" and value:
         url = urlsplit(value)
         if (
             url.scheme not in ("http", "https")

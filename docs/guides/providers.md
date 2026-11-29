@@ -69,8 +69,8 @@ If the first page contains one to nine usable sources, Xupon requests a second p
 {
   "enabled": true,
   "engines": ["ddgs", "searxng"],
-  "searxng_url": "http://127.0.0.1:8080"
+  "searxng_url": ""
 }
 ```
 
-DDGS is installed with the worker dependencies. For SearXNG, run an instance with JSON enabled in `search.formats` and set `searxng_url` to its base URL. The base URL defaults to `http://127.0.0.1:8080`. Neither adapter requires a paid search API key. The reply model still receives the excerpts as input. [DDGS library](https://pypi.org/project/ddgs/) · [SearXNG installation](https://docs.searxng.org/admin/installation.html) · [SearXNG search formats](https://docs.searxng.org/admin/settings/settings_search.html)
+Setup installs DDGS and a pinned copy of SearXNG with its own Python environment. A blank SearXNG address uses the managed dependency. Xupon starts a subprocess when it needs that engine, sends the query over a local pipe and closes the subprocess when the lookup ends. The managed process contacts public search engines and has no listening port. The former default address `http://127.0.0.1:8080` also selects managed mode. Other addresses select an external instance with JSON search enabled. Direct search requires internet access. The reply model receives the selected excerpts. [Dependency setup](../../scripts/setup-searxng.py) · [SearXNG source and AGPL license](https://github.com/searxng/searxng/tree/d96f0ec9bbb8555bd379334a4adcbd1dc06575d5) · [SearXNG search API](https://docs.searxng.org/dev/search_api.html)

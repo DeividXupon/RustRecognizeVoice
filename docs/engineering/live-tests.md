@@ -37,11 +37,11 @@ With a Kilo API key authorized for Kimi K2.6, run `make test-live CASE=intent_ro
 
 ### Direct research contracts
 
-DDGS and SearXNG probes query public information about Python through the production adapters and require relevant excerpts and sources. Run them from the intended user's network. The SearXNG probe needs a running JSON endpoint. Both cases run without a model account. [Direct search setup](../guides/providers.md#direct-search)
+DDGS and SearXNG probes query public information about Python through the production adapters and require relevant excerpts and sources. Run them from the intended user's network. The SearXNG probe uses the dependency prepared by setup. Set `XUPON_LIVE_SEARXNG_URL` to exercise an external JSON endpoint instead. Both cases run without a model account. [Direct search setup](../guides/providers.md#direct-search)
 
 ```sh
 make test-live CASE=research.ddgs
-XUPON_LIVE_SEARXNG_URL=http://127.0.0.1:8080 make test-live CASE=research.searxng
+make test-live CASE=research.searxng
 ```
 
 ## GitHub configuration

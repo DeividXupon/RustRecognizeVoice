@@ -7,9 +7,8 @@ import httpx
 from xupon.bootstrap.regional import message, regional
 from xupon.features.research.direct import paged_search
 from xupon.features.research.errors import ResearchError
+from xupon.features.research.settings import LEGACY_SEARXNG_URL as DEFAULT_URL
 from xupon.storage.spans import measure
-
-DEFAULT_URL = "http://127.0.0.1:8080"
 
 
 class SearxngSearch:

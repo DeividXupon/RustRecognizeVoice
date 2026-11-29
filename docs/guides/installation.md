@@ -11,7 +11,7 @@ sudo apt install build-essential curl python3-venv libportaudio2 libspeexdsp1 pu
 bash scripts/setup.sh
 ```
 
-Setup creates the local Python environment, installs the ONNX runtime, creates missing configuration files and builds the release binary. It also builds the Windows host when WSL can run `powershell.exe`. Run setup again to refresh dependencies on an existing checkout. [Setup script](../../scripts/setup.sh)
+Setup creates the local Python environment, installs the ONNX runtime and the managed SearXNG dependency, creates missing configuration files and builds the release binary. It also builds the Windows host when WSL can run `powershell.exe`. Run setup again to refresh dependencies on an existing checkout. [Setup script](../../scripts/setup.sh)
 
 For development, run `make setup` after installing the system packages. It prepares the Python and Rust toolchains and registers the commit checks in your clone. [Development commands](../../AGENTS.md#verify-a-change)
 

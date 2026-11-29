@@ -221,6 +221,7 @@ export function SettingsForm({
                       spellCheck={false}
                       maxLength={isKiloModel ? 128 : 256}
                       required={isKiloModel}
+                      placeholder={key === 'searxng_url' ? t.managedSearxng : undefined}
                     />
                   )}
                   {settings.locked.includes(key) ? (

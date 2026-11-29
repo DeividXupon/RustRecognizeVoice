@@ -2,7 +2,7 @@
 
 import os
 
-from livekit.catalog import Probe
+from livekit.catalog import ROOT, Probe
 from livekit.checks import require
 
 QUERY = "Python programming language documentation"
@@ -37,14 +37,14 @@ async def ddgs(case: Probe) -> None:
 
 
 async def searxng(case: Probe) -> None:
-    """Given a SearXNG instance with JSON search enabled and a public query,
-    When the adapter calls the configured instance,
+    """Given the project SearXNG dependency or an optional external endpoint,
+    When the adapter performs a public query for Python documentation,
     Then it returns relevant text with a public source.
     Source: docs/guides/providers.md#direct-search
     """
     from xupon.adapters.research.searxng.client import SearxngSearch
+    from xupon.adapters.research.searxng.managed import ManagedSearxngSearch
 
-    _check(
-        await SearxngSearch(os.environ["XUPON_LIVE_SEARXNG_URL"]).search(QUERY),
-        "SearXNG",
-    )
+    url = os.getenv("XUPON_LIVE_SEARXNG_URL")
+    engine = SearxngSearch(url) if url else ManagedSearxngSearch(ROOT)
+    _check(await engine.search(QUERY), "SearXNG")

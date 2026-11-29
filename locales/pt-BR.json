@@ -403,6 +403,7 @@
   "research.engine": "Buscador: {engine}",
   "research.engine_unavailable": "{engine} está indisponível.",
   "research.engine_no_sources": "{engine} não retornou fontes utilizáveis.",
+  "research.searxng_setup_required": "Execute o setup do Xupon para instalar o SearXNG integrado.",
   "forecast.query_open_meteo_for_current_conditions": "Consulta condições atuais e previsão do tempo no Open-Meteo. Use para temperatura, chuva, vento, umidade e previsão local, em vez de consultar_web.",
   "forecast.city_optionally_followed_by_a_state": "Cidade, opcionalmente seguida de estado ou país após vírgula. Vazio quando não informado. Resolva referências explícitas pelo histórico.",
   "forecast.two_letter_iso_country_code_only": "Código ISO de duas letras, se o país foi informado (BR, PT, US etc.); vazio caso contrário.",

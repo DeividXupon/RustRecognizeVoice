@@ -32,6 +32,7 @@ if [[ "$xupon_development" == true ]]; then
 fi
 "$xupon_python" -m pip install "${xupon_requirements[@]}"
 "$xupon_python" -m pip install --no-deps openwakeword==0.6.0
+"$xupon_python" scripts/setup-searxng.py
 
 if [[ "$xupon_development" == true ]]; then
     # Unit tests use public fixtures from the checkout's models directory.
