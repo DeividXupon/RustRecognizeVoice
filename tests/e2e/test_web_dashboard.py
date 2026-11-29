@@ -15,15 +15,19 @@ class DashboardJourney(TerminalJourney):
     """Verify browser operations through the packaged application's public HTTP interface."""
 
     def test_configure_during_reply(self) -> None:
-        """Given a fresh installation with synthetic audio and an active spoken reply,
+        """Given a fresh installation with synthetic audio, an active spoken reply and a separate Cloud SDK profile,
         When a browser updates transcription, voice, intent and reply settings during playback,
-        Then the current reply finishes and the next worker receives the saved settings.
+        Then the dashboard lists the session, applies settings after the reply and reports Google as configured only after dashboard login.
 
         Source: docs/engineering/frontend-worker.md#local-web-dashboard
         """
         for path in (CHECKOUT / "config").glob("*.example.json"):
             shutil.copy(path, self.root / "config")
         (self.root / "fixture-search").touch()
+        sdk_config = self.root / "separate-sdk-profile"
+        sdk_config.mkdir()
+        (sdk_config / "application_default_credentials.json").write_text("{}")
+        self.env["CLOUDSDK_CONFIG"] = str(sdk_config)
         sdk = self.root / "gcloud"
         sdk.write_text(
             '#!/bin/sh\nprintf "%s\n" "https://accounts.google.com/o/oauth2/auth?fixture"\n'
@@ -63,15 +67,24 @@ class DashboardJourney(TerminalJourney):
                     client.close()
 
             self.assertIn(b"app.js", request("/")[1])
+            status, raw = request("/api/sessions")
+            self.assertEqual(status, 200, raw)
+            self.assertEqual(json.loads(raw)["items"], [])
             status, raw = request("/api/settings")
             self.assertEqual(status, 200, raw)
-            self.assertFalse(json.loads(raw)["key_configured"])
-            defaults = json.loads(raw)["values"]
-            self.assertEqual(defaults["llm"], "gemini")
-            self.assertEqual(defaults["router"], "gemini")
-            self.assertEqual(defaults["kilo_router_model"], "moonshotai/kimi-k2.6")
+            data = json.loads(raw)
+            self.assertFalse(data["key_configured"])
+            self.assertFalse(data["google_configured"])
+            self.assertEqual(data["values"]["llm"], "gemini")
+            self.assertEqual(data["values"]["router"], "gemini")
+            self.assertEqual(
+                data["values"]["kilo_router_model"], "moonshotai/kimi-k2.6"
+            )
             self.assertIn(b"Kimi (Kilo Gateway)", request("/app.js")[1])
             self.assertIn(b"200 requests per hour per IP", request("/app.js")[1])
+            self.assertEqual(data["values"]["searxng_url"], "")
+            self.assertEqual(data["values"]["conversation_initial_minutes"], "15")
+            self.assertEqual(data["values"]["conversation_extension_minutes"], "15")
             self.assertEqual(
                 request("/api/settings", {"stt": "google"}, "https://example.org")[0],
                 403,
@@ -89,6 +102,10 @@ class DashboardJourney(TerminalJourney):
                 "persisted conversation sources",
                 lambda: b"Public fixture source" in request("/api/conversation")[1],
             )
+            session = json.loads(request("/api/sessions")[1])["items"][0]
+            self.assertEqual(session["turn_count"], 1)
+            self.assertTrue(session["active"])
+            self.assertIn(b"Resumo da sess", request("/app.js")[1])
             turns = json.loads(request("/api/activity?kind=turn&limit=1")[1])["items"]
             self.assertEqual(len(turns), 1)
             url_turn = "/api/turns/" + quote(turns[0]["id"], safe="")

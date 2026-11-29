@@ -1,7 +1,7 @@
 {
   "followup_seconds": 10,
   "hesitation_seconds": 8,
-  "conversation_initial_minutes": 60,
-  "conversation_extension_minutes": 20,
+  "conversation_initial_minutes": 15,
+  "conversation_extension_minutes": 15,
   "audio_queue_chunks": 40
 }

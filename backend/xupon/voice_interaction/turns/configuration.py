@@ -6,6 +6,7 @@ from pathlib import Path
 from typing import NotRequired, TypedDict, cast
 
 from xupon.bootstrap.regional import message as localized
+from xupon.conversation.memory import DEFAULT_CONTEXT_MINUTES
 from xupon.storage.configuration import profile as stored_profile
 
 
@@ -30,8 +31,8 @@ def load_config() -> PipelineConfig:
     config.setdefault("metrics_file", os.devnull)
     config.setdefault("followup_seconds", 10)
     config.setdefault("audio_queue_chunks", 40)
-    config.setdefault("conversation_initial_minutes", 60)
-    config.setdefault("conversation_extension_minutes", 20)
+    config.setdefault("conversation_initial_minutes", DEFAULT_CONTEXT_MINUTES)
+    config.setdefault("conversation_extension_minutes", DEFAULT_CONTEXT_MINUTES)
     config.setdefault("conversation_file", "data/conversation.json")
     config.setdefault("hesitation_seconds", 8)
     for key, lower, upper in (

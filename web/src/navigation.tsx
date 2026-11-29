@@ -7,6 +7,7 @@ import {
   Users,
   Check,
   Cloud,
+  History,
   LayoutDashboard,
   MessagesSquare,
   Monitor,
@@ -26,6 +27,7 @@ const entries = [
   { id: 'activity', label: 'dashboard', icon: LayoutDashboard },
   { id: 'timeline', label: 'timeline', icon: Activity },
   { id: 'conversation', label: 'conversation', icon: MessagesSquare },
+  { id: 'sessions', label: 'sessions', icon: History },
   { id: 'agenda', label: 'agenda', icon: CalendarDays },
   { id: 'people', label: 'people', icon: Users },
   { id: 'services', label: 'services', icon: Speech },
@@ -90,9 +92,9 @@ export function Navigation({ page, t, online, onToggle }: NavProps) {
       </a>
       <nav className="side-nav">
         <p>{t.general}</p>
-        {entries.slice(0, 5).map(link)}
+        {entries.slice(0, 6).map(link)}
         <p>{t.setup}</p>
-        {entries.slice(5).map(link)}
+        {entries.slice(6).map(link)}
       </nav>
       <div className="host">
         <i className="avatar">

@@ -10,6 +10,7 @@ from typing import cast
 from urllib.parse import urlsplit
 
 from xupon.bootstrap.regional import load_settings
+from xupon.conversation.memory import DEFAULT_CONTEXT_MINUTES
 from xupon.features.research.settings import external_searxng_url
 from xupon.storage import configuration as db_settings
 from xupon.storage.database import current
@@ -128,11 +129,7 @@ def settings(
         external_searxng_url(endpoint) or "" if isinstance(endpoint, str) else ""
     )
     for key in ("conversation_initial_minutes", "conversation_extension_minutes"):
-        values[key] = (
-            str(values[key])
-            if values[key] != ""
-            else ("60" if key.endswith("initial_minutes") else "20")
-        )
+        values[key] = str(values[key] if values[key] != "" else DEFAULT_CONTEXT_MINUTES)
     values["windows_output_device"] = values["windows_output_device"] or ""
     locked = locked_fields()
     if os.environ.get("XUPON_DASHBOARD_PROJECT"):

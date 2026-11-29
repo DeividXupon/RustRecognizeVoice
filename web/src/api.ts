@@ -95,6 +95,15 @@ export type Turn = {
 export type ConversationData = PageResult<Turn> & {
   session: { id: string; started_at: number; expires_at: number } | null
 }
+export type Session = {
+  id: string
+  started_at: number
+  expires_at: number
+  ended_at: number | null
+  turn_count: number
+  summary: string
+  active: boolean
+}
 export type ActivityRow = {
   id: string
   at: number

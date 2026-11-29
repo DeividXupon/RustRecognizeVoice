@@ -94,6 +94,7 @@ fn handle(mut request: Request, feed: &Feed, admin: &Mutex<Option<Admin>>, args:
         (&Method::Get, "/api/overview") => "overview",
         (&Method::Get, "/api/activity") => "activity",
         (&Method::Get, "/api/conversation") => "conversation",
+        (&Method::Get, "/api/sessions") => "sessions",
         (&Method::Get, "/api/agenda") => "agenda",
         (&Method::Get, "/api/people") => "people",
         (&Method::Get, asset) if asset.starts_with("/api/turns/") => "turn",

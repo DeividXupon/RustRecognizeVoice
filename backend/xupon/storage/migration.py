@@ -19,7 +19,7 @@ def initialize(database: Database) -> None:
     database.prepare()
     with database.transaction() as conn:
         version = conn.execute("PRAGMA user_version").fetchone()[0]
-        if version not in (0, schema.VERSION):
+        if not 0 <= version <= schema.VERSION:
             raise sqlite3.DatabaseError("Unsupported Xupon database version")
         if version == 0:
             for statement in (
@@ -28,6 +28,14 @@ def initialize(database: Database) -> None:
                 *schema.CONVERSATION,
             ):
                 conn.execute(statement)
+        if version < 2:
+            for statement in schema.SESSION_HISTORY:
+                conn.execute(statement)
+        if version < 3:
+            conn.execute(
+                """ALTER TABLE session_history ADD COLUMN ended_at REAL
+                CHECK (ended_at IS NULL OR ended_at BETWEEN started_at AND expires_at)"""
+            )
         for section in FIELDS:
             ensure_section(conn, database, section)
         if version == 0:
@@ -39,6 +47,14 @@ def initialize(database: Database) -> None:
             conn.execute(
                 "INSERT INTO imports VALUES ('installation',?)", (time.time(),)
             )
+        if version == 1:
+            conn.execute(
+                """INSERT INTO session_history(id,started_at,expires_at,turn_count)
+                SELECT s.id,s.started_at,s.expires_at,count(t.id)
+                FROM conversation_sessions s LEFT JOIN conversation_turns t ON t.session_id=s.id
+                GROUP BY s.id"""
+            )
+        if version != schema.VERSION:
             conn.execute(f"PRAGMA user_version = {schema.VERSION}")
 
 

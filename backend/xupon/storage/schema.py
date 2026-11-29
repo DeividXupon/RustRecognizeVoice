@@ -1,6 +1,6 @@
-"""Define the first version of the installation's relational data model."""
+"""Define the installation's versioned relational data model."""
 
-VERSION = 1
+VERSION = 3
 
 HOUSEHOLD = (
     """CREATE TABLE imports (
@@ -161,4 +161,16 @@ CONVERSATION = (
         PRIMARY KEY (turn_id, search_position, position)
     ) WITHOUT ROWID""",
     """CREATE INDEX source_tool ON web_search_sources(tool_id)""",
+)
+
+SESSION_HISTORY = (
+    """CREATE TABLE session_history (
+        id TEXT PRIMARY KEY, started_at REAL NOT NULL, expires_at REAL NOT NULL,
+        turn_count INTEGER NOT NULL DEFAULT 0 CHECK (turn_count >= 0),
+        summary TEXT NOT NULL DEFAULT '' CHECK (length(summary) <= 1350),
+        topic_notes TEXT NOT NULL DEFAULT '[]',
+        CHECK (started_at < expires_at)
+    ) WITHOUT ROWID""",
+    """CREATE INDEX session_history_started ON session_history(started_at,id)""",
+    """CREATE INDEX session_history_expiry ON session_history(expires_at)""",
 )

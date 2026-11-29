@@ -12,6 +12,7 @@ from xupon.features.calendar.events import parse_date
 from xupon.features.dashboard.activity import page_size
 from xupon.features.people.profiles import profile_context
 from xupon.storage.database import Database
+from xupon.storage.lifecycle import RETENTION_SECONDS
 
 
 def _offset(filters: Mapping[str, str]) -> int:
@@ -55,6 +56,30 @@ def conversation(database: Database, filters: Mapping[str, str]) -> dict[str, ob
         "session": dict(session),
         "items": items,
         "next_offset": offset + limit if len(values) > limit else None,
+    }
+
+
+def sessions(database: Database, filters: Mapping[str, str]) -> dict[str, object]:
+    """List recent sessions and their bounded recaps without copying old transcripts."""
+    now, offset, limit = time.time(), _offset(filters), page_size(filters)
+    with database.connect(readonly=True) as conn:
+        rows = [
+            dict(row)
+            for row in conn.execute(
+                """SELECT h.id,h.started_at,h.expires_at,h.ended_at,h.turn_count,h.summary,
+                    EXISTS(SELECT 1 FROM conversation_sessions s
+                        WHERE s.id=h.id AND s.expires_at>?) AS active
+                FROM session_history h WHERE COALESCE(h.ended_at,h.expires_at)>?
+                ORDER BY h.started_at DESC,h.id DESC LIMIT ? OFFSET ?""",
+                (now, now - RETENTION_SECONDS, limit + 1, offset),
+            )
+        ]
+    items = rows[:limit]
+    for row in items:
+        row["active"] = bool(row["active"])
+    return {
+        "items": items,
+        "next_offset": offset + limit if len(rows) > limit else None,
     }
 
 

@@ -148,6 +148,11 @@
 .household-row summary > :first-child { flex: 1; }
 .person-label { display: flex; gap: .6rem; align-items: center; }
 .prose-text { white-space: pre-wrap; font-size: .85rem; overflow-wrap: anywhere; }
+.session-date { margin: .75rem 0; font-size: .8rem; color: var(--muted-foreground); }
+.session-row h2 { font-size: .85rem; font-weight: 600; }
+.session-topics { margin: .6rem 0; padding-inline-start: 1.25rem; list-style: disc; font-size: .85rem; overflow-wrap: anywhere; }
+.session-topics li + li { margin-top: .35rem; }
+.session-row > .record-link { display: inline-flex; margin-top: .75rem; }
 .turn .citations { padding-inline: .7rem; }
 @media (max-width: 1120px) {
   .activity-filters { grid-template-columns: repeat(3, minmax(0, 1fr)); }

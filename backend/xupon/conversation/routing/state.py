@@ -6,9 +6,16 @@ from dataclasses import dataclass, field
 from threading import RLock
 
 from xupon.conversation.identifiers import issue_id, sequence
-from xupon.conversation.routing.contracts import RouteStep
+from xupon.conversation.routing.contracts import (
+    RECENT_RECORD_LIMIT,
+    RouteStep,
+    TopicNote,
+)
 from xupon.conversation.routing.replay import RECEIPTS, ReplayFence
 from xupon.conversation.routing.steps import Prepared
+from xupon.conversation.routing.summary import SessionSummary, visible_to
+from xupon.storage import telemetry
+from xupon.storage.session_history import load_topics
 
 
 @dataclass(slots=True)
@@ -45,8 +52,10 @@ class RoutingState:
 
     def __init__(self, limit: int) -> None:
         """Configure the retained history length and initialize turn ownership."""
-        if limit not in (0, 1, 2):
-            raise ValueError("Routing context supports zero, one or two records")
+        if not 0 <= limit <= RECENT_RECORD_LIMIT:
+            raise ValueError(
+                f"Routing context supports up to {RECENT_RECORD_LIMIT} records"
+            )
         self.limit = limit
         self.lock = RLock()
         self.session = ""
@@ -55,8 +64,9 @@ class RoutingState:
         self._closed = False
         self.lease: Lease | None = None
         self.seen: OrderedDict[str, Lease] = OrderedDict()
-        self.records: deque[tuple[str, dict[str, object]]] = deque(maxlen=limit)
+        self.records: deque[tuple[str | None, dict[str, object]]] = deque(maxlen=limit)
         self.pending: Pending | None = None
+        self.summary = SessionSummary()
 
     def reset(self) -> None:
         """Clear pending clarifications, recorded outcomes and dispatch ownership."""
@@ -66,6 +76,7 @@ class RoutingState:
             self.lease = None
             self.session = ""
             self.records.clear()
+            self.summary.clear()
             self.pending = None
             self.seen.clear()
             self._turns.clear()
@@ -102,6 +113,8 @@ class RoutingState:
                     return Lease(session, key, active=False, expired=True), False
                 self.reset()
                 self.session = session
+                if self.limit and (storage := telemetry.active()) is not None:
+                    self.summary.restore(load_topics(storage.database, session))
             admission = suffix if qualified else key
             if admission in self.seen:
                 return self.seen[admission], False
@@ -125,6 +138,7 @@ class RoutingState:
                 raise RuntimeError("Could not claim a fresh routing session")
             self.session = lease.session = new
             self.records.clear()
+            self.summary.clear()
             self.pending = None
             self._turns.clear()
             self.seen.clear()
@@ -147,7 +161,7 @@ class RoutingState:
         """Return a snapshot restricted to the requested owner."""
         with self.lock:
             records = [
-                record for user, record in self.records if not user or owner == user
+                record for scope, record in self.records if visible_to(scope, owner)
             ]
             if self.pending and (not self.pending.owner or self.pending.owner == owner):
                 records.append(self.pending.record)
@@ -157,6 +171,11 @@ class RoutingState:
         """Read a pending clarification only for a valid lease."""
         with self.lock:
             return self.pending if lease.active else None
+
+    def session_summary(self, lease: Lease, owner: str) -> str:
+        """Read the active turn's topic summary with the requested speaker scope."""
+        with self.lock:
+            return self.summary.text(owner) if lease.active else ""
 
     def take_pending(self, lease: Lease) -> Pending | None:
         """Consume a pending clarification at most once."""
@@ -180,8 +199,23 @@ class RoutingState:
             lease.dispatched.add(index)
             return True
 
-    def record(self, lease: Lease, owner: str, record: dict[str, object]) -> None:
+    def record(
+        self,
+        lease: Lease,
+        owner: str | None,
+        record: dict[str, object],
+        *,
+        topic: TopicNote | None = None,
+    ) -> None:
         """Retain a compact, owner-scoped result for later reference resolution."""
         with self.lock:
             if lease.active:
+                if topic and self.limit and (note := self.summary.add(topic, owner)):
+                    record = {
+                        **record,
+                        "topic": {"subject": note.subject, "detail": note.detail},
+                    }
+                    telemetry.record_session_summary(
+                        lease.session, self.summary.text(None), self.summary.snapshot()
+                    )
                 self.records.append((owner, record))

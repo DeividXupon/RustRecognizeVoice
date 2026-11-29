@@ -14,6 +14,7 @@ from xupon.conversation.routing.steps import (
     context_owner,
     record_for,
 )
+from xupon.conversation.routing.summary import note_for
 from xupon.conversation.tool_dispatch import execute_call
 from xupon.conversation.tools import ToolCall, ToolServices
 from xupon.features.people.workflow import NOTIFICATION_FUNCTION, PeopleTurn
@@ -56,6 +57,9 @@ async def execute(
                 lease,
                 context_owner(item.step.path, owner),
                 record_for(item, "completed", result),
+                topic=note_for(item.step)
+                if item.step.path in ("research.web", "tools.weather")
+                else None,
             )
             lease.acknowledged.add(item.index)
             confirmed = True

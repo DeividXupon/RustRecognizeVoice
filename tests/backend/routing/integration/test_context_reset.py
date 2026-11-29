@@ -73,13 +73,13 @@ class ResetIntentTests(unittest.TestCase):
             old, _ = memory.begin("Informação antiga")
             memory.update(old, "Resposta antiga")
             old_session = memory.session_id
-            now[0] += 57 * 60
+            now[0] += 14 * 60
             token, history = memory.begin(
                 "Quero falar de outra coisa. Qual é a capital do Japão?"
             )
             self.assertEqual(history, [])
             self.assertNotEqual(memory.session_id, old_session)
-            self.assertEqual(memory.remaining_seconds, 3600)
+            self.assertEqual(memory.remaining_seconds, 15 * 60)
             self.assertFalse(memory.update(old, "Callback atrasado"))
             memory.update(token, "Tóquio.")
             memory.close()

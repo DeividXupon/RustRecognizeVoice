@@ -34,7 +34,7 @@ class LegacyMemoryTests(unittest.TestCase):
         self.assertEqual(
             self.complete(1, "Minha cor é azul", "[enfase] Azul, entendido."), []
         )
-        self.clock[0] = 57 * 60
+        self.clock[0] = 14 * 60
         self.context.interrupt(discard=True, mark=False)
         self.context.poll()
         history = self.complete(2, "Qual era minha cor?", "Azul.")
@@ -45,8 +45,8 @@ class LegacyMemoryTests(unittest.TestCase):
                 {"role": "model", "text": "Azul, entendido."},
             ],
         )
-        self.assertEqual(self.memory.expires_at, 77 * 60)
-        self.clock[0] = 77 * 60
+        self.assertEqual(self.memory.expires_at, 29 * 60)
+        self.clock[0] = 29 * 60
         self.context.poll()
         self.assertEqual(self.complete(3, "Conversa nova", "Olá."), [])
 
@@ -64,7 +64,7 @@ class LegacyMemoryTests(unittest.TestCase):
         self.assertFalse(self.memory.records)
         self.context.begin(1, "Pergunta")
         expires = self.memory.expires_at
-        self.clock[0] = 59 * 60
+        self.clock[0] = 14 * 60
         self.assertIsNone(self.context.begin(1, "Pergunta duplicada"))
         self.assertEqual(len(self.memory.records), 1)
         self.assertEqual(self.memory.expires_at, expires)
@@ -123,7 +123,7 @@ class LegacyMemoryTests(unittest.TestCase):
         self.complete(1, "Pergunta", "Resposta")
         active = self.events[-1]
         self.assertTrue(active["active"])
-        self.assertEqual(active["remaining_seconds"], 3600)
+        self.assertEqual(active["remaining_seconds"], 15 * 60)
         self.assertNotIn("id", active)
         count = len(self.events)
         self.clock[0] = 59
@@ -131,4 +131,4 @@ class LegacyMemoryTests(unittest.TestCase):
         self.assertEqual(len(self.events), count)
         self.clock[0] = 60
         self.context.poll()
-        self.assertEqual(self.events[-1]["remaining_seconds"], 3540)
+        self.assertEqual(self.events[-1]["remaining_seconds"], 14 * 60)

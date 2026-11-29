@@ -11,7 +11,7 @@ from xupon.adapters.auth.google.login import GoogleLogin
 from xupon.adapters.auth.google.paths import credentials_configured
 from xupon.features.calendar.events import CalendarError
 from xupon.features.dashboard.activity import activity, overview, turn_details
-from xupon.features.dashboard.household import agenda, conversation, people
+from xupon.features.dashboard.household import agenda, conversation, people, sessions
 from xupon.features.dashboard.settings import InputError, save, settings
 from xupon.storage.configuration import audit
 from xupon.storage.database import Database, activate
@@ -49,6 +49,8 @@ def dispatch(
         return activity(database, query(body))
     if route == "conversation":
         return conversation(database, query(body))
+    if route == "sessions":
+        return sessions(database, query(body))
     if route == "agenda":
         return agenda(database, query(body))
     if route == "people":
