@@ -28,6 +28,6 @@ The dashboard can keep displaying text while speech is still arriving. The optio
 
 ## Where your data goes
 
-Wake detection runs on the device. Live transcription sends captured speech to your selected STT provider. Speaker identification, when enabled, separately sends the captured clip to ElevenLabs. Gemini receives the text used for intent routing. The selected writer, Gemini or Kilo Gateway, receives the text used to write replies. Verified personal writing preferences can accompany the writing request. Speech synthesis sends the reply text and performance directions to the configured voice service.
+Wake detection runs on the device. Live transcription sends captured speech to your selected STT provider. Speaker identification, when enabled, separately sends the captured clip to ElevenLabs. The selected intent provider receives the current utterance and eligible routing context. The selected writer, Gemini or Kilo Gateway, receives the text used to write replies. Verified personal writing preferences can accompany the writing request. Speech synthesis sends the reply text and performance directions to the configured voice service.
 
 Personal profiles, calendar events, the active conversation and diagnostics are in the local SQLite database. Each enabled external feature sends the data needed for its task, such as a place for a forecast or reminder details for ntfy. Use the public configuration examples when sharing a setup. [Local file locations](../reference/configuration.md#local-files)

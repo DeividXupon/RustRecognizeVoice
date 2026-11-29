@@ -8,6 +8,15 @@ import { post, message, timestamp, type Field, type Settings, type Labels } from
 import { Status } from './observe'
 
 type FormProps = { settings: Settings; t: Labels; reload: () => Promise<void> }
+type ProviderKey = 'kilo_api_key' | 'groq_api_key' | 'openrouter_api_key'
+
+const routerModels: Record<string, Field> = {
+  gemini: 'router_model',
+  kilo: 'kilo_router_model',
+  groq: 'groq_router_model',
+  openrouter: 'openrouter_router_model',
+}
+const routerModelFields = Object.values(routerModels)
 
 export function GoogleAccount({ settings, reload, t }: FormProps) {
   const [flow, setFlow] = useState<{ url: string; flow: string } | null>(null)
@@ -109,14 +118,14 @@ export function SettingsForm({
   t,
 }: FormProps & { area: 'services' | 'prefs' | 'google' | 'websearch' }) {
   const [draft, setDraft] = useState<
-    Partial<Record<Field | 'api_key' | 'kilo_api_key', string>>
+    Partial<Record<Field | 'api_key' | ProviderKey, string>>
   >({})
   const [notice, setNotice] = useState('')
   const [busy, setBusy] = useState(false)
   const sections: Record<typeof area, Field[]> = {
     services: [
       'stt', 'voice_id', 'tts_model', 'speaker_identification', 'router',
-      'router_model', 'kilo_router_model',
+      ...routerModelFields,
       'llm', 'kilo_model', 'windows_output_device',
     ],
     google: ['project_id'],
@@ -125,14 +134,24 @@ export function SettingsForm({
       'conversation_initial_minutes', 'conversation_extension_minutes'],
   }
   const kiloSelected = (draft.llm ?? settings.values.llm) === 'kilo'
-  const kiloRouterSelected = (draft.router ?? settings.values.router) === 'kilo'
-  const usesKilo = kiloSelected || kiloRouterSelected
+  const router = draft.router ?? settings.values.router
+  const routerModel = routerModels[router] ?? routerModels.gemini
   const fields = sections[area].filter((key) => {
     if (key === 'kilo_model') return kiloSelected
-    if (key === 'kilo_router_model') return kiloRouterSelected
-    if (key === 'router_model') return !kiloRouterSelected
-    return true
+    return !routerModelFields.includes(key) || key === routerModel
   })
+  const credentials: { field: ProviderKey; configured: boolean; hint: string }[] = []
+  if (area === 'services') {
+    if (kiloSelected || router === 'kilo') {
+      credentials.push({ field: 'kilo_api_key', configured: settings.kilo_key_configured, hint: t.kiloKeyHint })
+    }
+    if (router === 'groq') {
+      credentials.push({ field: 'groq_api_key', configured: settings.groq_key_configured, hint: t.apiKeyRequired })
+    }
+    if (router === 'openrouter') {
+      credentials.push({ field: 'openrouter_api_key', configured: settings.openrouter_key_configured, hint: t.apiKeyRequired })
+    }
+  }
   const options: Partial<Record<Field, [string, string][]>> = {
     ui_language: [
       ['en', 'English'],
@@ -143,7 +162,7 @@ export function SettingsForm({
       ['google', 'Google'],
     ],
     llm: [['gemini', 'Gemini'], ['kilo', 'Kilo Gateway']],
-    router: [['gemini', 'Gemini'], ['kilo', 'Kilo Gateway']],
+    router: [['gemini', 'Gemini'], ['kilo', 'Kilo Gateway'], ['groq', 'Groq'], ['openrouter', 'OpenRouter']],
     tts_model: [['eleven_v4', 'Eleven v4'], ['eleven_v3', 'Eleven v3']],
     speaker_identification: [['elevenlabs', 'ElevenLabs'], ['none', t.disabled]],
     research_enabled: [['false', t.disabled], ['true', t.enabled]],
@@ -164,12 +183,9 @@ export function SettingsForm({
       const changed = Object.fromEntries(
         Object.entries(draft).filter(([key, value]) => {
           if (value === undefined) return false
-          if (key === 'kilo_api_key') return usesKilo
-          if (key === 'kilo_model' && !kiloSelected) return false
-          if (key === 'kilo_router_model' && !kiloRouterSelected) return false
-          if (key === 'router_model' && kiloRouterSelected) return false
           if (key === 'api_key') return Boolean(value)
-          return settings.values[key as Field] !== value
+          if (credentials.some(({ field }) => key === field)) return true
+          return fields.includes(key as Field) && settings.values[key as Field] !== value
         }),
       )
       if (Object.keys(changed).length) await post('settings', changed)
@@ -195,7 +211,7 @@ export function SettingsForm({
           )}
           {fields.map((key) => {
             const value = draft[key] ?? settings.values[key] ?? ''
-            const isKiloModel = key === 'kilo_model' || key === 'kilo_router_model'
+            const isGatewayModel = key === 'kilo_model' || (key === routerModel && router !== 'gemini')
             const props = {
               value,
               disabled: settings.locked.includes(key) || busy,
@@ -219,8 +235,8 @@ export function SettingsForm({
                     <Input
                       {...props}
                       spellCheck={false}
-                      maxLength={isKiloModel ? 128 : 256}
-                      required={isKiloModel}
+                      maxLength={isGatewayModel ? 128 : 256}
+                      required={isGatewayModel}
                       placeholder={key === 'searxng_url' ? t.managedSearxng : undefined}
                     />
                   )}
@@ -246,43 +262,43 @@ export function SettingsForm({
               </Fragment>
             )
           })}
-          {area === 'services' && usesKilo && (
-            <div className="fields">
+          {credentials.map(({ field, configured, hint }) => (
+            <div className="fields" key={field}>
               <label>
-                {t.kilo_api_key}
+                {t[field]}
                 <span className="field-status">
-                  {settings.kilo_key_configured ? t.configured : t.missing}
+                  {configured ? t.configured : t.missing}
                 </span>
                 <Input
                   type="password"
                   autoComplete="new-password"
                   maxLength={4096}
-                  disabled={busy || settings.locked.includes('kilo_api_key')}
-                  value={draft.kilo_api_key ?? ''}
+                  disabled={busy || settings.locked.includes(field)}
+                  value={draft[field] ?? ''}
                   onChange={(event) =>
-                    setDraft({ ...draft, kilo_api_key: event.target.value || undefined })
+                    setDraft({ ...draft, [field]: event.target.value || undefined })
                   }
                 />
-                <small>{t.kiloKeyHint}</small>
-                {settings.locked.includes('kilo_api_key') && <small>{t.locked}</small>}
-                {draft.kilo_api_key === '' && <small>{t.kiloKeyRemovalPending}</small>}
+                <small>{hint}</small>
+                {settings.locked.includes(field) && <small>{t.locked}</small>}
+                {draft[field] === '' && <small>{t.keyRemovalPending}</small>}
               </label>
-              {settings.kilo_key_configured && !settings.locked.includes('kilo_api_key') && (
+              {configured && !settings.locked.includes(field) && (
                 <div>
                   <Button
                     type="button"
                     variant="outline"
                     disabled={busy}
                     onClick={() => setDraft({
-                      ...draft, kilo_api_key: draft.kilo_api_key === '' ? undefined : '',
+                      ...draft, [field]: draft[field] === '' ? undefined : '',
                     })}
                   >
-                    {draft.kilo_api_key === '' ? t.cancel : t.kiloRemoveKey}
+                    {draft[field] === '' ? t.cancel : t.removeSavedKey}
                   </Button>
                 </div>
               )}
             </div>
-          )}
+          ))}
           {area === 'services' && (
             <label>
               {t.api_key}
