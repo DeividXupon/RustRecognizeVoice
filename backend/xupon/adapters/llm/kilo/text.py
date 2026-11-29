@@ -2,52 +2,19 @@
 
 import asyncio
 import json
-import os
-import re
 from collections.abc import AsyncGenerator, Sequence
 from contextlib import aclosing
 
 import httpx
 
 from xupon.adapters.llm import sse_data
+from xupon.adapters.llm.kilo import URL, api_key, http_error_key
 from xupon.bootstrap.regional import message, regional
 from xupon.conversation.ports import AnswerError, HistoryItem
 from xupon.conversation.routing.writing import writing_context
 from xupon.storage import configuration
 from xupon.storage.spans import measure
 from xupon.voice_interaction.speech_output.reactions import REACTION_INSTRUCTION
-
-URL = "https://ai-gateway.kilo.ai/api/v1/chat/completions"
-
-
-def api_key() -> str:
-    """Use the process override, a private dashboard key or anonymous access, in that order."""
-    key = os.environ.get("KILO_API_KEY")
-    if not key:
-        try:
-            with configuration.KILO_API_KEY_FILE.open(encoding="utf8") as source:
-                key = source.read(4097)
-        except FileNotFoundError:
-            return ""
-        except (OSError, UnicodeError):
-            raise ValueError(message("kilo.auth")) from None
-    key = key.strip()
-    if not re.fullmatch(r"[!-~]{1,4096}", key):
-        raise ValueError(message("kilo.auth"))
-    return key
-
-
-def http_error(status: int) -> AnswerError:
-    """Translate gateway failures without forwarding provider text or credentials."""
-    code = {
-        400: "config",
-        401: "auth",
-        402: "billing",
-        403: "auth",
-        404: "config",
-        429: "quota",
-    }.get(status, "unavailable")
-    return AnswerError(message(f"kilo.{code}"))
 
 
 class KiloTextWriter:
@@ -126,7 +93,7 @@ class KiloTextWriter:
                     follow_redirects=False,
                 ) as response:
                     if response.status_code != 200:
-                        raise http_error(response.status_code)
+                        raise AnswerError(message(http_error_key(response.status_code)))
                     events = sse_data(
                         response.aiter_bytes(), size_error=invalid, event_error=invalid
                     )
@@ -145,7 +112,13 @@ class KiloTextWriter:
                                     if isinstance(error, dict)
                                     else None
                                 )
-                                raise http_error(code if type(code) is int else 502)
+                                raise AnswerError(
+                                    message(
+                                        http_error_key(
+                                            code if type(code) is int else 502
+                                        )
+                                    )
+                                )
                             self._record_usage(data.get("usage"))
                             choices = data.get("choices")
                             if not isinstance(choices, list):
