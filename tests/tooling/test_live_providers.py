@@ -210,6 +210,78 @@ class LiveProviderTests(unittest.TestCase):
             topic, sequence = client.schedule.call_args.args[:2]
             client.cancel.assert_called_once_with(topic, sequence)
 
+    def test_open_meteo_retries_transient_live_failure_once(self) -> None:
+        """Given a temporary connection failure or a retryable provider status,
+        When the Open-Meteo probe requests a forecast,
+        Then it retries once and validates the successful response.
+        Source: docs/engineering/live-tests.md#network-contracts
+        """
+        import asyncio
+        import httpx
+        from livekit.services import forecast
+        from xupon.features.weather.forecast import WeatherError
+
+        case = next(case for case in CASES if case.key == "weather.open_meteo")
+        request = httpx.Request("GET", "https://api.open-meteo.com/v1/forecast")
+        rate_limit = httpx.HTTPStatusError(
+            "rate limited", request=request, response=httpx.Response(429)
+        )
+        result = {
+            "location": "Lisbon, Portugal",
+            "temperature": 21,
+            "temperature_unit": "°C",
+            "selected_date": "2026-01-01",
+            "updated_at": "2026-01-01T12:00",
+        }
+        for cause in (httpx.ConnectError("connection reset"), rate_limit):
+            with (
+                self.subTest(cause=type(cause)),
+                patch(
+                    "xupon.adapters.weather.open_meteo.forecast.OpenMeteo.forecast"
+                ) as get,
+                patch("asyncio.sleep") as pause,
+            ):
+                error = WeatherError("unavailable")
+                error.__cause__ = cause
+                get.side_effect = [error, result]
+                asyncio.run(forecast(case))
+                self.assertEqual(get.await_count, 2)
+                pause.assert_awaited_once()
+
+    def test_open_meteo_surfaces_unresolved_live_failure(self) -> None:
+        """Given a persistent connection failure or a non-retryable bad request,
+        When the Open-Meteo probe requests a forecast,
+        Then the error remains visible and calls stay within the allowed attempt count.
+        Source: docs/engineering/live-tests.md#network-contracts
+        """
+        import asyncio
+        import httpx
+        from livekit.services import forecast
+        from xupon.features.weather.forecast import WeatherError
+
+        case = next(case for case in CASES if case.key == "weather.open_meteo")
+        request = httpx.Request("GET", "https://api.open-meteo.com/v1/forecast")
+        bad_request = httpx.HTTPStatusError(
+            "bad request", request=request, response=httpx.Response(400)
+        )
+        for cause, attempts in (
+            (httpx.ConnectError("connection reset"), 2),
+            (bad_request, 1),
+        ):
+            with (
+                self.subTest(cause=type(cause)),
+                patch(
+                    "xupon.adapters.weather.open_meteo.forecast.OpenMeteo.forecast"
+                ) as get,
+                patch("asyncio.sleep"),
+            ):
+                error = WeatherError("unavailable")
+                error.__cause__ = cause
+                get.side_effect = error
+                with self.assertRaises(WeatherError):
+                    asyncio.run(forecast(case))
+                self.assertEqual(get.await_count, attempts)
+
     def test_worker_refuses_checkout_environment(self) -> None:
         """Given a contributor's regular checkout and environment,
         When the private worker is invoked directly,

@@ -27,7 +27,9 @@ The full command attempts every hosted network case once and returns failure if 
 | `holidays.brasilapi` | One holiday list for 2024 containing Christmas | Public |
 | `notifications.ntfy` | Schedule one synthetic message five minutes ahead and cancel its unique sequence, including after a failed acknowledgement | `XUPON_LIVE_NTFY_TOPIC` on ntfy.sh, starting with `xupon-live-` plus 8–64 letters, digits, underscores or hyphens |
 
-Use a dedicated ntfy topic without household subscribers. If cancellation fails after remote acceptance, the synthetic message can arrive. Speech uploads use only the repository's synthetic PCM. Paid services may charge for these requests. Configure budgets or quotas with the providers. Neither the runner nor the CI matrix retries failed cases.
+Use a dedicated ntfy topic without household subscribers. If cancellation fails after remote acceptance, the synthetic message can arrive. Speech uploads use only the repository's synthetic PCM. Paid services may charge for these requests. Configure budgets or quotas with the providers.
+
+The read-only Open-Meteo probe retries once after three seconds on a network error, timeout, rate limit or transient server error. A failed retry or invalid forecast fails the check. All other network probes make one attempt.
 
 The deterministic offline tests still cover malformed replies, timeouts, cancellation, duplicate actions and simulated devices. Real API assertions check observable meaning and format. Model wording and current weather can vary. [Offline test selection](testing.md)
 

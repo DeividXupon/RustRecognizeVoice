@@ -1,5 +1,6 @@
 """Check observable service behavior through the same adapters as the assistant."""
 
+import asyncio
 import math
 import os
 import re
@@ -104,11 +105,35 @@ async def forecast(case: Probe) -> None:
     Then the normalized record identifies Lisbon and supplies a dated finite temperature.
     Source: docs/guides/features.md#weather-and-web-research
     """
-    from xupon.adapters.weather.open_meteo.forecast import OpenMeteo
+    import httpx
 
-    data = await OpenMeteo().forecast(
-        {"local": "Lisbon", "pais": "PT", "dias_a_frente": 0}
-    )
+    from xupon.adapters.weather.open_meteo.forecast import OpenMeteo
+    from xupon.features.weather.forecast import WeatherError
+
+    provider = OpenMeteo()
+    arguments: dict[str, object] = {"local": "Lisbon", "pais": "PT", "dias_a_frente": 0}
+    try:
+        data = await provider.forecast(arguments)
+    except WeatherError as error:
+        cause = error.__cause__
+        status = (
+            cause.response.status_code
+            if isinstance(cause, httpx.HTTPStatusError)
+            else None
+        )
+        if status not in (429, 500, 502, 503, 504) and not isinstance(
+            cause,
+            (
+                TimeoutError,
+                httpx.TimeoutException,
+                httpx.NetworkError,
+                httpx.RemoteProtocolError,
+            ),
+        ):
+            raise
+        # Both requests are read-only. Give the public endpoint time to recover.
+        await asyncio.sleep(3)
+        data = await provider.forecast(arguments)
     temp = data.get("temperature")
     require(
         "lisbo" in str(data["location"]).casefold()
