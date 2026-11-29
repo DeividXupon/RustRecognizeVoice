@@ -68,7 +68,19 @@ class RoutedIdentityTests(PeopleWorkflowFixture):
             any(isinstance(e, dict) and e.get("phase") == "done" for e in records)
         )
         self.assertNotIn(TEST_SECRET, str(self.router.inputs))
-        self.assertEqual([c for _, c in self.router.inputs], [(), ()])
+        self.assertEqual(
+            [c for _, c in self.router.inputs],
+            [
+                (),
+                (
+                    {
+                        "path": "tools.people",
+                        "outcome": "pending",
+                        "missing": "speaker identity",
+                    },
+                ),
+            ],
+        )
 
     async def test_new_speaker_never_receives_another_speakers_calendar_reference(
         self,

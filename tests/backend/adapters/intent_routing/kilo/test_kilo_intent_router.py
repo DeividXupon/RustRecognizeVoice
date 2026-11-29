@@ -12,10 +12,12 @@ from xupon.bootstrap.providers import ProviderSettings, ReplyOptions
 from xupon.bootstrap.routed_replies import kilo_writer, routed_replies
 from xupon.conversation.routing.catalogue import tools_for
 from xupon.conversation.routing.contracts import (
+    SUMMARY_FIELD,
     Clarification,
     RouteStep,
     RouterUnavailable,
     RoutingError,
+    TopicNote,
 )
 
 KIMI = "moonshotai/kimi-k2.6"
@@ -38,6 +40,54 @@ def function(name: str, arguments: str) -> dict[str, object]:
 
 
 class KiloIntentTests(unittest.IsolatedAsyncioTestCase):
+    async def test_kimi_preserves_local_session_context_and_topic_updates(self) -> None:
+        """Given four eligible recent records and a summary attached to a Kimi retry,
+        When the router receives the follow-up classification,
+        Then the summary stays separate and the route can add a topic detail.
+
+        Source: docs/engineering/intent-routing.md#follow-a-request
+        """
+        text = "E o Quarteto Fantástico?"
+        records = [
+            {"path": "conversation.answer", "entities": [name]}
+            for name in ("LEGO", "Marvel", "Stan Lee", "LEGO Marvel")
+        ]
+        summary = "- LEGO Marvel: Asked about playable characters"
+        topic = TopicNote("LEGO Marvel", "Asked about the Fantastic Four")
+
+        def respond(request: httpx.Request) -> httpx.Response:
+            """Require the current utterance and bounded continuation evidence."""
+            body = json.loads(request.content)
+            evidence = json.loads(body["messages"][1]["content"])
+            self.assertEqual(evidence["utterance"], text)
+            self.assertEqual(evidence["recent_records"], records)
+            self.assertEqual(evidence[SUMMARY_FIELD], summary)
+            return completion(
+                "stop",
+                content=json.dumps(
+                    {
+                        "steps": [
+                            {
+                                "path": "conversation.answer",
+                                "text": text,
+                                "topic": {
+                                    "subject": topic.subject,
+                                    "detail": topic.detail,
+                                },
+                            }
+                        ]
+                    }
+                ),
+            )
+
+        router = KiloIntentRouter(KIMI, "pt-BR", httpx.MockTransport(respond))
+        self.addAsyncCleanup(router.aclose)
+        with patch.dict("os.environ", {"KILO_API_KEY": "fixture"}, clear=True):
+            steps = await router.classify(
+                text, [], [*records, {SUMMARY_FIELD: summary}]
+            )
+        self.assertEqual(steps, (RouteStep("conversation.answer", text, topic=topic),))
+
     async def test_kimi_routes_and_writes_without_a_google_project_or_token(
         self,
     ) -> None:

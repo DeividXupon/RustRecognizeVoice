@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client'
 import { currentPage, Navigation } from './navigation'
 import { Overview } from './overview'
 import { Agenda, ConversationView, People } from './household'
+import { Sessions } from './sessions'
 import { Timeline, TurnView } from './timeline'
 import { Main } from './ui/main'
 import { Card, CardContent } from './ui/card'
@@ -91,6 +92,7 @@ function App() {
         {overview && <Overview live={live} t={t} zone={zone} />}
         {page === 'timeline' && (turnId ? <TurnView id={turnId} t={t} zone={zone} /> : <Timeline t={t} zone={zone} />)}
         {page === 'conversation' && <ConversationView live={live} t={t} zone={zone} />}
+        {page === 'sessions' && <Sessions t={t} zone={zone} />}
         {page === 'agenda' && <Agenda t={t} zone={zone} />}
         {page === 'people' && <People t={t} zone={zone} />}
         {setup && (failed || !settings ? (

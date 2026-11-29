@@ -1,2 +1,3 @@
 [suites]
 "tests/backend/storage/test_installation.py" = "backend/xupon/storage"
+"tests/backend/storage/test_sessions.py" = "backend/xupon/storage/session_history.py"

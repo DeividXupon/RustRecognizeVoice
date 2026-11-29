@@ -10,14 +10,14 @@ class MemoryTests(unittest.TestCase):
         self.memory = ConversationMemory(clock=lambda: self.clock[0])
         self.addCleanup(self.memory.close)
 
-    def test_first_question_starts_sixty_minutes_and_empty_text_never_starts_it(
+    def test_first_question_starts_fifteen_minutes_and_empty_text_never_starts_it(
         self,
     ) -> None:
         """Given a conversation with a controlled clock,
         When the first nonempty question arrives,
-        Then a sixty-minute context starts and empty input alone creates none.
+        Then a fifteen-minute context starts and empty input alone creates none.
 
-        Source: https://github.com/DeividXupon/RustRecognizeVoice/blob/5d88fa0ba9d681c17b6924c17508cea378e36016/tests/backend/test_conversation_memory.py#L19-L30
+        Source: docs/engineering/voice-interaction.md#response-interruption-and-memory
         """
         self.assertEqual(self.memory.remaining_seconds, 0)
         self.assertEqual(self.memory.session_id, "")
@@ -27,35 +27,32 @@ class MemoryTests(unittest.TestCase):
         self.assertEqual(self.memory.records, [])
         token, history = self.memory.begin("  Qual é a capital?  ")
         self.assertEqual(history, [])
-        self.assertEqual(self.memory.remaining_seconds, 3600)
-        self.assertEqual(self.memory.expires_at, 4600)
+        self.assertEqual(self.memory.remaining_seconds, 15 * 60)
+        self.assertEqual(self.memory.expires_at, 1000 + 15 * 60)
         self.assertEqual(
             self.memory.records,
             [dict(id=token, question="Qual é a capital?", answer="")],
         )
 
-    def test_renewal_at_minute_57_expires_at_minute_77_and_never_shortens_existing_deadline(
+    def test_each_accepted_question_renews_fifteen_minutes_from_that_turn(
         self,
     ) -> None:
         """Given a conversation with a controlled clock,
-        When another question arrives at minute 57,
-        Then expiry moves to minute 77 and never shortens an existing deadline.
+        When questions arrive at minutes 1 and 15,
+        Then the same session moves its deadlines to minutes 16 and 30.
 
-        Source: https://github.com/DeividXupon/RustRecognizeVoice/blob/5d88fa0ba9d681c17b6924c17508cea378e36016/tests/backend/test_conversation_memory.py#L32-L45
+        Source: docs/engineering/voice-interaction.md#response-interruption-and-memory
         """
         self.memory.begin("Primeira pergunta")
         session_id = self.memory.session_id
         self.clock[0] += 60
         self.memory.begin("Pergunta no minuto um")
-        self.assertEqual(self.memory.expires_at, 1000 + 60 * 60)
-        self.clock[0] = 1000 + 57 * 60
-        self.memory.begin("Pergunta no minuto 57")
-        self.assertEqual(self.memory.expires_at, 1000 + 77 * 60)
-        self.assertEqual(self.memory.remaining_seconds, 20 * 60)
+        self.assertEqual(self.memory.expires_at, 1000 + 16 * 60)
+        self.clock[0] = 1000 + 15 * 60
+        self.memory.begin("Pergunta no minuto 15")
+        self.assertEqual(self.memory.expires_at, 1000 + 30 * 60)
+        self.assertEqual(self.memory.remaining_seconds, 15 * 60)
         self.assertEqual(self.memory.session_id, session_id)
-        self.clock[0] = 1000 + 76 * 60
-        self.memory.begin("Pergunta no minuto 76")
-        self.assertEqual(self.memory.expires_at, 1000 + 96 * 60)
 
     def test_exact_expiration_starts_new_session_and_drops_old_tokens(self) -> None:
         """Given a conversation with a controlled clock,
@@ -67,12 +64,12 @@ class MemoryTests(unittest.TestCase):
         old, _ = self.memory.begin("Antiga")
         self.memory.update(old, "Resposta antiga")
         session_id = self.memory.session_id
-        self.clock[0] += 3600
+        self.clock[0] += 15 * 60
         new, history = self.memory.begin("Nova")
         self.assertEqual(history, [])
         self.assertNotEqual(self.memory.session_id, session_id)
         self.assertNotEqual(old, new)
-        self.assertEqual(self.memory.remaining_seconds, 3600)
+        self.assertEqual(self.memory.remaining_seconds, 15 * 60)
         self.assertFalse(self.memory.update(old, "Resposta atrasada"))
         self.assertEqual(len(self.memory.records), 1)
 
@@ -87,7 +84,7 @@ class MemoryTests(unittest.TestCase):
         """
         token, _ = self.memory.begin("Pergunta")
         deadline = self.memory.expires_at
-        self.clock[0] += 3590
+        self.clock[0] += 15 * 60 - 10
         self.assertTrue(self.memory.update(token, "Resposta"))
         self.assertEqual(self.memory.expires_at, deadline)
         self.assertEqual(self.memory.remaining_seconds, 10)

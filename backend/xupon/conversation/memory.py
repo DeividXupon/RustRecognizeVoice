@@ -28,6 +28,7 @@ from xupon.storage.context import finite as _number
 from xupon.storage.database import Database, current
 
 CLOSE_TIMEOUT_S = 1.0
+DEFAULT_CONTEXT_MINUTES = 15
 
 
 def from_config(
@@ -37,8 +38,8 @@ def from_config(
     if not isinstance(config, dict):
         raise ValueError(localized("memory.check_the_conversation_context_settings"))
     path = config.get("conversation_file", "data/conversation.json")
-    initial = config.get("conversation_initial_minutes", 60)
-    extension = config.get("conversation_extension_minutes", 20)
+    initial = config.get("conversation_initial_minutes", DEFAULT_CONTEXT_MINUTES)
+    extension = config.get("conversation_extension_minutes", DEFAULT_CONTEXT_MINUTES)
     if (
         path is not None
         and (not isinstance(path, str) or not path.strip())
@@ -64,8 +65,8 @@ class ConversationMemory:
         self,
         path: str | Path | None = None,
         clock: Callable[[], float] = time.time,
-        initial_seconds: float = 3600,
-        extension_seconds: float = 1200,
+        initial_seconds: float = DEFAULT_CONTEXT_MINUTES * 60,
+        extension_seconds: float = DEFAULT_CONTEXT_MINUTES * 60,
         *,
         database: Database | None = None,
     ) -> None:

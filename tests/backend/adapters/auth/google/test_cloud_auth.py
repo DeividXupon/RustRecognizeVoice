@@ -2,6 +2,10 @@
 
 import asyncio
 from datetime import datetime, timezone
+import json
+import os
+from pathlib import Path
+from tempfile import TemporaryDirectory
 import threading
 import time
 import unittest
@@ -16,43 +20,72 @@ from xupon.adapters.auth.google.credentials import (
 
 
 class AuthTests(unittest.TestCase):
-    @patch.dict("os.environ", {}, clear=True)
-    @patch("xupon.adapters.auth.google.credentials.google.auth.default")
-    @patch("xupon.adapters.auth.google.credentials.Path.is_file", return_value=False)
-    @patch(
-        "xupon.adapters.auth.google.credentials.Path.read_text",
-        return_value="6.6.87.2-microsoft-standard-WSL2",
-    )
-    def test_wsl_without_local_adc_does_not_probe_gce_metadata(
-        self, _read: Mock, _exists: Mock, loader: Mock
-    ) -> None:
-        """Given a Google credential resolver,
-        When WSL has no local application credentials,
-        Then the resolver avoids probing compute metadata.
+    def test_uses_installation_adc_and_ignores_cloud_sdk_profile(self) -> None:
+        """Given a Cloud SDK profile and credentials saved by the dashboard,
+        When the worker resolves ADC without an explicit override,
+        Then it loads the installation file and fails if only the SDK profile exists.
 
-        Source: https://github.com/DeividXupon/RustRecognizeVoice/blob/5d88fa0ba9d681c17b6924c17508cea378e36016/tests/backend/test_cloud_auth.py#L18-L21
+        Source: docs/engineering/frontend-worker.md#local-web-dashboard
         """
-        with self.assertRaises(DefaultCredentialsError):
-            _load_adc(scopes=["scope"])
-        loader.assert_not_called()
+        with TemporaryDirectory() as directory:
+            root = Path(directory)
+            sdk = root / "sdk"
+            local = root / "data/dashboard/google/application_default_credentials.json"
+            sdk.mkdir()
+            local.parent.mkdir(parents=True)
+            for path, marker in (
+                (sdk / local.name, "sdk-fixture"),
+                (local, "installation-fixture"),
+            ):
+                path.write_text(
+                    json.dumps(
+                        {
+                            "type": "authorized_user",
+                            "client_id": marker,
+                            "client_secret": "synthetic",
+                            "refresh_token": "synthetic",
+                        }
+                    ),
+                    encoding="utf-8",
+                )
+            with patch.dict(
+                os.environ,
+                {"XUPON_ROOT": str(root), "CLOUDSDK_CONFIG": str(sdk)},
+                clear=True,
+            ):
+                credentials, _ = _load_adc(scopes=["scope"])
+                self.assertEqual(credentials.client_id, "installation-fixture")
+                with patch.dict(
+                    os.environ,
+                    {"GOOGLE_APPLICATION_CREDENTIALS": str(sdk / local.name)},
+                ):
+                    credentials, _ = _load_adc(scopes=["scope"])
+                    self.assertEqual(credentials.client_id, "sdk-fixture")
+                local.unlink()
+                with self.assertRaises(DefaultCredentialsError):
+                    _load_adc(scopes=["scope"])
 
-    def create(self, **kwargs):
-        kwargs.setdefault(
-            "adc_loader", Mock(side_effect=DefaultCredentialsError("not configured"))
-        )
-        auth = GoogleAuth(**kwargs)
+    def create(self, loader: Mock) -> GoogleAuth:
+        """Create a credential cache with a synthetic loader and register its cleanup."""
+        auth = GoogleAuth(adc_loader=loader)
         self.addCleanup(auth.close)
         return auth
 
-    def test_existing_cli_login_is_cached_with_expiry_across_threads(self) -> None:
+    def test_adc_token_is_cached_with_expiry_across_threads(self) -> None:
         """Given a Google credential resolver,
-        When several threads use an existing CLI login,
+        When several threads use the installation's application credentials,
         Then they share the token until refresh is due.
 
-        Source: https://github.com/DeividXupon/RustRecognizeVoice/blob/5d88fa0ba9d681c17b6924c17508cea378e36016/tests/backend/test_cloud_auth.py#L29-L40
+        Source: docs/guides/providers.md#connect-gemini-on-google-cloud
         """
-        loader = Mock(return_value=("private-token", time.time() + 3600))
-        auth = self.create(cli_loader=loader)
+        credentials = Mock(
+            token="private-token",
+            expiry=datetime.fromtimestamp(time.time() + 3600, timezone.utc).replace(
+                tzinfo=None
+            ),
+        )
+        loader = Mock(return_value=(credentials, None))
+        auth = self.create(loader)
         outputs = []
         threads = [
             threading.Thread(target=lambda: outputs.append(auth.access_token()))
@@ -63,10 +96,10 @@ class AuthTests(unittest.TestCase):
         for thread in threads:
             thread.join(1)
         self.assertEqual(outputs, ["private-token"] * 10)
-        self.assertEqual(auth.source, "gcloud")
         loader.assert_called_once()
+        credentials.refresh.assert_called_once()
 
-    def test_adc_is_preferred_and_failure_does_not_switch_identity(self) -> None:
+    def test_adc_refresh_failure_does_not_expose_credentials(self) -> None:
         """Given a Google credential resolver,
         When explicit application credentials fail,
         Then authentication fails under the selected identity.
@@ -77,27 +110,16 @@ class AuthTests(unittest.TestCase):
             token="adc-token",
             expiry=datetime.fromtimestamp(time.time() + 3600, timezone.utc),
         )
-        loader = Mock()
-        auth = self.create(
-            adc_loader=Mock(return_value=(credentials, "project")), cli_loader=loader
-        )
+        auth = self.create(Mock(return_value=(credentials, "project")))
         self.assertEqual(auth.access_token(), "adc-token")
         credentials.refresh.assert_called_once()
-        self.assertEqual(auth.source, "adc")
-        loader.assert_not_called()
-        bad = self.create(
-            adc_loader=Mock(
-                return_value=(
-                    Mock(refresh=Mock(side_effect=RuntimeError("private-token"))),
-                    "p",
-                )
-            ),
-            cli_loader=loader,
-        )
+        failing = Mock(refresh=Mock(side_effect=RuntimeError("private-token")))
+        loader = Mock(return_value=(failing, "p"))
+        bad = self.create(loader)
         with self.assertRaises(CloudAuthError) as error:
             bad.access_token()
         self.assertNotIn("private-token", str(error.exception))
-        loader.assert_not_called()
+        loader.assert_called_once()
 
     def test_valid_cached_token_is_not_blocked_by_background_refresh(self) -> None:
         """Given a Google credential resolver,
@@ -109,16 +131,24 @@ class AuthTests(unittest.TestCase):
         refreshing, release = threading.Event(), threading.Event()
         calls = 0
 
-        def load():
+        def refresh(_request):
             nonlocal calls
             calls += 1
             if calls == 1:
-                return "current-token", time.time() + 30
-            refreshing.set()
-            release.wait(2)
-            return "new-token", time.time() + 3600
+                credentials.token = "current-token"
+                credentials.expiry = datetime.fromtimestamp(
+                    time.time() + 30, timezone.utc
+                )
+            else:
+                refreshing.set()
+                release.wait(2)
+                credentials.token = "new-token"
+                credentials.expiry = datetime.fromtimestamp(
+                    time.time() + 3600, timezone.utc
+                )
 
-        auth = self.create(cli_loader=load)
+        credentials = Mock(refresh=refresh)
+        auth = self.create(Mock(return_value=(credentials, None)))
         try:
             self.assertEqual(auth.access_token(), "current-token")
             self.assertTrue(refreshing.wait(1))
@@ -141,7 +171,10 @@ class AuthTests(unittest.TestCase):
             ("private token", time.time() + 3600),
             ("secret", time.time() - 1),
         ):
-            auth = self.create(cli_loader=lambda: (value, expiry))
+            credentials = Mock(
+                token=value, expiry=datetime.fromtimestamp(expiry, timezone.utc)
+            )
+            auth = self.create(Mock(return_value=(credentials, None)))
             with self.assertRaises(CloudAuthError) as error:
                 auth.access_token()
             self.assertNotIn(value, str(error.exception))
@@ -199,13 +232,21 @@ class AsyncAuthTests(unittest.IsolatedAsyncioTestCase):
         """
         started, release = threading.Event(), threading.Event()
 
-        def load():
+        def refresh(_request):
             started.set()
             release.wait(2)
-            return "cached-token", time.time() + 3600
 
         auth = GoogleAuth(
-            adc_loader=Mock(side_effect=DefaultCredentialsError()), cli_loader=load
+            adc_loader=Mock(
+                return_value=(
+                    Mock(
+                        refresh=refresh,
+                        token="cached-token",
+                        expiry=datetime.fromtimestamp(time.time() + 3600, timezone.utc),
+                    ),
+                    None,
+                )
+            )
         )
         try:
             task = asyncio.create_task(auth.token())

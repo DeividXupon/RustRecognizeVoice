@@ -39,15 +39,11 @@ Piper uses the voice selected by `--model` and needs no ElevenLabs key for synth
 
 1. Choose a Google Cloud project with billing and Vertex AI enabled (`aiplatform.googleapis.com`). Grant the account inference access to both the routing and writing models. [Vertex AI authentication](https://cloud.google.com/vertex-ai/generative-ai/docs/start/gcp-auth)
 2. Set `GOOGLE_CLOUD_PROJECT` in the launcher's environment or enter the project ID under **Google account** in the dashboard. You can select another project for a single run with `--cloud-project PROJECT_ID`. [Cloud configuration template](../../config/cloud.example.json)
-3. For local development, install the Google Cloud CLI and run the command below with the account that has access. Xupon's Gemini client prefers Application Default Credentials (ADC) and can use an existing `gcloud auth login` session when ADC is unavailable. [Set up ADC](https://cloud.google.com/docs/authentication/provide-credentials-adc)
-
-```sh
-gcloud auth application-default login
-```
+3. Install the Google Cloud CLI and make `gcloud` available on `PATH` for dashboard authorization. In **Google account**, choose **Connect Google account**, authorize with the account that has access and paste the code. Xupon saves the ADC file in `data/dashboard/google/` within the installation and refreshes tokens from that file during use. Automated deployments can explicitly select another ADC file with `GOOGLE_APPLICATION_CREDENTIALS`. [Dashboard settings](../reference/configuration.md#configure-from-a-phone-or-computer)
 
 Run `bash scripts/run.sh --no-voice` and ask a question to test routing and writing before enabling synthesis. A standalone question normally needs a classification and a written answer. A tool request also needs branch-specific function selection, and an ambiguous follow-up may need a second classification. The calendar speaks its stored outcome directly. [Routing architecture](../architecture.md#intent-routing)
 
-To select **Google Speech** for transcription, enable the Cloud Speech-to-Text API (`speech.googleapis.com`) and set `XUPON_STT_PROVIDER=google`. The legacy Google Speech adapter uses the CLI login from `gcloud auth login`. Google transcription and ElevenLabs synthesis can be selected independently. [Provider settings](../reference/configuration.md)
+To select **Google Speech** for transcription, enable the Cloud Speech-to-Text API (`speech.googleapis.com`) and set `XUPON_STT_PROVIDER=google`. Both modes use the same Google credentials as Gemini. Google transcription and ElevenLabs synthesis can be selected independently. [Provider settings](../reference/configuration.md)
 
 ## Connect Kilo Gateway
 
@@ -73,8 +69,8 @@ If the first page contains one to nine usable sources, Xupon requests a second p
 {
   "enabled": true,
   "engines": ["ddgs", "searxng"],
-  "searxng_url": "http://127.0.0.1:8080"
+  "searxng_url": ""
 }
 ```
 
-DDGS is installed with the worker dependencies. For SearXNG, run an instance with JSON enabled in `search.formats` and set `searxng_url` to its base URL. The base URL defaults to `http://127.0.0.1:8080`. Neither adapter requires a paid search API key. The reply model still receives the excerpts as input. [DDGS library](https://pypi.org/project/ddgs/) · [SearXNG installation](https://docs.searxng.org/admin/installation.html) · [SearXNG search formats](https://docs.searxng.org/admin/settings/settings_search.html)
+Setup installs DDGS and a pinned copy of SearXNG with its own Python environment. A blank SearXNG address uses the managed dependency. Xupon starts a subprocess when it needs that engine, sends the query over a local pipe and closes the subprocess when the lookup ends. The managed process contacts public search engines and has no listening port. The former default address `http://127.0.0.1:8080` also selects managed mode. Other addresses select an external instance with JSON search enabled. Direct search requires internet access. The reply model receives the selected excerpts. [Dependency setup](../../scripts/setup-searxng.py) · [SearXNG source and AGPL license](https://github.com/searxng/searxng/tree/d96f0ec9bbb8555bd379334a4adcbd1dc06575d5) · [SearXNG search API](https://docs.searxng.org/dev/search_api.html)

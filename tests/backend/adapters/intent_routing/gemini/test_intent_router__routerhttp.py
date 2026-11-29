@@ -9,10 +9,12 @@ from xupon.adapters.intent_routing.gemini.client import VertexClient
 from xupon.adapters.intent_routing.gemini.router import GeminiIntentRouter
 from xupon.conversation.routing.catalogue import tools_for
 from xupon.conversation.routing.contracts import (
+    SUMMARY_FIELD,
     Clarification,
     RouteStep,
     RouterUnavailable,
     RoutingError,
+    TopicNote,
 )
 from xupon.adapters.auth.google.credentials import CloudAuthError
 from xupon.bootstrap.regional import message
@@ -98,35 +100,63 @@ class RouterHTTPTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(values, {"utterance": text, "speech_language": "pt-BR"})
         self.assertNotIn("research.web", json.dumps(request["generationConfig"]))
 
-    async def test_context_pass_sends_only_last_two_structured_records(self) -> None:
+    async def test_context_pass_sends_up_to_four_records_and_an_optional_summary(
+        self,
+    ) -> None:
         """Given the isolated intent model and a controlled transport,
-        When classification requires context,
-        Then only the last two structured records are sent.
+        When classification uses recent records and then retries with the session summary,
+        Then both calls contain four records and only the retry carries the summary.
 
-        Source: https://github.com/DeividXupon/RustRecognizeVoice/blob/5d88fa0ba9d681c17b6924c17508cea378e36016/tests/backend/test_intent_router.py#L84-L93
+        Source: docs/engineering/intent-routing.md#follow-a-request
         """
         text = "E a de amanhã?"
         self.responses.extend(
             [
-                decision({"path": "needs_context", "text": text}),
-                decision({"path": "tools.weather", "text": text}),
+                decision(
+                    {"path": "needs_context", "text": text, "topic": "unexpected text"}
+                ),
+                decision(
+                    {
+                        "path": "tools.weather",
+                        "text": text,
+                        "topic": {
+                            "subject": "Paris",
+                            "detail": "Forecast for tomorrow",
+                        },
+                    }
+                ),
             ]
-        )
-        self.assertEqual(
-            (await self.router.classify(text, ["tools.weather"]))[0].path,
-            "needs_context",
         )
         records = [
             {"path": "old"},
+            {"path": "conversation.answer"},
+            {"path": "tools.weather", "entities": {"local": "Lyon"}},
             {"path": "tools.weather", "entities": {"local": "Paris"}},
             {"path": "tools.weather", "outcome": "completed"},
         ]
         self.assertEqual(
             (await self.router.classify(text, ["tools.weather"], records))[0].path,
-            "tools.weather",
+            "needs_context",
         )
-        values = json.loads(self.requests[-1]["contents"][0]["parts"][0]["text"])
-        self.assertEqual(values["recent_records"], records[-2:])
+        summary = "- Paris: Asked about the weather today"
+        self.assertEqual(
+            (
+                await self.router.classify(
+                    text, ["tools.weather"], [*records, {SUMMARY_FIELD: summary}]
+                )
+            )[0],
+            RouteStep(
+                "tools.weather", text, topic=TopicNote("Paris", "Forecast for tomorrow")
+            ),
+        )
+        first, retry = [
+            json.loads(request["contents"][0]["parts"][0]["text"])
+            for request in self.requests
+        ]
+        self.assertEqual(first["recent_records"], records[-4:])
+        self.assertNotIn(SUMMARY_FIELD, first)
+        self.assertEqual(retry["recent_records"], records[-4:])
+        self.assertEqual(retry[SUMMARY_FIELD], summary)
 
     async def test_pending_resume_requires_matching_structured_evidence(self) -> None:
         """Given the isolated intent model and a controlled transport,

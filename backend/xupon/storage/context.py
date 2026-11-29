@@ -9,6 +9,7 @@ from typing import NamedTuple, TypedDict, TypeGuard
 
 from xupon.features.research.citations import public_url
 from xupon.storage.database import Database
+from xupon.storage.session_history import track
 
 SCHEMA_VERSION = 1
 SESSION_ID = re.compile(r"[0-9a-f]{32}")
@@ -163,7 +164,15 @@ def save(
         snapshot["started_at"],
         snapshot["expires_at"],
     )
-    if not session or started is None or expires is None or expires <= now:
+    active = (
+        bool(session) and started is not None and expires is not None and expires > now
+    )
+    conn.execute(
+        """UPDATE session_history SET ended_at=MAX(started_at,MIN(expires_at,?))
+        WHERE ended_at IS NULL AND id IN (SELECT id FROM conversation_sessions WHERE id<>?)""",
+        (now, session if active else ""),
+    )
+    if not active or started is None or expires is None:
         conn.execute("DELETE FROM conversation_sessions")
         return
     conn.execute("DELETE FROM conversation_sessions WHERE id<>?", (session,))
@@ -172,6 +181,7 @@ def save(
         ON CONFLICT(id) DO UPDATE SET expires_at=excluded.expires_at""",
         (session, started, expires),
     )
+    track(conn, session, started, expires, len(snapshot["records"]))
     for position, row in enumerate(snapshot["records"]):
         ident = row["id"]
         ref = refs.get(ident)

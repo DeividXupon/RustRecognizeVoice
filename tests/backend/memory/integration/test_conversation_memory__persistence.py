@@ -35,7 +35,7 @@ class PersistenceTests(unittest.TestCase):
         original = self.memory()
         token, _ = original.begin("Como me chamo?")
         original.update(token, "Você é Alex.")
-        self.clock[0] += 57 * 60
+        self.clock[0] += 14 * 60
         original.begin("Pergunta ainda sem resposta")
         session_id, deadline = original.session_id, original.expires_at
         original.close()
@@ -45,7 +45,7 @@ class PersistenceTests(unittest.TestCase):
         restored = self.memory()
         self.assertEqual(restored.session_id, session_id)
         self.assertEqual(restored.expires_at, deadline)
-        self.assertEqual(restored.remaining_seconds, 19 * 60)
+        self.assertEqual(restored.remaining_seconds, 14 * 60)
         _, history = restored.begin("Continuação depois de reiniciar")
         self.assertEqual(
             history,
@@ -66,7 +66,7 @@ class PersistenceTests(unittest.TestCase):
         original = self.memory()
         original.begin("Pergunta antiga")
         original.close()
-        self.clock[0] += 3600
+        self.clock[0] += 15 * 60
         restored = self.memory()
         self.assertEqual(restored.records, [])
         self.assertEqual(restored.session_id, "")
@@ -251,7 +251,10 @@ class PersistenceTests(unittest.TestCase):
         memory.begin("Pergunta")
         self.assertEqual(memory.path, self.path)
         self.assertEqual(memory.remaining_seconds, 3600)
-        self.clock[0] += 57 * 60
+        self.clock[0] += 60
+        memory.begin("Ainda há tempo")
+        self.assertEqual(memory.remaining_seconds, 59 * 60)
+        self.clock[0] += 56 * 60
         memory.begin("Outra pergunta")
         self.assertEqual(memory.remaining_seconds, 1200)
 

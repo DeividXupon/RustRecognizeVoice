@@ -1,6 +1,7 @@
 """Exercise the production router and writer wire formats together without external effects."""
 
 import asyncio
+from collections import deque
 from contextlib import aclosing
 from datetime import date
 import json
@@ -16,6 +17,7 @@ from xupon.bootstrap.routed_replies import WriterBinding, routed_replies
 from xupon.conversation.ports import AnswerError
 from xupon.conversation.routing.batch import BatchRoutedAnswers
 from xupon.conversation.routing.catalogue import ROUTE_DESCRIPTIONS, tools_for
+from xupon.conversation.routing.contracts import SUMMARY_FIELD
 from xupon.conversation.routing.coordinator import RouteCoordinator
 from xupon.conversation.routing.replies import RoutedAnswers
 from xupon.conversation.tools import ToolServices
@@ -32,6 +34,7 @@ class Fixture:
         self.writer_function = False
         self.calls = []
         self.research_args = research_args
+        self.route_steps = deque()
         self.search = AsyncMock(return_value={"text": "Public evidence", "sources": []})
         auth = Mock(token=AsyncMock(return_value="synthetic"))
         router = GeminiIntentRouter(
@@ -64,6 +67,8 @@ class Fixture:
                     "args": {"local": "Paris", "dias_a_frente": 0},
                 }
             }
+        elif self.route_steps:
+            response = {"text": json.dumps({"steps": [self.route_steps.popleft()]})}
         else:
             if self.research_args:
                 path = "research.web"
@@ -99,6 +104,65 @@ class Fixture:
 
 
 class RoutedReplyTests(unittest.IsolatedAsyncioTestCase):
+    async def test_web_followup_prepares_a_query_with_the_session_summary(self) -> None:
+        """Given a public topic from an unidentified conversation outside the recent window,
+        When a follow-up retries with the topic summary,
+        Then the search gets only the prepared query using the recovered public subject.
+
+        Source: docs/engineering/intent-routing.md#web-search-queries
+        """
+        fixture = Fixture({"consulta": "LEGO Marvel playable heroes"})
+        first = "Quais os heróis de LEGO Marvel?"
+        followup = "Ah tá, e tem alguém do Quarteto Fantástico?"
+        fixture.route_steps.append(
+            {
+                "path": "conversation.answer",
+                "text": first,
+                "topic": {
+                    "subject": "LEGO Marvel",
+                    "detail": "Asked about playable heroes",
+                },
+            }
+        )
+        try:
+            await fixture.probe(first, "initial")
+            for index in range(4):
+                text = f"Obrigado {index}"
+                fixture.route_steps.append(
+                    {"path": "conversation.answer", "text": text}
+                )
+                await fixture.probe(text, f"between-{index}")
+            fixture.route_steps.extend(
+                [
+                    {"path": "needs_context", "text": followup},
+                    {"path": "research.web", "text": followup},
+                ]
+            )
+            fixture.research_args = {
+                "consulta": "LEGO Marvel characters",
+                "termos_exatos": ["Quarteto Fantástico"],
+            }
+            self.assertEqual(
+                (await fixture.probe(followup, "followup"))[-1], "Recorded answer."
+            )
+        finally:
+            await fixture.api.aclose()
+            await fixture.http.aclose()
+        first_pass, retry, selection = [
+            json.loads(payload["contents"][0]["parts"][0]["text"])
+            for _, payload in fixture.routing[-3:]
+        ]
+        self.assertEqual(len(first_pass["recent_records"]), 4)
+        self.assertNotIn("LEGO Marvel", json.dumps(first_pass))
+        self.assertEqual(
+            retry[SUMMARY_FIELD], "- LEGO Marvel: Asked about playable heroes"
+        )
+        self.assertEqual(selection[SUMMARY_FIELD], retry[SUMMARY_FIELD])
+        self.assertEqual(
+            fixture.search.call_args.args,
+            ("Quarteto Fantástico LEGO Marvel characters",),
+        )
+
     async def test_web_search_preserves_public_terms_and_resolves_its_local_date(
         self,
     ) -> None:
@@ -276,7 +340,13 @@ class RoutedReplyTests(unittest.IsolatedAsyncioTestCase):
         for path, payload in fixture.routing:
             self.assertIn("distinct-router:", path)
             self.assertNotIn("private history marker", json.dumps(payload))
-            self.assertNotIn("recent_records", json.dumps(payload))
+        social_input = json.loads(
+            fixture.routing[-1][1]["contents"][0]["parts"][0]["text"]
+        )
+        self.assertEqual(
+            social_input["recent_records"][0]["entities"]["local"], "Paris"
+        )
+        self.assertNotIn(SUMMARY_FIELD, social_input)
         leaf = fixture.routing[1][1]["toolConfig"]["functionCallingConfig"][
             "allowedFunctionNames"
         ]

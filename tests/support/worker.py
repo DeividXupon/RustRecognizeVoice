@@ -111,9 +111,9 @@ def worker_environment(mode, **overrides):
             "xupon.adapters.auth.google.project.resolve_project",
             side_effect=AssertionError("Não deveria resolver projeto Google"),
         )
-        gcloud = mocked(
-            "xupon.adapters.stt.google.recognizer.gcloud",
-            side_effect=AssertionError("Não deveria executar gcloud"),
+        google_token = mocked(
+            "xupon.adapters.auth.google.credentials.GoogleAuth.access_token",
+            side_effect=AssertionError("Google authentication must stay disabled"),
         )
         new_speech = mocked(
             "xupon.adapters.stt.elevenlabs.recognizer.ElevenSpeech", return_value=speech
@@ -152,7 +152,7 @@ def worker_environment(mode, **overrides):
             stream_voice=stream_voice,
             legacy_voice=legacy_voice,
             resolve=resolve,
-            gcloud=gcloud,
+            google_token=google_token,
             conversation=conversation,
             research=research,
             research_start=research_start,

@@ -9,6 +9,7 @@ from xupon.bootstrap.regional import message as localized
 from xupon.conversation.tools import Research
 from xupon.features.research.direct import DirectResearch, SearchEngine
 from xupon.features.research.errors import ResearchError
+from xupon.features.research.settings import external_searxng_url
 from xupon.storage.configuration import profile as stored_profile
 
 
@@ -54,12 +55,11 @@ def _search_engines(config: dict[str, object]) -> DirectResearch:
 
             engines.append(DdgsSearch())
         else:
-            from xupon.adapters.research.searxng.client import (
-                DEFAULT_URL,
-                SearxngSearch,
-            )
+            from xupon.adapters.research.searxng.client import SearxngSearch
+            from xupon.adapters.research.searxng.managed import ManagedSearxngSearch
 
-            engines.append(SearxngSearch(config.get("searxng_url", DEFAULT_URL)))
+            url = external_searxng_url(config.get("searxng_url"))
+            engines.append(SearxngSearch(url) if url else ManagedSearxngSearch())
     return DirectResearch(engines)
 
 

@@ -3,13 +3,18 @@
 set -euo pipefail
 source "$(dirname -- "${BASH_SOURCE[0]}")/project-paths.sh"
 xupon_preview=false
+xupon_search_allowed=true
 for xupon_argument in "$@"; do
     case "$xupon_argument" in
         --demo) xupon_preview=true ;;
+        --no-answer|--no-transcription|--list-devices|--help|-h|--version|-V) xupon_search_allowed=false ;;
     esac
 done
 if [[ "$xupon_preview" == false ]]; then
     python3 scripts/setup-config.py
+    if [[ "$xupon_search_allowed" == true ]]; then
+        python3 scripts/setup-searxng.py --if-enabled || echo 'Managed SearXNG could not be installed. Run setup to retry.' >&2
+    fi
 fi
 
 # Optional libraries installed by setup-audio-wsl.sh.

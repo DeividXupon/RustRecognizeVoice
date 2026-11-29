@@ -22,7 +22,7 @@ class ConversationTests(ConversationFixture):
         self.complete_reply("Resposta antiga")
         self.assertFalse(any(e["event"] == "context_reset" for e in self.events))
         old = self.memory.session_id
-        self.clock[0] = 57 * 60
+        self.clock[0] = 14 * 60
         c.wake(c.sequence)
         self.complete_input(
             "Xupon, quero falar de outra coisa. Qual é a capital do Japão?"
@@ -30,14 +30,14 @@ class ConversationTests(ConversationFixture):
         turn = c.runtime.starts[-1]
         self.assertEqual(turn.history, [])
         self.assertNotEqual(turn.conversation_id, old)
-        self.assertEqual(self.memory.remaining_seconds, 3600)
+        self.assertEqual(self.memory.remaining_seconds, 15 * 60)
         c._publish("answer", id=1, phase="done", text="Callback antigo")
         c.poll()
         self.assertEqual(len(c.history), 1)
         self.assertNotIn("antigo", str(c.history))
         status = [e for e in self.events if e["event"] == "context"][-1]
         self.assertEqual(status["session_id"], turn.conversation_id)
-        self.assertEqual(status["remaining_seconds"], 3600)
+        self.assertEqual(status["remaining_seconds"], 15 * 60)
         resets = [e for e in self.events if e["event"] == "context_reset"]
         self.assertEqual(
             resets, [dict(event="context_reset", session_id=turn.conversation_id)]
@@ -81,7 +81,7 @@ class ConversationTests(ConversationFixture):
         self.assertEqual(len(c.runtime.starts[-1].history), 16)
         self.complete_reply()
         session_id = self.memory.session_id
-        self.clock[0] = 3600
+        self.clock[0] = 15 * 60 + 11
         c.poll()
         self.assertFalse(c.history)
         c.wake(c.sequence)
@@ -92,16 +92,16 @@ class ConversationTests(ConversationFixture):
         self.assertNotEqual(
             c.runtime.starts[-1].conversation_id, c.runtime.starts[-2].conversation_id
         )
-        self.assertEqual(self.memory.expires_at, 7200)
+        self.assertEqual(self.memory.expires_at, 30 * 60 + 11)
 
-    def test_context_begins_on_first_question_and_57_minute_interaction_extends_to_77(
+    def test_context_renews_fifteen_minutes_after_each_accepted_question(
         self,
     ) -> None:
         """Given an active voice conversation,
-        When a first question is followed by one at minute 57,
-        Then memory starts with the first and expires at minute 77.
+        When accepted questions arrive at minutes 0, 5 and 19,
+        Then one session has successive expiry times at minutes 15, 20 and 34.
 
-        Source: https://github.com/DeividXupon/RustRecognizeVoice/blob/5d88fa0ba9d681c17b6924c17508cea378e36016/tests/backend/test_pipeline.py#L1130-L1166
+        Source: docs/engineering/voice-interaction.md#response-interruption-and-memory
         """
         c = self.conversation
         c.wake(0)
@@ -112,20 +112,20 @@ class ConversationTests(ConversationFixture):
         self.complete_input("Lembre da minha pergunta")
         self.complete_reply("Lembro.")
         session_id = self.memory.session_id
-        self.assertEqual(self.memory.expires_at, 60 * 60)
+        self.assertEqual(self.memory.expires_at, 15 * 60)
         self.assertEqual(c.runtime.starts[-1].conversation_id, session_id)
         self.clock[0] = 5 * 60
         c.poll()
         c.wake(c.sequence)
         self.complete_input("Pergunta cedo")
         self.complete_reply()
-        self.assertEqual(self.memory.expires_at, 60 * 60)
-        self.clock[0] = 57 * 60
+        self.assertEqual(self.memory.expires_at, 20 * 60)
+        self.clock[0] = 19 * 60
         c.poll()
         c.wake(c.sequence)
-        self.assertEqual(self.memory.expires_at, 60 * 60)
+        self.assertEqual(self.memory.expires_at, 20 * 60)
         self.complete_input("Continua o que conversamos")
-        self.assertEqual(self.memory.expires_at, 77 * 60)
+        self.assertEqual(self.memory.expires_at, 34 * 60)
         self.assertEqual(self.memory.session_id, session_id)
         self.assertTrue(
             all(turn.conversation_id == session_id for turn in c.runtime.starts)
@@ -134,10 +134,10 @@ class ConversationTests(ConversationFixture):
             c.runtime.starts[-1].history[0]["text"], "Lembre da minha pergunta"
         )
         self.complete_reply()
-        self.clock[0] = 60 * 60
+        self.clock[0] = 20 * 60
         c.poll()
         self.assertTrue(c.history)
-        self.clock[0] = 77 * 60
+        self.clock[0] = 34 * 60
         c.poll()
         self.assertFalse(c.history)
         context = [e for e in self.events if e["event"] == "context"][-1]
@@ -157,15 +157,15 @@ class ConversationTests(ConversationFixture):
         c.wake(0)
         self.complete_input("Primeira pergunta")
         self.complete_reply("Primeira resposta")
-        self.clock[0] = 57 * 60
+        self.clock[0] = 14 * 60
         c.wake(c.sequence)
         self.complete_input("")
-        self.assertEqual(self.memory.expires_at, 3600)
+        self.assertEqual(self.memory.expires_at, 15 * 60)
         c.wake(c.sequence)
         c.transcriber._complete("error", message="Sem conexão")
         self.assertEqual(len(c.runtime.error_notices), 1)
         self.assertEqual(c.runtime.error_notices[0].id, c.id)
-        self.assertEqual(self.memory.expires_at, 3600)
+        self.assertEqual(self.memory.expires_at, 15 * 60)
         self.assertEqual(c.history[0]["answer"], "Primeira resposta")
 
     def test_question_remains_in_context_when_gemini_fails(self) -> None:
@@ -202,11 +202,11 @@ class ConversationTests(ConversationFixture):
         c.wake(0)
         self.complete_input("Pergunta única")
         self.complete_reply()
-        self.clock[0] = 57 * 60
+        self.clock[0] = 14 * 60
         c._transcription("transcription", id=c.id, phase="done", text="Pergunta única")
         self.assertEqual(len(c.history), 1)
         self.assertEqual(len(c.runtime.starts), 1)
-        self.assertEqual(self.memory.expires_at, 3600)
+        self.assertEqual(self.memory.expires_at, 15 * 60)
 
     def test_memory_is_flushed_even_if_runtime_shutdown_fails(self) -> None:
         """Given an active voice conversation,

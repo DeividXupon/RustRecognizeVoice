@@ -12,6 +12,7 @@ from xupon.bootstrap.regional import message
 from xupon.conversation.routing.catalogue import START_REGISTRATION, validate_call
 from xupon.conversation.routing.contracts import (
     IntentRouter,
+    RECENT_RECORD_LIMIT,
     RouterUnavailable,
     RouteStep,
     RoutingError,
@@ -30,6 +31,7 @@ from xupon.conversation.routing.steps import (
     record_for,
     specifications,
 )
+from xupon.conversation.routing.summary import note_for
 from xupon.conversation.tools import ToolCall, ToolServices
 from xupon.features.people.registration import NAME
 from xupon.features.people.workflow import (
@@ -82,7 +84,7 @@ class RouteCoordinator:
         router: IntentRouter,
         *,
         extensions: Mapping[str, LocalTool] | None = None,
-        context_limit: int = 2,
+        context_limit: int = RECENT_RECORD_LIMIT,
     ) -> None:
         """Bind the dedicated router, installed extensions and bounded session history."""
         self.router = router
@@ -226,12 +228,16 @@ class RouteCoordinator:
                                 raise asyncio.CancelledError
                             yield part
                     record = record_for(item, "completed")
-                    # A direct reply can mention a person or another private subject. Only
-                    # a verified speaker may reuse the model's free-form subject labels.
+                    # Unidentified conversation notes stay in this session's
+                    # unidentified routing audience.
                     if not owner:
                         record.pop("subjects", None)
+                    note = note_for(step)
                     self.state.record(
-                        lease, owner if "subjects" in record else "", record
+                        lease,
+                        (owner or None) if note or "subjects" in record else "",
+                        record,
+                        topic=note,
                     )
                     continue
                 if item.call is None or not self.state.dispatch(lease, item.index):

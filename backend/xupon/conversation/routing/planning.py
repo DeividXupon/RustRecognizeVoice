@@ -12,6 +12,7 @@ from xupon.conversation.routing.contracts import (
     RouteContext,
     RouteStep,
     RoutingError,
+    SUMMARY_FIELD,
     validate_steps,
 )
 from xupon.conversation.routing.state import Lease, RoutingState
@@ -23,6 +24,7 @@ from xupon.conversation.routing.steps import (
 )
 from xupon.conversation.tools import ToolCall
 from xupon.features.people.workflow import NOTIFICATION_FUNCTION, PeopleTurn
+from xupon.storage import telemetry
 
 
 def ensure_available(steps: tuple[RouteStep, ...], paths: tuple[str, ...]) -> None:
@@ -52,8 +54,8 @@ async def plan_turn(
     people: PeopleTurn | None,
 ) -> tuple[list[Prepared], tuple[RouteStep, ...]]:
     """Resolve pending slots and classify new intents using only eligible compact context."""
-    context: RouteContext = ()
-    steps = validate_steps(text, await router.classify(text, paths), paths)
+    context: RouteContext = state.context(owner)
+    steps = validate_steps(text, await router.classify(text, paths, context), paths)
     if not lease.active:
         raise asyncio.CancelledError
     identity = people.pending_identity_path() if people else None
@@ -121,17 +123,26 @@ async def plan_turn(
         state.take_pending(lease)
         return [Prepared(step, 0, call), *ready], (step, *pending.tail)
     if steps[0].path == "needs_context":
-        context = state.context(owner)
         if identity and state.limit:
             records: list[Mapping[str, object]] = list(context)
             records.append(
                 {"path": identity, "outcome": "pending", "missing": "speaker name"}
             )
             context = records[-state.limit :]
+        summary = state.session_summary(lease, owner)
+        if summary:
+            context = (*context, {SUMMARY_FIELD: summary})
         if context:
-            steps = validate_steps(
-                text, await router.classify(text, paths, context), paths
-            )
+            result = await router.classify(text, paths, context)
+            if summary:
+                telemetry.log(
+                    "routing",
+                    "info",
+                    "routing_summary_sent",
+                    "Session summary supplied to the intent router.",
+                    telemetry.turn.get(),
+                )
+            steps = validate_steps(text, result, paths)
         if steps[0].path == "needs_context":
             raise RoutingError("The referent is unresolved")
     if not lease.active:

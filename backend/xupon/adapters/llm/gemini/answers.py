@@ -10,7 +10,8 @@ from typing import TYPE_CHECKING
 
 import requests
 
-from xupon.adapters.auth.google.project import gcloud, resolve_project
+from xupon.adapters.auth.google.credentials import get_google_auth
+from xupon.adapters.auth.google.project import resolve_project
 from xupon.adapters.llm.gemini.structured import structured_reply
 from xupon.bootstrap.regional import message as phrase, regional
 from xupon.conversation.ports import (
@@ -144,11 +145,9 @@ class GoogleAnswers:
                 )
         contents.append({"role": "user", "parts": [{"text": text}]})
         try:
-            token = gcloud("auth", "print-access-token")
+            token = get_google_auth().access_token()
         except RuntimeError as error:
             raise AnswerError(phrase("gemini.login")) from error
-        if not token or any(character.isspace() for character in token):
-            raise AnswerError(phrase("gemini.credential"))
         if cancelled.is_set():
             raise Cancelled()
         payload: dict[str, JSONValue] = {

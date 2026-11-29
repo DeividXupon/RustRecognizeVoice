@@ -75,7 +75,10 @@ class ApiTests(unittest.TestCase):
             with self.subTest(data=data), self.assertRaises(AnswerError):
                 parse_response(data)
 
-    @patch("xupon.adapters.llm.gemini.answers.gcloud", return_value="private-token")
+    @patch(
+        "xupon.adapters.auth.google.credentials.GoogleAuth.access_token",
+        return_value="private-token",
+    )
     @patch("xupon.adapters.llm.gemini.answers.requests.post")
     def test_sends_final_text_to_selected_model_without_audio_or_tools(
         self, post: Mock, auth: Mock
@@ -109,9 +112,12 @@ class ApiTests(unittest.TestCase):
         self.assertFalse(arguments["allow_redirects"])
         self.assertTrue(all(value > 0 for value in arguments["timeout"]))
         post.assert_called_once()
-        auth.assert_called_once_with("auth", "print-access-token")
+        auth.assert_called_once_with()
 
-    @patch("xupon.adapters.llm.gemini.answers.gcloud", return_value="private-token")
+    @patch(
+        "xupon.adapters.auth.google.credentials.GoogleAuth.access_token",
+        return_value="private-token",
+    )
     @patch("xupon.adapters.llm.gemini.answers.requests.post")
     def test_previous_questions_and_replies_precede_the_current_question(
         self, post: Mock, _auth: Mock
@@ -139,7 +145,7 @@ class ApiTests(unittest.TestCase):
             ],
         )
 
-    @patch("xupon.adapters.llm.gemini.answers.gcloud")
+    @patch("xupon.adapters.auth.google.credentials.GoogleAuth.access_token")
     @patch("xupon.adapters.llm.gemini.answers.requests.post")
     def test_invalid_history_is_rejected_before_network(
         self, post: Mock, auth: Mock
@@ -160,7 +166,10 @@ class ApiTests(unittest.TestCase):
         auth.assert_not_called()
         post.assert_not_called()
 
-    @patch("xupon.adapters.llm.gemini.answers.gcloud", return_value="private-token")
+    @patch(
+        "xupon.adapters.auth.google.credentials.GoogleAuth.access_token",
+        return_value="private-token",
+    )
     @patch("xupon.adapters.llm.gemini.answers.requests.post")
     def test_errors_are_sanitized_without_retrying_or_reading_error_bodies(
         self, post: Mock, _auth: Mock
@@ -191,7 +200,7 @@ class ApiTests(unittest.TestCase):
                 api.generate("oi", threading.Event())
             self.assertNotIn("private-token", str(failure.exception))
 
-    @patch("xupon.adapters.llm.gemini.answers.gcloud")
+    @patch("xupon.adapters.auth.google.credentials.GoogleAuth.access_token")
     @patch("xupon.adapters.llm.gemini.answers.requests.post")
     def test_cancel_before_or_during_authentication_does_not_send_request(
         self, post: Mock, auth: Mock

@@ -13,8 +13,9 @@ from contextlib import contextmanager
 from contextvars import ContextVar
 from uuid import uuid4
 
-from xupon.storage.context import ensure_turn
+from xupon.storage.context import ensure_pending_session, ensure_turn
 from xupon.storage.database import Database
+from xupon.storage.session_history import TopicSnapshot, save_topics
 
 Write = Callable[[sqlite3.Connection], None]
 _active: Runtime | None = None
@@ -106,6 +107,20 @@ def activate(runtime: Runtime | None) -> None:
 def link(worker_turn_id: int) -> tuple[str, int] | None:
     """Identify a worker turn for another repository in the same process."""
     return (_active.id, worker_turn_id) if _active is not None else None
+
+
+def record_session_summary(session: str, summary: str, notes: TopicSnapshot) -> None:
+    """Queue the newest scoped topics while their conversation still owns the snapshot."""
+    runtime = active()
+    if runtime is None:
+        return
+
+    def write(conn: sqlite3.Connection) -> None:
+        """Skip delayed snapshots after the conversation is reset or expires."""
+        if ensure_pending_session(conn, session, time.time()):
+            save_topics(conn, session, summary, notes)
+
+    runtime.put(write)
 
 
 @contextmanager

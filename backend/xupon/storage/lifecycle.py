@@ -199,6 +199,10 @@ def collect_expired(database: Database) -> None:
     with database.transaction() as conn:
         conn.execute("DELETE FROM conversation_sessions WHERE expires_at<=?", (now,))
         conn.execute(
+            "DELETE FROM session_history WHERE COALESCE(ended_at,expires_at)<=?",
+            (limit,),
+        )
+        conn.execute(
             "DELETE FROM pending_identity_requests WHERE expires_at<=?", (now,)
         )
         conn.execute("DELETE FROM assistant_runs WHERE finished_at<?", (limit,))

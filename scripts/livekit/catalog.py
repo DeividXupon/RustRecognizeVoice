@@ -85,9 +85,10 @@ CASES = (
         "direct_search",
         "searxng",
         "public",
-        ("XUPON_LIVE_SEARXNG_URL",),
+        (),
         25,
         local_only=True,
+        optional=("XUPON_LIVE_SEARXNG_URL",),
     ),
     Probe(
         "notifications.ntfy",

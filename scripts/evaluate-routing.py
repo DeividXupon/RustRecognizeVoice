@@ -334,14 +334,16 @@ def main() -> None:
     )
     parser.add_argument("--language", choices=("en", "pt"), default="en")
     parser.add_argument(
-        "--variant", choices=("previous", "0", "1", "2", "all"), default="all"
+        "--variant", choices=("previous", "0", "1", "2", "4", "all"), default="all"
     )
     parser.add_argument("--project")
     args = parser.parse_args()
     if args.with_tts and not args.live:
         parser.error("--with-tts requires --live")
     dialogues = load_dialogues(CORPUS)
-    variants = ["previous", "0", "1", "2"] if args.variant == "all" else [args.variant]
+    variants = (
+        ["previous", "0", "1", "2", "4"] if args.variant == "all" else [args.variant]
+    )
     if not args.live:
         print(
             json.dumps(

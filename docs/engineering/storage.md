@@ -14,11 +14,13 @@ Python owns SQL and schema upgrades. Features preserve the transaction boundarie
 
 Regional and provider preferences are scoped to the selected `XUPON_CONFIG_DIR`. The database overlays the shipped defaults. Explicit launch flags, process variables and the launcher's `.env` select overrides in that order. The voice process loads a consistent snapshot at startup. Each settings revision stores the names of changed fields and its application result. Readiness applies the revision used by the actual worker generation. Saving during a turn defers the restart until the voice interaction is idle.
 
-ElevenLabs and Kilo Gateway keys remain in private credential files or the environment. The dashboard saves the Kilo key at `data/dashboard/kilo/api-key` with owner-only access. Google ADC remains in the Cloud SDK or the configured private credential file. The dashboard shows only the configured status.
+ElevenLabs and Kilo Gateway keys remain in private credential files or the environment. The dashboard saves the Kilo key at `data/dashboard/kilo/api-key` with owner-only access. The dashboard saves Google ADC under `data/dashboard/google/` within the installation. An explicit `GOOGLE_APPLICATION_CREDENTIALS` can select another file. The dashboard shows only the configured status.
 
 ## Conversation and diagnostics
 
 The conversation stores accepted text turns and cited public links. A private registration or secret verification response is processed by its separate voice workflow. Explicit conversation reset or expiration also removes the associated sources and pending identity requests. For an active context, the assistant can recover saved turns after restarting. A source link is available in the conversation and in its diagnostic turn while the context is active.
+
+The Sessions page reads a local SQLite history of conversation dates, interaction counts and topic summaries of up to 1,350 characters. The active session can restore its routing summary after restarting, with its prior speaker scopes. A session enters the history when it expires or a new conversation replaces it. Its recap and metadata remain visible for 30 days after it ends. The transcript and sources follow the active context lifetime.
 
 The technical history covers the last 30 days. It uses Xupon-owned messages and stable codes. Provider calls retain timings, results and numeric usage when supplied. Input audio levels are used for live display. The storage queue is bounded so a failure writing diagnostics can be reported without stalling audio capture. Turn timings are in milliseconds relative to the turn's start. Absolute timestamps are Unix seconds.
 

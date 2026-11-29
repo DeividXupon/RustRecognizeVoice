@@ -1,5 +1,5 @@
 {
   "enabled": false,
   "engines": ["ddgs", "searxng"],
-  "searxng_url": "http://127.0.0.1:8080"
+  "searxng_url": ""
 }

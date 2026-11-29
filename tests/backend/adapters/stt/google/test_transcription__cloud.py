@@ -14,7 +14,7 @@ from xupon.adapters.stt.google.recognizer import (
 
 class CloudTests(unittest.TestCase):
     @patch(
-        "xupon.adapters.stt.google.recognizer.gcloud",
+        "xupon.adapters.auth.google.credentials.GoogleAuth.access_token",
         side_effect=["startup-token", "first-token", "renewed-token"],
     )
     @patch("google.cloud.speech_v1.SpeechClient")
@@ -37,7 +37,10 @@ class CloudTests(unittest.TestCase):
         )
         self.assertTrue(all(c.quota_project_id == api.project for c in credentials))
 
-    @patch("xupon.adapters.stt.google.recognizer.gcloud", return_value="test-token")
+    @patch(
+        "xupon.adapters.auth.google.credentials.GoogleAuth.access_token",
+        return_value="test-token",
+    )
     def test_config_uses_streaming_events_word_times_and_portuguese(
         self, auth: Mock
     ) -> None:

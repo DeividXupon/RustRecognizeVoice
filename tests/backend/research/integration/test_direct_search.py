@@ -1,19 +1,40 @@
 """Exercise direct search composition with public fixtures and recorded transports."""
 
 import asyncio
+import os
+import sys
+import tempfile
 import unittest
+from pathlib import Path
 from unittest.mock import patch
 
 import httpx
 
 from xupon.adapters.research.ddgs.client import DdgsSearch
 from xupon.adapters.research.searxng.client import SearxngSearch
+from xupon.adapters.research.searxng.managed import ManagedSearxngSearch
+from xupon.adapters.research.searxng.upstream import managed_directory
+from xupon.bootstrap.tools import _search_engines
 from xupon.features.research.direct import DirectResearch
 from xupon.features.research.errors import ResearchError
 
 
 class DirectSearchTests(unittest.IsolatedAsyncioTestCase):
     """Protect engine order, evidence and turn cancellation without external requests."""
+
+    async def test_default_searxng_does_not_connect_to_a_user_port(self) -> None:
+        """Given a standard research profile with the former default address,
+        When the worker assembles its search engines,
+        Then the SearXNG adapter uses the managed project dependency.
+        Source: docs/guides/providers.md#direct-search
+        """
+        for url in ("", None, "http://127.0.0.1:8080"):
+            search = _search_engines({"engines": ["searxng"], "searxng_url": url})
+            self.assertIsInstance(search.engines[0], ManagedSearxngSearch)
+        custom = _search_engines(
+            {"engines": ["searxng"], "searxng_url": "https://search.example.org/custom"}
+        )
+        self.assertIsInstance(custom.engines[0], SearxngSearch)
 
     async def test_ddgs_result_is_bounded_and_skips_unsafe_and_duplicate_sources(self):
         """Given DDGS results containing more than ten valid sources, duplicate and local links,
@@ -49,6 +70,7 @@ class DirectSearchTests(unittest.IsolatedAsyncioTestCase):
             lookup.return_value = rows
             result = await search.search("Python guide")
         second.assert_not_called()
+
         lookup.assert_called_once()
         self.assertEqual(lookup.call_args.kwargs["max_results"], 10)
         self.assertEqual(result["engine"], "DDGS")
@@ -175,3 +197,97 @@ class DirectSearchTests(unittest.IsolatedAsyncioTestCase):
             with self.assertRaises(asyncio.CancelledError):
                 await task
         second.assert_not_called()
+
+
+class ManagedSearchTests(unittest.IsolatedAsyncioTestCase):
+    """Exercise the process boundary without installing an upstream service."""
+
+    def setUp(self) -> None:
+        """Substitute the test interpreter for the project-managed dependency."""
+        directory = tempfile.TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        self.root = Path(directory.name)
+        install = managed_directory(self.root)
+        interpreter = install / "venv/bin/python"
+        interpreter.parent.mkdir(parents=True)
+        interpreter.symlink_to(sys.executable)
+        (install / "ready").touch()
+        self.vendor = install / "source/searx"
+        self.vendor.mkdir(parents=True)
+        (self.vendor / "__init__.py").touch()
+
+    async def test_managed_child_receives_pages_without_a_listening_service(
+        self,
+    ) -> None:
+        """Given an installed search dependency that responds to the SearXNG WSGI route,
+        When the first page supplies fewer than ten usable results,
+        Then the managed child receives both pages and returns their usable sources.
+        Source: docs/guides/providers.md#direct-search
+        """
+        (self.vendor / "webapp.py").write_text(
+            """
+class Result:
+    status_code = 200
+    def __init__(self, page):
+        self.page = page
+    def get_json(self):
+        return {"results": [{
+            "url": f"https://example.org/page{self.page}",
+            "title": "Python",
+            "content": "Synthetic documentation",
+        }]}
+
+class App:
+    def test_client(self):
+        return self
+    def __enter__(self):
+        return self
+    def __exit__(self, *args):
+        return False
+    def get(self, path, *, query_string, environ_base):
+        assert path == "/search" and query_string["format"] == "json"
+        assert query_string["q"] == "Python & threads"
+        return Result(query_string["pageno"])
+
+app = App()
+""",
+            encoding="utf-8",
+        )
+        result = await ManagedSearxngSearch(self.root).search("Python & threads")
+        self.assertEqual(result["engine"], "SearXNG")
+        self.assertEqual(
+            [item["url"] for item in result["sources"]],
+            [
+                "https://example.org/page1",
+                "https://example.org/page2",
+            ],
+        )
+
+    async def test_cancelling_managed_search_reaps_its_child(self) -> None:
+        """Given a child process that is waiting for upstream search evidence,
+        When an obsolete voice turn cancels its search,
+        Then the adapter reaps the child before returning cancellation.
+        Source: docs/guides/providers.md#direct-search
+        """
+        pid_file = self.root / "pid"
+        worker = self.root / "pending.py"
+        worker.write_text(
+            "import os, sys, time\n"
+            "from pathlib import Path\n"
+            "sys.stdin.readline()\n"
+            f"Path({str(pid_file)!r}).write_text(str(os.getpid()))\n"
+            "time.sleep(60)\n",
+            encoding="utf-8",
+        )
+        with patch("xupon.adapters.research.searxng.managed.WORKER", worker):
+            task = asyncio.create_task(ManagedSearxngSearch(self.root).search("Python"))
+            try:
+                async with asyncio.timeout(3):
+                    while not pid_file.is_file() or not pid_file.stat().st_size:
+                        await asyncio.sleep(0.01)
+            finally:
+                task.cancel()
+                with self.assertRaises(asyncio.CancelledError):
+                    await task
+        with self.assertRaises(ProcessLookupError):
+            os.kill(int(pid_file.read_text()), 0)
