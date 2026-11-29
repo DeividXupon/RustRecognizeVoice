@@ -5,7 +5,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 from xupon.conversation.tools import Calendar, Forecast, Research
-from xupon.storage.configuration import DEFAULT_KILO_MODEL
+from xupon.storage.configuration import DEFAULT_KILO_MODEL, DEFAULT_KILO_ROUTER_MODEL
 from xupon.storage.configuration import profile as stored_profile
 
 if TYPE_CHECKING:
@@ -40,6 +40,7 @@ class ProviderSettings:
     router_model: str = "gemini-3.5-flash-lite"
     speaker_identification: str = "elevenlabs"
     kilo_model: str = DEFAULT_KILO_MODEL
+    kilo_router_model: str = DEFAULT_KILO_ROUTER_MODEL
 
     @classmethod
     def load(
@@ -74,11 +75,14 @@ class ProviderSettings:
         )
         if not isinstance(model, str) or not model.strip():
             raise ValueError("Invalid intent router model")
-        kilo_model = env.get(
-            "XUPON_KILO_MODEL", profile.get("kilo_model", defaults.kilo_model)
-        )
-        if not isinstance(kilo_model, str) or not kilo_model.strip():
-            raise ValueError("Invalid Kilo Gateway model")
+
+        def read_kilo_model(key: str, fallback: str) -> str:
+            """Resolve a nonempty model ID from the capability setting or its override."""
+            value = env.get(f"XUPON_{key.upper()}", profile.get(key, fallback))
+            if not isinstance(value, str) or not value.strip():
+                raise ValueError(f"Invalid Kilo Gateway model for {key}")
+            return value.strip()
+
         return cls(
             read("stt", defaults.stt),
             read("llm", defaults.llm),
@@ -86,7 +90,8 @@ class ProviderSettings:
             read("router", defaults.router),
             model.strip(),
             read("speaker_identification", defaults.speaker_identification),
-            kilo_model.strip(),
+            read_kilo_model("kilo_model", defaults.kilo_model),
+            read_kilo_model("kilo_router_model", defaults.kilo_router_model),
         )
 
 

@@ -53,9 +53,11 @@ To select **Google Speech** for transcription, enable the Cloud Speech-to-Text A
 
 Open **Voice & services** in the dashboard and select **Kilo Gateway** under **Reply provider**. Keep the default `kilo-auto/free` or enter a model ID from the Kilo catalog. Free models allow **200 requests per hour per IP**, with or without a key. For a model that requires authentication, enter a Kilo API key. Use **Remove saved key** and save to return to anonymous access. [Kilo model catalog](https://kilo.ai/models) · [Kilo rate limits](https://kilo.ai/docs/gateway/usage-and-billing)
 
-Intent routing and private profile registration use Gemini on Vertex AI. Kilo receives the input for writing replies, including any conversation history, relevant preferences and tool results used for that reply. Kilo's Auto Free tier may route requests to providers that log prompts and outputs. Check the selected model's terms before sending personal or confidential information. [Kilo model data handling](https://kilo.ai/docs/gateway/models-and-providers)
+To use Kimi for intent routing, select **Kimi (Kilo Gateway)** under **Intent provider**. The default model is `moonshotai/kimi-k2.6`. Enter a Kilo key with access to the model. The intent and reply models are configured independently. With Kilo selected for both and ElevenLabs for transcription, routine turns use the Kilo key for both model calls. Private profile registration still uses Gemini on Vertex AI.
 
-For launcher overrides, set `XUPON_LLM_PROVIDER=kilo`, optionally set `XUPON_KILO_MODEL` and supply `KILO_API_KEY` when needed. [Environment template](../../.env.example)
+When selected for intent, Kilo receives the current utterance and eligible recent routing records. When selected for writing, Kilo receives the input for writing replies, including any conversation history, relevant preferences and tool results used for that reply. Kilo's Auto Free tier may route requests to providers that log prompts and outputs. Check the selected model's terms before sending personal or confidential information. [Kilo model data handling](https://kilo.ai/docs/gateway/models-and-providers)
+
+Use `XUPON_ROUTER_PROVIDER=kilo` and `XUPON_KILO_ROUTER_MODEL` for intent overrides. Use `XUPON_LLM_PROVIDER=kilo` and `XUPON_KILO_MODEL` for writing overrides. Both use `KILO_API_KEY` when supplied. [Environment template](../../.env.example)
 
 ## Optional web research
 

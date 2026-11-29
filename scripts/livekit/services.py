@@ -9,6 +9,7 @@ from datetime import date
 
 from livekit.catalog import Probe
 from livekit.checks import ContractError, require
+from xupon.conversation.routing.contracts import IntentRouter
 from xupon.conversation.routing.replies import TextWriter
 
 
@@ -19,12 +20,29 @@ async def route(case: Probe) -> None:
     Source: docs/engineering/intent-routing.md#follow-a-request
     """
     from xupon.bootstrap.router import build_router
+
+    await check_route(build_router(os.environ["GOOGLE_CLOUD_PROJECT"]))
+
+
+async def route_kilo(case: Probe) -> None:
+    """Given a synthetic Lisbon forecast request and the configured Kimi router,
+    When Kilo classifies the utterance and selects from the weather branch,
+    Then the validated call targets Lisbon without dispatching a tool.
+    Source: docs/engineering/intent-routing.md#follow-a-request
+    """
+    from xupon.bootstrap.providers import ProviderSettings
+    from xupon.bootstrap.router import build_router
+
+    await check_route(build_router(None, settings=ProviderSettings(router="kilo")))
+
+
+async def check_route(router: IntentRouter) -> None:
+    """Verify classification and validated tool selection using only synthetic inputs."""
     from xupon.conversation.routing.catalogue import validate_call
     from xupon.conversation.routing.contracts import validate_steps
     from xupon.conversation.routing.steps import specifications
     from xupon.conversation.tools import ToolCall
 
-    router = build_router(os.environ["GOOGLE_CLOUD_PROJECT"])
     text = "What is the weather today in Lisbon, Portugal?"
     routes = ("tools.weather", "tools.calendar")
     try:

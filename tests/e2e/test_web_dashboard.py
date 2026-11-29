@@ -16,7 +16,7 @@ class DashboardJourney(TerminalJourney):
 
     def test_configure_during_reply(self) -> None:
         """Given a fresh installation with synthetic audio and an active spoken reply,
-        When a browser updates transcription, voice and reply settings during playback,
+        When a browser updates transcription, voice, intent and reply settings during playback,
         Then the current reply finishes and the next worker receives the saved settings.
 
         Source: docs/engineering/frontend-worker.md#local-web-dashboard
@@ -66,7 +66,11 @@ class DashboardJourney(TerminalJourney):
             status, raw = request("/api/settings")
             self.assertEqual(status, 200, raw)
             self.assertFalse(json.loads(raw)["key_configured"])
-            self.assertEqual(json.loads(raw)["values"]["llm"], "gemini")
+            defaults = json.loads(raw)["values"]
+            self.assertEqual(defaults["llm"], "gemini")
+            self.assertEqual(defaults["router"], "gemini")
+            self.assertEqual(defaults["kilo_router_model"], "moonshotai/kimi-k2.6")
+            self.assertIn(b"Kimi (Kilo Gateway)", request("/app.js")[1])
             self.assertIn(b"200 requests per hour per IP", request("/app.js")[1])
             self.assertEqual(
                 request("/api/settings", {"stt": "google"}, "https://example.org")[0],
@@ -116,6 +120,8 @@ class DashboardJourney(TerminalJourney):
                     "stt": "google",
                     "api_key": "fictional-key-for-test",
                     "llm": "kilo",
+                    "router": "kilo",
+                    "kilo_router_model": "vendor/intent",
                     "kilo_model": "vendor/replies:free",
                     "kilo_api_key": "fictional-kilo-key-for-test",
                 },
@@ -133,6 +139,8 @@ class DashboardJourney(TerminalJourney):
             self.assertTrue(configured["kilo_key_configured"])
             self.assertEqual(configured["values"]["stt"], "google")
             self.assertEqual(configured["values"]["llm"], "kilo")
+            self.assertEqual(configured["values"]["router"], "kilo")
+            self.assertEqual(configured["values"]["kilo_router_model"], "vendor/intent")
             self.assertEqual(configured["values"]["kilo_model"], "vendor/replies:free")
             (self.root / "release-writer").touch()
             term.shows("The final sentence arrived.")

@@ -30,7 +30,9 @@ PROFILES = {
     "voice_id": "tts",
     "project_id": "cloud",
     "tts_model": "tts",
+    "router": "providers",
     "router_model": "providers",
+    "kilo_router_model": "providers",
     "speaker_identification": "providers",
     "research_enabled": "research",
     "search_engines": "research",
@@ -48,7 +50,9 @@ ENV = {
     "voice_id": "XUPON_TTS_VOICE_ID",
     "project_id": "GOOGLE_CLOUD_PROJECT",
     "api_key": "ELEVENLABS_API_KEY",
+    "router": "XUPON_ROUTER_PROVIDER",
     "router_model": "XUPON_ROUTER_MODEL",
+    "kilo_router_model": "XUPON_KILO_ROUTER_MODEL",
     "speaker_identification": "XUPON_SPEAKER_IDENTIFICATION_PROVIDER",
 }
 STORE_KEY = {
@@ -104,6 +108,10 @@ def settings(load_api_key: Callable[[Mapping[str, object]], str]) -> dict[str, o
     }
     values["llm"] = values["llm"] or "gemini"
     values["kilo_model"] = values["kilo_model"] or db_settings.DEFAULT_KILO_MODEL
+    values["router"] = values["router"] or "gemini"
+    values["kilo_router_model"] = (
+        values["kilo_router_model"] or db_settings.DEFAULT_KILO_ROUTER_MODEL
+    )
     values["research_enabled"] = (
         "true" if values["research_enabled"] is True else "false"
     )
@@ -278,6 +286,7 @@ def _parse_field(field: str, value: str) -> object:
     """Validate the configurable capability value without opening a network connection."""
     choices = (
         ("llm", ("gemini", "kilo")),
+        ("router", ("gemini", "kilo")),
         ("tts_model", ("eleven_v3", "eleven_v4")),
         ("speaker_identification", ("none", "elevenlabs")),
         ("research_enabled", ("true", "false")),
@@ -308,7 +317,9 @@ def _parse_field(field: str, value: str) -> object:
             raise InputError("invalid_settings")
     if field == "router_model" and not re.fullmatch(r"[A-Za-z0-9_.-]{1,128}", value):
         raise InputError("invalid_settings")
-    if field == "kilo_model" and not re.fullmatch(r"[A-Za-z0-9_.:/-]{1,128}", value):
+    if field in ("kilo_model", "kilo_router_model") and not re.fullmatch(
+        r"[A-Za-z0-9_.:/-]{1,128}", value
+    ):
         raise InputError("invalid_settings")
     if field == "windows_output_device":
         return value or None

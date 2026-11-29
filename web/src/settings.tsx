@@ -115,7 +115,8 @@ export function SettingsForm({
   const [busy, setBusy] = useState(false)
   const sections: Record<typeof area, Field[]> = {
     services: [
-      'stt', 'voice_id', 'tts_model', 'speaker_identification', 'router_model',
+      'stt', 'voice_id', 'tts_model', 'speaker_identification', 'router',
+      'router_model', 'kilo_router_model',
       'llm', 'kilo_model', 'windows_output_device',
     ],
     google: ['project_id'],
@@ -124,7 +125,14 @@ export function SettingsForm({
       'conversation_initial_minutes', 'conversation_extension_minutes'],
   }
   const kiloSelected = (draft.llm ?? settings.values.llm) === 'kilo'
-  const fields = sections[area].filter((key) => key !== 'kilo_model' || kiloSelected)
+  const kiloRouterSelected = (draft.router ?? settings.values.router) === 'kilo'
+  const usesKilo = kiloSelected || kiloRouterSelected
+  const fields = sections[area].filter((key) => {
+    if (key === 'kilo_model') return kiloSelected
+    if (key === 'kilo_router_model') return kiloRouterSelected
+    if (key === 'router_model') return !kiloRouterSelected
+    return true
+  })
   const options: Partial<Record<Field, [string, string][]>> = {
     ui_language: [
       ['en', 'English'],
@@ -135,6 +143,7 @@ export function SettingsForm({
       ['google', 'Google'],
     ],
     llm: [['gemini', 'Gemini'], ['kilo', 'Kilo Gateway']],
+    router: [['gemini', 'Gemini'], ['kilo', 'Kimi (Kilo Gateway)']],
     tts_model: [['eleven_v4', 'Eleven v4'], ['eleven_v3', 'Eleven v3']],
     speaker_identification: [['elevenlabs', 'ElevenLabs'], ['none', t.disabled]],
     research_enabled: [['false', t.disabled], ['true', t.enabled]],
@@ -155,8 +164,10 @@ export function SettingsForm({
       const changed = Object.fromEntries(
         Object.entries(draft).filter(([key, value]) => {
           if (value === undefined) return false
-          if (key === 'kilo_api_key') return kiloSelected
+          if (key === 'kilo_api_key') return usesKilo
           if (key === 'kilo_model' && !kiloSelected) return false
+          if (key === 'kilo_router_model' && !kiloRouterSelected) return false
+          if (key === 'router_model' && kiloRouterSelected) return false
           if (key === 'api_key') return Boolean(value)
           return settings.values[key as Field] !== value
         }),
@@ -184,6 +195,7 @@ export function SettingsForm({
           )}
           {fields.map((key) => {
             const value = draft[key] ?? settings.values[key] ?? ''
+            const isKiloModel = key === 'kilo_model' || key === 'kilo_router_model'
             const props = {
               value,
               disabled: settings.locked.includes(key) || busy,
@@ -207,8 +219,8 @@ export function SettingsForm({
                     <Input
                       {...props}
                       spellCheck={false}
-                      maxLength={key === 'kilo_model' ? 128 : 256}
-                      required={key === 'kilo_model'}
+                      maxLength={isKiloModel ? 128 : 256}
+                      required={isKiloModel}
                     />
                   )}
                   {settings.locked.includes(key) ? (
@@ -233,7 +245,7 @@ export function SettingsForm({
               </Fragment>
             )
           })}
-          {area === 'services' && kiloSelected && (
+          {area === 'services' && usesKilo && (
             <div className="fields">
               <label>
                 {t.kilo_api_key}
