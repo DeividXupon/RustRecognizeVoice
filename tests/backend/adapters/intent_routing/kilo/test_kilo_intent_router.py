@@ -88,12 +88,12 @@ class KiloIntentTests(unittest.IsolatedAsyncioTestCase):
             )
         self.assertEqual(steps, (RouteStep("conversation.answer", text, topic=topic),))
 
-    async def test_kimi_routes_and_writes_without_a_google_project_or_token(
+    async def test_kilo_routes_and_writes_without_a_google_project_or_token(
         self,
     ) -> None:
         """Given the Kilo router and writer with independent model IDs,
         When a Portuguese weather turn goes through production composition,
-        Then the router selects only a validated weather function and Kimi writes the result without Google auth.
+        Then the default ERNIE router selects a validated weather function and Kimi writes the result without Google auth.
 
         Source: docs/engineering/intent-routing.md#follow-a-request
         """
@@ -185,7 +185,12 @@ class KiloIntentTests(unittest.IsolatedAsyncioTestCase):
         forecast.assert_awaited_once()
         classification, selection, writing = bodies
         self.assertEqual(
-            [body["model"] for body in bodies], [KIMI, KIMI, "moonshotai/kimi-k2.5"]
+            [body["model"] for body in bodies],
+            [
+                "baidu/ernie-5.5-flash-preview:free",
+                "baidu/ernie-5.5-flash-preview:free",
+                "moonshotai/kimi-k2.5",
+            ],
         )
         self.assertEqual(classification["response_format"]["type"], "json_schema")
         self.assertEqual(

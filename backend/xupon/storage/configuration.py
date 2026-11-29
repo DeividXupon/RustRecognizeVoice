@@ -12,7 +12,7 @@ from typing import cast
 from xupon.storage.database import Database, current
 
 DEFAULT_KILO_MODEL = "kilo-auto/free"
-DEFAULT_KILO_ROUTER_MODEL = "moonshotai/kimi-k2.6"
+DEFAULT_KILO_ROUTER_MODEL = "baidu/ernie-5.5-flash-preview:free"
 KILO_API_KEY_FILE = Path("data/dashboard/kilo/api-key")
 
 FIELDS = {
