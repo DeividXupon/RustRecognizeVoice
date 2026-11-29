@@ -73,6 +73,8 @@ Use `XUPON_ROUTER_PROVIDER=kilo` and `XUPON_KILO_ROUTER_MODEL` for intent overri
 
 Under **Voice & services → Intent provider**, select **Groq** or **OpenRouter**, enter the selected provider's API key and save. Groq defaults to `openai/gpt-oss-20b` and OpenRouter defaults to `baidu/ernie-5.5-flash-preview:free`. Both defaults have free quotas and require a key. An alternate model needs JSON Schema output and native function calls. Set the reply writer independently under **Reply provider**. [Groq limits](https://console.groq.com/docs/rate-limits) · [OpenRouter free variants](https://openrouter.ai/docs/guides/routing/model-variants/free)
 
+Select **Load models** to see catalog suggestions for the intent provider. OpenRouter supplies a public list of text models advertising JSON Schema and tool use. Xupon checks the selected model's endpoints for JSON Schema and required function calls before filling the model ID. Groq shows models with both capabilities listed in its documentation. With a saved or environment key, Xupon checks which of those IDs the Groq account can access. You can also enter a model ID directly. [OpenRouter models](https://openrouter.ai/docs/api/api-reference/models/list-all-models-and-their-properties) · [Groq Structured Outputs](https://console.groq.com/docs/structured-outputs) · [Groq Tool Use](https://console.groq.com/docs/tool-use/overview)
+
 For launcher overrides, choose `XUPON_ROUTER_PROVIDER=groq` with `GROQ_API_KEY`, or `XUPON_ROUTER_PROVIDER=openrouter` with `OPENROUTER_API_KEY`. Override the model with `XUPON_GROQ_ROUTER_MODEL` or `XUPON_OPENROUTER_ROUTER_MODEL`. A key supplied through the environment takes precedence over the saved key. [Environment template](../../.env.example)
 
 ## Optional web research

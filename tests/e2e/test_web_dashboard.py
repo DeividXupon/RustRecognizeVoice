@@ -77,6 +77,13 @@ class DashboardJourney(TerminalJourney):
             self.assertFalse(data["google_configured"])
             self.assertFalse(data["groq_key_configured"])
             self.assertFalse(data["openrouter_key_configured"])
+            status, raw = request("/api/intent-models?provider=groq")
+            self.assertEqual(status, 200, raw)
+            self.assertIn(
+                "openai/gpt-oss-20b",
+                [model["id"] for model in json.loads(raw)["models"]],
+            )
+            self.assertEqual(request("/api/intent-models?provider=unknown")[0], 400)
             self.assertEqual(data["values"]["llm"], "gemini")
             self.assertEqual(data["values"]["router"], "gemini")
             self.assertEqual(
