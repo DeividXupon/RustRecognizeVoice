@@ -1,6 +1,8 @@
 @import 'tailwindcss' source(none);
 @import './theme.css';
 @import './dashboard.css';
+@import './services.css';
+@import './turn-performance.css';
 @source './';
 
 @font-face {
@@ -502,8 +504,11 @@ dialog::backdrop {
   gap: 0.4rem;
   font-weight: 500;
 }
-.fields small,
-.field-status {
+.setting-field {
+  display: grid;
+  gap: .4rem;
+}
+.fields small {
   font-size: 0.875rem;
   font-weight: 400;
 }
@@ -531,25 +536,6 @@ dialog::backdrop {
   text-underline-offset: 3px;
   color: var(--primary);
 }
-.service-list {
-  display: grid;
-  gap: 0.5rem;
-  border-bottom: 1px solid var(--border);
-  padding-bottom: 1.25rem;
-}
-.service-list div {
-  display: flex;
-  justify-content: space-between;
-  align-items: baseline;
-  gap: 1rem;
-}
-.service-list dt {
-  color: var(--muted-foreground);
-}
-.service-list dd {
-  font-weight: 600;
-}
-
 .form-column {
   margin-top: 1.4rem;
 }

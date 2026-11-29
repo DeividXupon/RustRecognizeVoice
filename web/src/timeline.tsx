@@ -6,6 +6,9 @@ import { Input } from './ui/input'
 import { label, timestamp, type ActivityData, type Labels, type TurnDetails } from './api'
 import { Citations, Logs, Pages, QueryState, RecordsTable, Status, TimeValue, turnLink, useQuery } from './observe'
 
+import { ProviderCalls } from './provider-calls'
+import { TurnPerformance } from './turn-performance'
+
 const kinds = ['run', 'turn', 'log', 'provider', 'tool', 'wake', 'device', 'settings']
 type Filters = { days: string; kind: string; component: string; status: string }
 const initial = { days: '7', kind: '', component: '', status: '' }
@@ -79,29 +82,10 @@ export function TurnView({ id, t, zone }: { id: string; t: Labels; zone?: string
   if (!data) return (
     <div className="stack"><a className="record-link" href="#timeline"><ArrowLeft size={15} /> {t.timeline}</a><QueryState error={error} refresh={refresh} t={t} /></div>
   )
-  const marks = Object.entries(data.turn.marks_ms).sort((a, b) => a[1] - b[1])
-  const maximum = Math.max(1, ...marks.map(([, value]) => value))
   return (
     <div className="stack">
       <a className="record-link" href="#timeline"><ArrowLeft size={15} /> {t.timeline}</a>
-      <Card>
-        <CardHeader><CardTitle>{t.turnNumber} {data.turn.worker_turn_id}</CardTitle>
-          <CardDescription>{timestamp(data.turn.started_at, zone)} · {label(t, data.turn.trigger)}</CardDescription>
-        </CardHeader>
-        <CardContent className="turn-summary">
-          <Status value={data.turn.outcome} t={t} />
-          <span>{t.latency} <strong><TimeValue ms={data.turn.response_latency_ms} /></strong></span>
-          {data.wake.map((wake) => <span key={wake.detector}>
-            {t.detector} <strong>{wake.detector}</strong> · {t.score} {wake.score?.toFixed(6) ?? t.none} · {t.threshold} {wake.threshold?.toFixed(6) ?? t.none}
-          </span>)}
-        </CardContent>
-        {marks.length > 0 && <CardContent><ol className="stages">
-          {marks.map(([name, value]) => <li key={name}><span>{label(t, name)}</span>
-            <progress max={maximum} value={value} aria-label={label(t, name)} />
-            <TimeValue ms={value} />
-          </li>)}
-        </ol></CardContent>}
-      </Card>
+      <TurnPerformance key={id} data={data} t={t} zone={zone} />
       {data.tools.length > 0 && <Card>
         <CardHeader><CardTitle>{t.toolsTitle}</CardTitle></CardHeader>
         <RecordsTable columns={[t.toolName, t.result, t.elapsed]}>
@@ -111,16 +95,7 @@ export function TurnView({ id, t, zone }: { id: string; t: Labels; zone?: string
           </td><td><Status t={t} value={tool.outcome} /></td><td><TimeValue ms={tool.duration_ms} /></td></tr>)}
         </RecordsTable>
       </Card>}
-      {data.providers.length > 0 && <Card>
-        <CardHeader><CardTitle>{t.providersTitle}</CardTitle></CardHeader>
-        <RecordsTable columns={[t.service, t.category, t.result, t.elapsed, t.usage]}>
-          {data.providers.map((call) => <tr key={call.id}><td><strong>{call.provider}</strong><small>{call.model}</small></td>
-            <td>{label(t, call.capability)}</td><td><Status t={t} value={call.outcome} />{call.error_code && <small>{call.error_code}</small>}</td>
-            <td><TimeValue ms={call.duration_ms} /></td>
-            <td>{call.usage ? Object.entries(call.usage).map(([key, count]) => <small key={key}>{label(t, key)} {count}</small>) : t.none}</td>
-          </tr>)}
-        </RecordsTable>
-      </Card>}
+      {data.providers.length > 0 && <ProviderCalls calls={data.providers} t={t} zone={zone} />}
       {data.sources.length > 0 && <Card><CardContent><Citations sources={data.sources} t={t} /></CardContent></Card>}
       {data.logs.length > 0 && <Card><CardHeader><CardTitle>{t.diagnostics}</CardTitle></CardHeader>
         <CardContent><Logs logs={data.logs} zone={zone} t={t} /></CardContent></Card>}

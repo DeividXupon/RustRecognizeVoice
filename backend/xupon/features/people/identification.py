@@ -10,6 +10,8 @@ from xupon.bootstrap.regional import message as localized
 from xupon.storage.telemetry import in_turn
 from xupon.voice_interaction.events import EventPublisher
 
+LOCAL_SPEAKER_PREFIX = "local:"
+
 
 class SpeakerError(Exception):
     """A display-safe identification failure."""
@@ -110,6 +112,8 @@ class SpeakerWorker:
                     fields = self.api.identify(pcm, cancelled)
             except SpeakerCancelled:
                 continue
+            except SpeakerError as error:
+                fields = result("error", message=str(error))
             except Exception:
                 fields = result(
                     "error",

@@ -127,7 +127,18 @@ export type Provider = {
   outcome: string
   error_code: string | null
   duration_ms: number
+  occurred_at?: number
   usage?: Record<string, number> | null
+  diagnostics?: {
+    operation?: string
+    response?: {
+      reason?: string
+      http_status?: number
+      provider_code?: number
+      retry_after_s?: number
+      body?: Record<string, unknown>
+    }
+  } | null
 }
 export type Log = {
   id: string

@@ -9,6 +9,7 @@ import httpx
 
 from xupon.adapters.intent_routing.kilo.router import KiloIntentRouter
 from xupon.bootstrap.providers import ProviderSettings, ReplyOptions
+from xupon.bootstrap.regional import message
 from xupon.bootstrap.routed_replies import kilo_writer, routed_replies
 from xupon.conversation.routing.catalogue import tools_for
 from xupon.conversation.routing.contracts import (
@@ -40,10 +41,44 @@ def function(name: str, arguments: str) -> dict[str, object]:
 
 
 class KiloIntentTests(unittest.IsolatedAsyncioTestCase):
+    async def test_kilo_rate_limit_reports_ip_quota_only_when_identified(self) -> None:
+        """Given either the documented IP quota rejection or another provider 429,
+        When the Kilo intent router requests a classification,
+        Then the error names the 200-request quota only when Kilo identifies it.
+
+        Source: docs/guides/providers.md#connect-kilo-gateway
+        """
+        for detail, key in (
+            (
+                "Rate limit exceeded for free models. Please try again later.",
+                "kilo.quota",
+            ),
+            ("Provider returned error", "kilo.rate_limited"),
+        ):
+            with (
+                self.subTest(key=key),
+                patch(
+                    "xupon.adapters.intent_routing.kilo.router.api_key", return_value=""
+                ),
+            ):
+                router = KiloIntentRouter(
+                    KIMI,
+                    "en",
+                    httpx.MockTransport(
+                        lambda _: httpx.Response(
+                            429, json={"error": {"message": detail, "code": 429}}
+                        )
+                    ),
+                )
+                self.addAsyncCleanup(router.aclose)
+                with self.assertRaises(RouterUnavailable) as error:
+                    await router.classify("Hello", ("conversation.answer",))
+                self.assertEqual(str(error.exception), message(key, spoken=True))
+
     async def test_kimi_preserves_local_session_context_and_topic_updates(self) -> None:
         """Given four eligible recent records and a summary attached to a Kimi retry,
         When the router receives the follow-up classification,
-        Then the summary stays separate and the route can add a topic detail.
+        Then the summary stays separate and diagnostics keep the returned route path.
 
         Source: docs/engineering/intent-routing.md#follow-a-request
         """
@@ -82,11 +117,36 @@ class KiloIntentTests(unittest.IsolatedAsyncioTestCase):
 
         router = KiloIntentRouter(KIMI, "pt-BR", httpx.MockTransport(respond))
         self.addAsyncCleanup(router.aclose)
-        with patch.dict("os.environ", {"KILO_API_KEY": "fixture"}, clear=True):
+        with (
+            patch.dict("os.environ", {"KILO_API_KEY": "fixture"}, clear=True),
+            patch("xupon.storage.telemetry.active", return_value=object()),
+            patch("xupon.storage.telemetry.record_provider") as recorded,
+        ):
             steps = await router.classify(
                 text, [], [*records, {SUMMARY_FIELD: summary}]
             )
         self.assertEqual(steps, (RouteStep("conversation.answer", text, topic=topic),))
+        self.assertEqual(
+            recorded.call_args.kwargs["diagnostics"],
+            {
+                "operation": "classify",
+                "response": {
+                    "http_status": 200,
+                    "body": {
+                        "choices": [
+                            {
+                                "finish_reason": "stop",
+                                "message": {
+                                    "content": {
+                                        "steps": [{"path": "conversation.answer"}]
+                                    }
+                                },
+                            }
+                        ]
+                    },
+                },
+            },
+        )
 
     async def test_kilo_routes_and_writes_without_a_google_project_or_token(
         self,

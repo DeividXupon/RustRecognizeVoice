@@ -1,6 +1,6 @@
 # Configure speech and language providers
 
-After [installing the worker](installation.md), choose the capabilities you need. The default spoken conversation uses ElevenLabs for transcription and synthesis and Google Vertex AI for intent routing and writing. Each provider charges its own account for live usage. Local wake detection and the terminal demo can run without credentials.
+After [installing the worker](installation.md), choose the capabilities you need. The default spoken conversation uses ElevenLabs for transcription and synthesis and Google Vertex AI for intent routing and writing. Hosted services can charge the account used to access them. Local wake detection and the terminal demo can run without credentials.
 
 Use `XUPON_SPEAKER_IDENTIFICATION_PROVIDER=none` to turn off identification independently of transcription, replies and speech output.
 
@@ -18,6 +18,18 @@ Use `XUPON_SPEAKER_IDENTIFICATION_PROVIDER=none` to turn off identification inde
 For a transcription-only installation, provide `ELEVENLABS_API_KEY` in the launcher environment or set `ELEVENLABS_API_KEY_FILE` to your private key file. The recognition adapter can use either without a voice ID. Run `bash scripts/run.sh --no-answer` and check the final transcript. On a Linux desktop include `--pipeline legacy` in launch commands. [Key lookup](../../backend/xupon/adapters/auth/elevenlabs/credentials.py)
 
 Speaker identification is an optional additional ElevenLabs request per utterance. To enable it, register the voices in your ElevenLabs Speaker Library, then associate each ID with its local profile using the installation storage command. [Link a speaker](../engineering/storage.md#upgrade-an-installation) [Speaker settings](../../config/speakers.example.json) · [People and reminders](features.md#people-calendar-and-reminders)
+
+## Use Sherpa-ONNX for local speaker identification
+
+In **Voice & services → Voice input**, select **Sherpa-ONNX · CAM++ INT8** under **Identify who is speaking** and save. Xupon compares each utterance with approved recordings from its [voice enrollment](features.md#people-calendar-and-reminders). Finish enrollment for anyone whose profile still lacks local recordings. The equivalent installation override is `XUPON_SPEAKER_IDENTIFICATION_PROVIDER=sherpa_onnx`.
+
+With enrollment in place, Xupon downloads the public model, about 8.6 MB, when identification first needs it. The worker runs the model on the CPU with a local cache. The downloadable model and local inference require no API key. Audio and voice embeddings stay on the device for this capability. [CAM++ INT8 model](https://huggingface.co/Luigi/campplus-zh-en-onnx)
+
+## Use UncloseAI Parakeet V3 for transcription
+
+In the Xupon dashboard, open **Voice & services** and select **UncloseAI (Parakeet V3)** under **Understand my speech**. You can also select it with `XUPON_STT_PROVIDER=uncloseai`. On the first start with Parakeet selected, Xupon downloads about 2.5 GB of model files into the installation's `models/` directory. Allow the model to finish loading before speaking.
+
+The worker runs the model itself on the CPU. Once the files are cached, transcription can run offline and requires no API key. Parakeet automatically detects the spoken language, including Portuguese, and displays the transcript at the end of the utterance. [Parakeet model card](https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3)
 
 ## Use Piper for local speech
 
@@ -50,6 +62,8 @@ To select **Google Speech** for transcription, enable the Cloud Speech-to-Text A
 Open **Voice & services** in the dashboard and select **Kilo Gateway** under **Reply provider**. Keep the default `kilo-auto/free` or enter a model ID from the Kilo catalog. Free models allow **200 requests per hour per IP**, with or without a key. For a model that requires authentication, enter a Kilo API key. Use **Remove saved key** and save to return to anonymous access. [Kilo model catalog](https://kilo.ai/models) · [Kilo rate limits](https://kilo.ai/docs/gateway/usage-and-billing)
 
 To route intent through Kilo, select **Kilo Gateway** under **Intent provider**. The default model is `baidu/ernie-5.5-flash-preview:free` and supports anonymous requests. Enter a Kilo key when using a paid model such as `moonshotai/kimi-k2.6`. The intent and reply models are configured independently. Private profile registration still uses Gemini on Vertex AI.
+
+The Kilo Gateway and the provider serving a model can both apply rate limits. Xupon shows the 200-per-hour IP quota when the gateway identifies it in the response. Other HTTP 429 responses show a general rate-limit message. [Free model limits](https://kilo.ai/docs/gateway/usage-and-billing#free-model-rate-limits) · [Provider limits](https://kilo.ai/docs/getting-started/using-kilo-for-free)
 
 When selected for intent, Kilo receives the current utterance and eligible recent routing records. When selected for writing, Kilo receives the input for writing replies, including any conversation history, relevant preferences and tool results used for that reply. Kilo's Auto Free tier may route requests to providers that log prompts and outputs. Check the selected model's terms before sending personal or confidential information. [Kilo model data handling](https://kilo.ai/docs/gateway/models-and-providers)
 

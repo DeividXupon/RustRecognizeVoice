@@ -4,8 +4,8 @@ Choose the contract for the capability you want to change. The feature owns the 
 
 | Capability | Contract | Current implementation |
 | --- | --- | --- |
-| Speech to text | [SpeechRecognizer and RecognitionStream](../../backend/xupon/voice_interaction/speech_input/ports.py) | [ElevenLabs or Google](../../backend/xupon/adapters/stt/) |
-| Speaker identification | [SpeakerRecognizer](../../backend/xupon/features/people/identification.py) | [ElevenLabs](../../backend/xupon/adapters/speaker_identification/elevenlabs/) or `none` |
+| Speech to text | [SpeechRecognizer and RecognitionStream](../../backend/xupon/voice_interaction/speech_input/ports.py) | [ElevenLabs, Google or UncloseAI](../../backend/xupon/adapters/stt/) |
+| Speaker identification | [SpeakerRecognizer](../../backend/xupon/features/people/identification.py) | [ElevenLabs](../../backend/xupon/adapters/speaker_identification/elevenlabs/), [Sherpa-ONNX](../../backend/xupon/adapters/speaker_identification/sherpa_onnx/) or `none` |
 | Intent classification and function selection | [IntentRouter](../../backend/xupon/conversation/routing/contracts.py) | [Gemini, Kilo Gateway, Groq and OpenRouter](../../backend/xupon/adapters/intent_routing/) |
 | Reply text | [TextWriter](../../backend/xupon/conversation/routing/replies.py) | [Gemini](../../backend/xupon/adapters/llm/gemini/text.py) or [Kilo Gateway](../../backend/xupon/adapters/llm/kilo/text.py) |
 | Web research | [Research](../../backend/xupon/conversation/tools.py) | [DDGS and SearXNG](../../backend/xupon/adapters/research/) |
@@ -32,6 +32,12 @@ Both modes discard performance directions and synthesize bounded text segments. 
 
 Select speaker identification independently of transcription with `speaker_identification` in `providers.json` or its environment override `XUPON_SPEAKER_IDENTIFICATION_PROVIDER`. Both worker modes use the same factory. Existing installations default to ElevenLabs and retain their enrollment settings. Selecting `none` skips the identifier and its worker entirely. Register a replacement factory under its own name and implement `SpeakerRecognizer.identify` with the existing PCM, cancellation and result contract.
 
+### Sherpa-ONNX CAM++ INT8
+
+Select `sherpa_onnx` to use approved enrollment WAVs from the local people store. The first usable speaker check with enrollment downloads the pinned 8.6 MB weights to `models/sherpa-onnx-campplus-int8/`. Xupon verifies the SHA-256 before loading the weights. A complete cache runs offline. The speaker worker runs the CPU encoder and keeps enrollment vectors in memory. A later request rechecks the approved files, invalidates changed recordings and drops removed ones. [Sherpa-ONNX bindings](https://github.com/k2-fsa/sherpa-onnx/blob/v2.0.3/sherpa-onnx/python/csrc/speaker-embedding-extractor.cc) · [CAM++ INT8 model](https://huggingface.co/Luigi/campplus-zh-en-onnx)
+
+The encoder accepts a voiced clip of at least one second and uses its first five seconds to bound CPU work. The adapter averages normalized embeddings from each profile's approved WAVs. A known voice requires at least 0.65 cosine similarity and a lead of at least 0.10 over the next profile. The public held-out recordings exercise same-speaker matches and rejection of an unenrolled speaker with these settings. Short or near-silent input leaves identification idle. Ambiguous matches stay unknown. A recognized local voice resolves to the current profile through its stable ID. A superseded turn discards the result when active inference finishes.
+
 ## Change the recognizer, writer or router
 
 Use provider-neutral prompts and errors for shared conversation rules. Only the adapter that can identify the failing service should name it in a diagnostic.
@@ -39,3 +45,9 @@ Use provider-neutral prompts and errors for shared conversation rules. Only the 
 A recognizer opens a session, accepts ordered PCM and emits partial, endpoint, final or error events through the recognition callback. The capture code owns wake and end-of-turn policy. [Transcription](../../backend/xupon/voice_interaction/speech_input/transcription.py) · [Recognition tests](../../tests/backend/voice/application/test_transcription__endpoints.py)
 
 Compose a replacement writer with the shared route coordinator. It streams reply text and closes its transport. Registration has a separate structured-reply interface. For a new router, map the provider’s structured decisions and native calls to the routing contracts, then register a factory at bootstrap. The router and writer are configured independently. [Writer composition](../../backend/xupon/bootstrap/routed_replies.py) · [Router factories](../../backend/xupon/bootstrap/router.py) · [Routed reply tests](../../tests/backend/routing/integration/test_routed_replies.py)
+
+### UncloseAI Parakeet V3
+
+Select `uncloseai` for STT in either pipeline. The voice worker prepares the pinned Parakeet V3 ONNX weights during startup and stores them in the installation's `models/` directory. A complete cache starts offline. The recognizer buffers up to 30 seconds of ordered mono 16 kHz PCM16. At capture completion it converts the audio to float samples and runs the local CPU model on its inference thread. Cancelling discards queued work and suppresses a running inference's result. An inference already executing can finish. [ONNX model revision](https://huggingface.co/istupakov/parakeet-tdt-0.6b-v3-onnx/tree/8f23f0c03c8761650bdb5b40aaf3e40d2c15f1ce) · [ONNX ASR](https://github.com/istupakov/onnx-asr)
+
+Parakeet supplies text after capture ends. The recognizer declares `provides_partials = False`, so streaming mode uses Smart Turn and local silence without waiting for text. Legacy mode uses its local silence endpoint. [Voice interaction](voice-interaction.md#from-wake-to-a-final-transcript)

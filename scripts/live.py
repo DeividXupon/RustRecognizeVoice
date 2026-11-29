@@ -82,10 +82,14 @@ def main() -> int:
         )
         return 0
     if args.action == "list":
+        local_needs = {
+            "local": "local service",
+            "local_model": "local model (downloaded automatically)",
+        }
         for case in CASES:
             desc, source = case.evidence()
-            needs = ", ".join(case.required) or (
-                "local service" if case.account == "local" else "public endpoint"
+            needs = ", ".join(case.required) or local_needs.get(
+                case.account, "public endpoint"
             )
             if case.optional:
                 needs += f" (optional: {', '.join(case.optional)})"

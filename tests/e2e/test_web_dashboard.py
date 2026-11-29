@@ -16,7 +16,7 @@ class DashboardJourney(TerminalJourney):
 
     def test_configure_during_reply(self) -> None:
         """Given a fresh installation with synthetic audio, an active spoken reply and a separate Cloud SDK profile,
-        When a browser edits voice providers during playback and configures Groq and OpenRouter for intent,
+        When a browser selects Parakeet and Sherpa-ONNX during playback and configures Groq and OpenRouter for intent,
         Then settings apply after the reply, key values remain private and Google is configured only after dashboard login.
 
         Source: docs/engineering/frontend-worker.md#local-web-dashboard
@@ -97,9 +97,17 @@ class DashboardJourney(TerminalJourney):
             )
             app_script = request("/app.js")[1]
             self.assertIn(b"Provedor de inten", app_script)
-            self.assertIn(b"200 requests per hour per IP", app_script)
+            self.assertIn(b"UncloseAI (Parakeet V3)", app_script)
             self.assertIn(b"Groq intent model ID", app_script)
             self.assertIn(b"OpenRouter intent model ID", app_script)
+            self.assertIn(b"CAM++ INT8", app_script)
+            self.assertIn(b"Interaction flowchart", app_script)
+            flow_bundle = re.search(rb"assets/turn-flow-[\w-]+\.js", app_script)
+            assert flow_bundle is not None
+            flow_status, flow_script = request("/" + flow_bundle.group().decode())
+            self.assertEqual(flow_status, 200)
+            self.assertIn(b"data-flow-node", flow_script)
+            self.assertIn(b"200 requests per hour per IP", app_script)
             self.assertEqual(data["values"]["searxng_url"], "")
             self.assertEqual(data["values"]["conversation_initial_minutes"], "15")
             self.assertEqual(data["values"]["conversation_extension_minutes"], "15")
@@ -133,6 +141,10 @@ class DashboardJourney(TerminalJourney):
             status, raw = request(url_turn)
             self.assertEqual(status, 200, raw)
             details = json.loads(raw)
+            self.assertIn(
+                {"operation": "search"},
+                [call["diagnostics"] for call in details["providers"]],
+            )
             self.assertEqual(
                 [
                     (call["provider"], call["outcome"])
@@ -152,7 +164,8 @@ class DashboardJourney(TerminalJourney):
             status, raw = request(
                 "/api/settings",
                 {
-                    "stt": "google",
+                    "stt": "uncloseai",
+                    "speaker_identification": "sherpa_onnx",
                     "api_key": "fictional-key-for-test",
                     "llm": "kilo",
                     "router": "kilo",
@@ -172,7 +185,10 @@ class DashboardJourney(TerminalJourney):
             self.assertNotIn(b"fictional-kilo-key", raw)
             configured = json.loads(raw)
             self.assertTrue(configured["kilo_key_configured"])
-            self.assertEqual(configured["values"]["stt"], "google")
+            self.assertEqual(configured["values"]["stt"], "uncloseai")
+            self.assertEqual(
+                configured["values"]["speaker_identification"], "sherpa_onnx"
+            )
             self.assertEqual(configured["values"]["llm"], "kilo")
             self.assertEqual(configured["values"]["router"], "kilo")
             self.assertEqual(configured["values"]["kilo_router_model"], "vendor/intent")

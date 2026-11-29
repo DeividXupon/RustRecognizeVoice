@@ -26,6 +26,8 @@ from pathlib import Path
 from typing import Generic, Literal, Protocol, TypeVar, overload, runtime_checkable
 
 from xupon.conversation.ports import BatchReplyGenerator, ReplyGenerator
+from xupon.voice_interaction.events import EventPublisher
+from xupon.bootstrap.regional import message as localized
 from xupon.voice_interaction.speech_input.ports import SpeechRecognizer
 from xupon.voice_interaction.speech_output.ports import (
     BatchSpeechSynthesizer,
@@ -160,9 +162,30 @@ def eleven_speaker_identifier() -> SpeakerRecognizer:
     return SpeakerIdentifier()
 
 
+def sherpa_speaker_identifier() -> SpeakerRecognizer:
+    """Bind local speaker matching to the installation's approved recordings."""
+    from xupon.adapters.speaker_identification.sherpa_onnx.identifier import (
+        SherpaSpeakerIdentifier,
+    )
+    from xupon.adapters.speaker_identification.sherpa_onnx.model import MODEL_DIR
+    from xupon.features.people.sqlite_store import installed_people
+
+    def recordings() -> dict[str, tuple[Path, ...]]:
+        """Read only the current installation's enrollment references when needed."""
+        return installed_people().speaker_recordings()
+
+    return SherpaSpeakerIdentifier(
+        Path(os.getenv("XUPON_ROOT", ".")) / MODEL_DIR, recordings
+    )
+
+
 def speaker_factories() -> dict[str, Callable[[], SpeakerRecognizer | None]]:
     """Provide lazy defaults for both configured and programmatically constructed registries."""
-    return {"elevenlabs": eleven_speaker_identifier, "none": lambda: None}
+    return {
+        "elevenlabs": eleven_speaker_identifier,
+        "sherpa_onnx": sherpa_speaker_identifier,
+        "none": lambda: None,
+    }
 
 
 def google_recognizer(project: str | None, streaming: bool) -> SpeechRecognizer:
@@ -170,6 +193,15 @@ def google_recognizer(project: str | None, streaming: bool) -> SpeechRecognizer:
     from xupon.adapters.stt.google.recognizer import GoogleSpeech
 
     return GoogleSpeech(project, smart_turn=streaming)
+
+
+def unclose_recognizer(_project: str | None, streaming: bool) -> SpeechRecognizer:
+    """Prepare Parakeet V3 inside the voice worker when selected."""
+    from xupon.adapters.stt.uncloseai.model import MODEL_DIR, Parakeet
+    from xupon.adapters.stt.uncloseai.recognizer import UncloseSpeech
+
+    model = Parakeet(Path(os.getenv("XUPON_ROOT", ".")) / MODEL_DIR)
+    return UncloseSpeech(model.transcribe, smart_turn=streaming)
 
 
 def streaming_gemini(options: ReplyOptions) -> ReplyGenerator:
@@ -250,7 +282,11 @@ class Providers:
         """Resolve installed provider registrations for this household."""
         return cls(
             ProviderSettings.load(),
-            {"elevenlabs": eleven_recognizer, "google": google_recognizer},
+            {
+                "elevenlabs": eleven_recognizer,
+                "google": google_recognizer,
+                "uncloseai": unclose_recognizer,
+            },
             {
                 "gemini": Modes(streaming_gemini, batch_gemini),
                 "kilo": Modes(streaming_kilo, batch_kilo),
@@ -270,9 +306,17 @@ class Providers:
         )
         return factory()
 
-    def recognizer(self, *, project: str | None, streaming: bool) -> SpeechRecognizer:
+    def recognizer(
+        self,
+        *,
+        project: str | None,
+        streaming: bool,
+        emit: EventPublisher | None = None,
+    ) -> SpeechRecognizer:
         """Build the selected recognizer for the requested worker mode."""
         factory = selected(self.recognizers, self.settings.stt, "STT")
+        if emit is not None and self.settings.stt == "uncloseai":
+            emit("notice", message=localized("stt.uncloseai_preparing"), error=False)
         return factory(project, streaming)
 
     @overload

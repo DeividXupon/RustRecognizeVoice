@@ -1,12 +1,12 @@
-import { Fragment, useState, type FormEvent } from 'react'
-import { ExternalLink, LockKeyhole } from 'lucide-react'
-import { Card, CardContent, CardHeader, CardTitle } from './ui/card'
+import { useState, type FormEvent, type ReactNode } from 'react'
+import { ExternalLink, KeyRound, LockKeyhole, MessagesSquare, Mic, Volume2 } from 'lucide-react'
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from './ui/card'
 import { Input } from './ui/input'
 import { Button } from './ui/button'
 import { post, message, timestamp, type Field, type Settings, type Labels } from './api'
 
-import { Status } from './observe'
 import { IntentModelCatalog } from './intent-model-catalog'
+import { Status } from './observe'
 
 type FormProps = { settings: Settings; t: Labels; reload: () => Promise<void> }
 type ProviderKey = 'kilo_api_key' | 'groq_api_key' | 'openrouter_api_key'
@@ -124,11 +124,7 @@ export function SettingsForm({
   const [notice, setNotice] = useState('')
   const [busy, setBusy] = useState(false)
   const sections: Record<typeof area, Field[]> = {
-    services: [
-      'stt', 'voice_id', 'tts_model', 'speaker_identification', 'router',
-      ...routerModelFields,
-      'llm', 'kilo_model', 'windows_output_device',
-    ],
+    services: [],
     google: ['project_id'],
     websearch: ['research_enabled', 'search_engines', 'searxng_url'],
     prefs: ['ui_language', 'speech_language', 'timezone', 'holiday_region', 'weather_location', 'units',
@@ -136,23 +132,8 @@ export function SettingsForm({
   }
   const kiloSelected = (draft.llm ?? settings.values.llm) === 'kilo'
   const router = draft.router ?? settings.values.router
-  const routerModel = routerModels[router] ?? routerModels.gemini
-  const fields = sections[area].filter((key) => {
-    if (key === 'kilo_model') return kiloSelected
-    return !routerModelFields.includes(key) || key === routerModel
-  })
-  const credentials: { field: ProviderKey; configured: boolean; hint: string }[] = []
-  if (area === 'services') {
-    if (kiloSelected || router === 'kilo') {
-      credentials.push({ field: 'kilo_api_key', configured: settings.kilo_key_configured, hint: t.kiloKeyHint })
-    }
-    if (router === 'groq') {
-      credentials.push({ field: 'groq_api_key', configured: settings.groq_key_configured, hint: t.apiKeyRequired })
-    }
-    if (router === 'openrouter') {
-      credentials.push({ field: 'openrouter_api_key', configured: settings.openrouter_key_configured, hint: t.apiKeyRequired })
-    }
-  }
+  const routerModel = routerModels[router] ?? 'router_model'
+  const usesKilo = kiloSelected || router === 'kilo'
   const options: Partial<Record<Field, [string, string][]>> = {
     ui_language: [
       ['en', 'English'],
@@ -161,11 +142,16 @@ export function SettingsForm({
     stt: [
       ['elevenlabs', 'ElevenLabs'],
       ['google', 'Google'],
+      ['uncloseai', 'UncloseAI (Parakeet V3)'],
     ],
     llm: [['gemini', 'Gemini'], ['kilo', 'Kilo Gateway']],
     router: [['gemini', 'Gemini'], ['kilo', 'Kilo Gateway'], ['groq', 'Groq'], ['openrouter', 'OpenRouter']],
     tts_model: [['eleven_v4', 'Eleven v4'], ['eleven_v3', 'Eleven v3']],
-    speaker_identification: [['elevenlabs', 'ElevenLabs'], ['none', t.disabled]],
+    speaker_identification: [
+      ['elevenlabs', 'ElevenLabs'],
+      ['sherpa_onnx', 'Sherpa-ONNX · CAM++ INT8'],
+      ['none', t.disabled],
+    ],
     research_enabled: [['false', t.disabled], ['true', t.enabled]],
     search_engines: [
       ['ddgs,searxng', 'DDGS → SearXNG'], ['searxng,ddgs', 'SearXNG → DDGS'],
@@ -176,20 +162,26 @@ export function SettingsForm({
       ['imperial', t.imperial],
     ],
   }
+  const changed = Object.fromEntries(
+    Object.entries(draft).filter(([key, value]) => {
+      if (value === undefined) return false
+      if (key === 'kilo_api_key') return usesKilo
+      if (key === 'groq_api_key') return router === 'groq'
+      if (key === 'openrouter_api_key') return router === 'openrouter'
+      if (key === 'kilo_model' && !kiloSelected) return false
+      if (routerModelFields.includes(key as Field) && key !== routerModel) return false
+      if (key === 'api_key') return Boolean(value)
+      return settings.values[key as Field] !== value
+    }),
+  )
+  const dirty = Object.keys(changed).length > 0
+
   async function save(event: FormEvent) {
     event.preventDefault()
     setBusy(true)
     setNotice('')
     try {
-      const changed = Object.fromEntries(
-        Object.entries(draft).filter(([key, value]) => {
-          if (value === undefined) return false
-          if (key === 'api_key') return Boolean(value)
-          if (credentials.some(({ field }) => key === field)) return true
-          return fields.includes(key as Field) && settings.values[key as Field] !== value
-        }),
-      )
-      if (Object.keys(changed).length) await post('settings', changed)
+      if (dirty) await post('settings', changed)
       setDraft({})
       await reload()
     } catch (error) {
@@ -198,143 +190,189 @@ export function SettingsForm({
       setBusy(false)
     }
   }
-  return (
-    <Card>
-      <CardContent>
-        <form onSubmit={save} className="fields">
-          {area === 'services' && (
-            <dl className="service-list">
-              <div>
-                <dt>{t.voiceService}</dt>
-                <dd>ElevenLabs</dd>
-              </div>
-            </dl>
-          )}
-          {fields.map((key) => {
-            const value = draft[key] ?? settings.values[key] ?? ''
-            const isGatewayModel = key === 'kilo_model' || (key === routerModel && router !== 'gemini')
-            const props = {
-              value,
-              disabled: settings.locked.includes(key) || busy,
-              onChange: (
-                event: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>,
-              ) => setDraft({ ...draft, [key]: event.target.value }),
-            }
-            return (
-              <Fragment key={key}>
-                <label>
-                  {t[key]}
-                  {options[key] ? (
-                    <select {...props} aria-describedby={key === 'llm' && kiloSelected ? 'kilo-free-limit' : undefined}>
-                      {options[key].map(([v, l]) => (
-                        <option value={v} key={v}>
-                          {l}
-                        </option>
-                      ))}
-                    </select>
-                  ) : (
-                    <Input
-                      {...props}
-                      spellCheck={false}
-                      maxLength={isGatewayModel ? 128 : 256}
-                      required={isGatewayModel}
-                      placeholder={key === 'searxng_url' ? t.managedSearxng : undefined}
-                    />
-                  )}
-                  {settings.locked.includes(key) ? (
-                    <small>
-                      <LockKeyhole size={12} /> {t.locked}
-                    </small>
-                  ) : (
-                    key === 'timezone' && <small>{t.timeHint}</small>
-                  )}
-                </label>
-                {key === routerModel && (router === 'groq' || router === 'openrouter') && (
-                  <IntentModelCatalog key={router} provider={router} t={t}
-                    disabled={busy || settings.locked.includes(routerModel)}
-                    onSelect={(model) => setDraft((current) => ({ ...current, [routerModel]: model }))} />
-                )}
-                {key === 'llm' && kiloSelected && <small id="kilo-free-limit">{t.kiloFreeLimit}</small>}
-                {key === 'kilo_model' && (
-                  <a
-                    className="auth-link"
-                    href="https://kilo.ai/models"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                  >
-                    {t.kiloModels} <ExternalLink size={15} />
-                  </a>
-                )}
-              </Fragment>
-            )
+
+  function field(key: Field) {
+    const id = 'setting-' + key
+    const value = draft[key] ?? settings.values[key] ?? ''
+    const locked = settings.locked.includes(key)
+    const isProviderModel = key !== 'router_model' && (
+      key === 'kilo_model' || routerModelFields.includes(key)
+    )
+    const showKiloLimit = (key === 'router' || key === 'llm') && value === 'kilo'
+    const props = {
+      id,
+      'aria-describedby': showKiloLimit ? 'kilo-free-limit' : undefined,
+      value,
+      disabled: locked || busy,
+      onChange: (event: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) =>
+        setDraft({ ...draft, [key]: event.target.value }),
+    }
+    return (
+      <div className="setting-field" key={key}>
+        <label htmlFor={id}>{t[key]}</label>
+        {options[key] ? (
+          <select {...props}>
+            {options[key].map(([v, l]) => <option value={v} key={v}>{l}</option>)}
+          </select>
+        ) : (
+          <Input
+            {...props}
+            spellCheck={false}
+            maxLength={isProviderModel ? 128 : 256}
+            required={isProviderModel}
+            placeholder={key === 'searxng_url' ? t.managedSearxng : undefined}
+          />
+        )}
+        {key === 'stt' && value === 'uncloseai' && <small>{t.parakeetHint}</small>}
+        {key === 'speaker_identification' && value === 'sherpa_onnx' && <small>{t.sherpaHint}</small>}
+        {locked ? <small><LockKeyhole size={12} /> {t.locked}</small>
+          : key === 'timezone' && <small>{t.timeHint}</small>}
+      </div>
+    )
+  }
+
+  function credential(key: 'api_key' | ProviderKey, configured: boolean) {
+    const id = 'setting-' + key
+    const locked = settings.locked.includes(key)
+    return (
+      <div className="setting-field">
+        <div className="credential-label">
+          <label htmlFor={id}>{t[key]}</label>
+          <span className={'status-pill ' + (configured ? 'success' : 'neutral')}>
+            {configured ? t.configured : t.missing}
+          </span>
+        </div>
+        <Input
+          id={id}
+          type="password"
+          autoComplete="new-password"
+          maxLength={4096}
+          disabled={busy || locked}
+          value={draft[key] ?? ''}
+          onChange={(event) => setDraft({
+            ...draft, [key]: event.target.value || undefined,
           })}
-          {credentials.map(({ field, configured, hint }) => (
-            <div className="fields" key={field}>
-              <label>
-                {t[field]}
-                <span className="field-status">
-                  {configured ? t.configured : t.missing}
-                </span>
-                <Input
-                  type="password"
-                  autoComplete="new-password"
-                  maxLength={4096}
-                  disabled={busy || settings.locked.includes(field)}
-                  value={draft[field] ?? ''}
-                  onChange={(event) =>
-                    setDraft({ ...draft, [field]: event.target.value || undefined })
-                  }
+        />
+        {locked ? <small><LockKeyhole size={12} /> {t.locked}</small>
+          : key === 'kilo_api_key' ? <small>{t.kiloKeyHint}</small>
+          : configured ? <small>{t.replace}</small>
+          : key !== 'api_key' && <small>{t.apiKeyRequired}</small>}
+        {key !== 'api_key' && draft[key] === '' && <small>{t.keyRemovalPending}</small>}
+      </div>
+    )
+  }
+
+  function providerCredential(key: ProviderKey, configured: boolean) {
+    return (
+      <div className="fields service-field-group" key={key}>
+        {credential(key, configured)}
+        {configured && !settings.locked.includes(key) && (
+          <Button
+            type="button"
+            className="w-fit"
+            variant="outline"
+            disabled={busy}
+            onClick={() => setDraft({ ...draft, [key]: draft[key] === '' ? undefined : '' })}
+          >
+            {draft[key] === '' ? t.cancel : t.removeSavedKey}
+          </Button>
+        )}
+      </div>
+    )
+  }
+
+  const controls = (
+    <div className={area === 'services' ? 'service-actions' + (dirty ? ' service-actions-pending' : '') : 'actions'}>
+      {notice && <p role="alert">{notice}</p>}
+      <div className="actions">
+        {area === 'services' && dirty && (
+          <Button type="button" variant="outline" disabled={busy} onClick={() => { setDraft({}); setNotice('') }}>
+            {t.discardChanges}
+          </Button>
+        )}
+        <Button disabled={busy || !dirty}>{busy ? t.saving : t.save}</Button>
+      </div>
+    </div>
+  )
+
+  if (area !== 'services') return (
+    <Card><CardContent>
+      <form onSubmit={save} className="fields">
+        {sections[area].map(field)}
+        {controls}
+      </form>
+    </CardContent></Card>
+  )
+
+  return (
+    <form className="fields service-settings" onSubmit={save}>
+      <div className="service-grid">
+        <div className="stack">
+          <ServiceCard title={t.voiceInput} description={t.voiceInputHint} icon={<Mic size={18} />}>
+            {field('stt')}
+            {field('speaker_identification')}
+          </ServiceCard>
+          <ServiceCard title={t.voiceOutput} description={t.voiceOutputHint} icon={<Volume2 size={18} />}>
+            {field('tts_model')}
+            {field('voice_id')}
+            {field('windows_output_device')}
+          </ServiceCard>
+        </div>
+        <div className="stack">
+          <ServiceCard title={t.languageServices} description={t.languageServicesHint} icon={<MessagesSquare size={18} />}>
+            <div className="fields service-field-group">
+              {field('router')}
+              {field(routerModel)}
+              {(router === 'groq' || router === 'openrouter') && (
+                <IntentModelCatalog
+                  key={router}
+                  provider={router}
+                  t={t}
+                  disabled={busy || settings.locked.includes(routerModel)}
+                  onSelect={(model) => setDraft((current) => ({ ...current, [routerModel]: model }))}
                 />
-                <small>{hint}</small>
-                {settings.locked.includes(field) && <small>{t.locked}</small>}
-                {draft[field] === '' && <small>{t.keyRemovalPending}</small>}
-              </label>
-              {configured && !settings.locked.includes(field) && (
-                <div>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    disabled={busy}
-                    onClick={() => setDraft({
-                      ...draft, [field]: draft[field] === '' ? undefined : '',
-                    })}
-                  >
-                    {draft[field] === '' ? t.cancel : t.removeSavedKey}
-                  </Button>
-                </div>
               )}
             </div>
-          ))}
-          {area === 'services' && (
-            <label>
-              {t.api_key}
-              <span className="field-status">
-                {settings.key_configured ? t.configured : t.missing}
-              </span>
-              <Input
-                type="password"
-                autoComplete="new-password"
-                disabled={busy || settings.locked.includes('api_key')}
-                value={draft.api_key ?? ''}
-                onChange={(e) =>
-                  setDraft({ ...draft, api_key: e.target.value })
-                }
-              />
-              {settings.locked.includes('api_key') ? (
-                <small>{t.locked}</small>
-              ) : (
-                settings.key_configured && <small>{t.replace}</small>
-              )}
-            </label>
-          )}
-          <div>
-            <Button disabled={busy || !Object.values(draft).some((value) => value !== undefined)}>
-              {busy ? t.saving : t.save}
-            </Button>
-          </div>
-          {notice && <p role="alert">{notice}</p>}
-        </form>
-      </CardContent>
+            <div className="fields service-field-group">
+              {field('llm')}
+              {kiloSelected && field('kilo_model')}
+            </div>
+            {usesKilo && <>
+              <small id="kilo-free-limit">{t.kiloFreeLimit}</small>
+              <a className="auth-link" href="https://kilo.ai/models" target="_blank" rel="noopener noreferrer">
+                {t.kiloModels} <ExternalLink size={15} />
+              </a>
+            </>}
+          </ServiceCard>
+          <ServiceCard title={t.serviceCredentials} description={t.serviceCredentialsHint} icon={<KeyRound size={18} />}>
+            {credential('api_key', settings.key_configured)}
+            {usesKilo && providerCredential('kilo_api_key', settings.kilo_key_configured)}
+            {router === 'groq' && providerCredential('groq_api_key', settings.groq_key_configured)}
+            {router === 'openrouter' && providerCredential('openrouter_api_key', settings.openrouter_key_configured)}
+          </ServiceCard>
+        </div>
+      </div>
+      {controls}
+    </form>
+  )
+}
+
+function ServiceCard({ title, description, icon, children }: {
+  title: string
+  description: string
+  icon: ReactNode
+  children: ReactNode
+}) {
+  return (
+    <Card className="service-card">
+      <CardHeader className="service-card-heading">
+        <span className="service-card-icon" aria-hidden="true">{icon}</span>
+        <div>
+          <CardTitle><h2>{title}</h2></CardTitle>
+          <CardDescription>{description}</CardDescription>
+        </div>
+      </CardHeader>
+      <CardContent className="fields">{children}</CardContent>
     </Card>
   )
 }

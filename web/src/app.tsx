@@ -100,7 +100,7 @@ function App() {
             {failed && <Button onClick={refresh}>{t.retry}</Button>}
           </CardContent></Card>
         ) : (
-          <div className="stack form-column">
+          <div className={page === 'services' ? 'stack services-page' : 'stack form-column'}>
             <SettingsForm key={page} area={page} settings={settings} t={t} reload={reload} />
             {page === 'google' && <GoogleAccount settings={settings} t={t} reload={reload} />}
             <SettingsHistory settings={settings} t={t} zone={zone} />

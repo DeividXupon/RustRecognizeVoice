@@ -64,7 +64,10 @@ async def stream_to_output(
             model = config.get("model") if isinstance(config, dict) else None
             identification = getattr(voice, "provider", "elevenlabs")
             with provider_attempt(
-                identification, "tts", model if isinstance(model, str) else None
+                identification,
+                "tts",
+                model if isinstance(model, str) else None,
+                operation="synthesize",
             ):
                 async with aclosing(source) as voice_stream:
                     async for audio in voice_stream:

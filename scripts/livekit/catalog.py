@@ -40,6 +40,15 @@ CASES = (
     Probe("stt.elevenlabs", "speech", "recognize", "elevenlabs", ELEVEN, 45),
     Probe("stt.google", "speech", "recognize", "google", GOOGLE, 45),
     Probe(
+        "stt.uncloseai",
+        "speech",
+        "recognize_parakeet",
+        "local_model",
+        (),
+        300,
+        local_only=True,
+    ),
+    Probe(
         "tts.elevenlabs",
         "speech",
         "synthesize",
@@ -64,6 +73,15 @@ CASES = (
         "elevenlabs",
         (*ELEVEN, "XUPON_LIVE_SPEAKER_ID"),
         40,
+    ),
+    Probe(
+        "speaker_identification.sherpa_onnx",
+        "speaker",
+        "identify_sherpa",
+        "local_model",
+        (),
+        90,
+        local_only=True,
     ),
     Probe("intent_routing.gemini", "services", "route", "google", GOOGLE, 75),
     Probe(

@@ -8,12 +8,20 @@ from contextlib import aclosing
 import httpx
 
 from xupon.adapters.llm import sse_data
-from xupon.adapters.llm.kilo import URL, api_key, http_error_key
+from xupon.adapters.llm.kilo import (
+    URL,
+    api_key,
+    completion_diagnostic,
+    error_diagnostic,
+    response_failure,
+    token_usage,
+)
 from xupon.bootstrap.regional import message, regional
 from xupon.conversation.ports import AnswerError, HistoryItem
 from xupon.conversation.routing.writing import writing_context
 from xupon.storage import configuration
-from xupon.storage.spans import measure
+from xupon.storage.provider_details import ProviderDetails, ProviderFailure
+from xupon.storage.spans import provider_attempt
 from xupon.voice_interaction.speech_output.reactions import REACTION_INSTRUCTION
 
 
@@ -39,7 +47,6 @@ class KiloTextWriter:
         ) + (REACTION_INSTRUCTION if voice_enabled else "")
         self.last_usage: dict[str, int] = {}
 
-    @measure("kilo", "writer")
     async def write(
         self,
         text: str,
@@ -49,39 +56,48 @@ class KiloTextWriter:
         preferences: str = "",
     ) -> AsyncGenerator[str, None]:
         """Stream presented text and discard hidden reasoning and usage-only events."""
-        self.last_usage = {}
-        instructions, request = writing_context(text, evidence, preferences)
-        messages = [
-            {"role": "system", "content": "\n".join([self.instruction, *instructions])}
-        ]
-        for turn in history:
-            if turn["text"].strip():
-                messages.append(
-                    {
-                        "role": "assistant" if turn["role"] == "model" else "user",
-                        "content": turn["text"],
-                    }
-                )
-        messages.append({"role": "user", "content": request})
-        payload = {
-            "model": self.model,
-            "messages": messages,
-            "stream": True,
-            "max_tokens": 512,
-        }
-        emitted = False
-        async with aclosing(self._stream(payload)) as fragments:
-            async for fragment in fragments:
-                emitted = emitted or bool(fragment.strip())
-                yield fragment
-        if not emitted:
-            raise AnswerError(message("kilo.no_text"))
+        with provider_attempt(
+            "kilo", "writer", self.model, owner=self, operation="write"
+        ) as diagnostics:
+            self.last_usage = {}
+            instructions, request = writing_context(text, evidence, preferences)
+            messages = [
+                {
+                    "role": "system",
+                    "content": "\n".join([self.instruction, *instructions]),
+                }
+            ]
+            for turn in history:
+                if turn["text"].strip():
+                    messages.append(
+                        {
+                            "role": "assistant" if turn["role"] == "model" else "user",
+                            "content": turn["text"],
+                        }
+                    )
+            messages.append({"role": "user", "content": request})
+            payload = {
+                "model": self.model,
+                "messages": messages,
+                "stream": True,
+                "max_tokens": 512,
+            }
+            emitted = False
+            async with aclosing(self._stream(payload, diagnostics)) as fragments:
+                async for fragment in fragments:
+                    emitted = emitted or bool(fragment.strip())
+                    yield fragment
+            if not emitted:
+                raise AnswerError(message("kilo.no_text"))
 
-    async def _stream(self, payload: dict[str, object]) -> AsyncGenerator[str, None]:
+    async def _stream(
+        self, payload: dict[str, object], diagnostics: ProviderDetails
+    ) -> AsyncGenerator[str, None]:
         """Read the bounded SSE stream and require a completed text response."""
         if self.client is None:
             self.client = httpx.AsyncClient(timeout=httpx.Timeout(25, connect=5))
-        finished = False
+        finish_reason: str | None = None
+        counts: dict[str, int] = {}
         invalid = message("kilo.invalid")
         try:
             async with asyncio.timeout(45):
@@ -93,33 +109,32 @@ class KiloTextWriter:
                     follow_redirects=False,
                 ) as response:
                     if response.status_code != 200:
-                        raise AnswerError(message(http_error_key(response.status_code)))
+                        failure = await response_failure(response)
+                        raise AnswerError(
+                            message(failure.response["reason"])
+                        ) from failure
                     events = sse_data(
                         response.aiter_bytes(), size_error=invalid, event_error=invalid
                     )
                     async with aclosing(events):
                         async for event in events:
                             if event == "[DONE]":
-                                if finished:
+                                if finish_reason is not None:
+                                    self._record_usage(counts)
+                                    diagnostics["response"] = completion_diagnostic(
+                                        finish_reason, counts
+                                    )
                                     return
                                 break
                             data = json.loads(event)
                             if not isinstance(data, dict):
                                 raise AnswerError(invalid)
                             if error := data.get("error"):
-                                code = (
-                                    error.get("code")
-                                    if isinstance(error, dict)
-                                    else None
-                                )
+                                failure = error_diagnostic(response.status_code, error)
                                 raise AnswerError(
-                                    message(
-                                        http_error_key(
-                                            code if type(code) is int else 502
-                                        )
-                                    )
-                                )
-                            self._record_usage(data.get("usage"))
+                                    message(failure.response["reason"])
+                                ) from failure
+                            counts.update(token_usage(data.get("usage")))
                             choices = data.get("choices")
                             if not isinstance(choices, list):
                                 raise AnswerError(invalid)
@@ -135,29 +150,31 @@ class KiloTextWriter:
                             if reason is not None:
                                 if reason not in ("stop", "length"):
                                     raise AnswerError(invalid)
-                                finished = True
+                                finish_reason = reason
                             fragment = delta.get("content")
                             if isinstance(fragment, str) and fragment:
                                 yield fragment
             raise AnswerError(invalid)
         except (TimeoutError, httpx.TimeoutException):
-            raise AnswerError(message("kilo.timeout")) from None
+            raise AnswerError(message("kilo.timeout")) from ProviderFailure(
+                {"reason": "kilo.timeout"}
+            )
         except httpx.HTTPError:
-            raise AnswerError(message("kilo.unavailable")) from None
+            raise AnswerError(message("kilo.unavailable")) from ProviderFailure(
+                {"reason": "kilo.unavailable"}
+            )
         except ValueError:
             raise AnswerError(invalid) from None
 
-    def _record_usage(self, usage: object) -> None:
-        """Keep only numeric token counts from the gateway's final usage event."""
-        if isinstance(usage, dict):
-            for field, label in (
-                ("prompt_tokens", "promptTokenCount"),
-                ("completion_tokens", "candidatesTokenCount"),
-                ("total_tokens", "totalTokenCount"),
-            ):
-                value = usage.get(field)
-                if type(value) is int and value >= 0:
-                    self.last_usage[label] = value
+    def _record_usage(self, counts: dict[str, int]) -> None:
+        """Expose standard token counts under the dashboard's numeric usage keys."""
+        for field, label in (
+            ("prompt_tokens", "promptTokenCount"),
+            ("completion_tokens", "candidatesTokenCount"),
+            ("total_tokens", "totalTokenCount"),
+        ):
+            if field in counts:
+                self.last_usage[label] = counts[field]
 
     async def aclose(self) -> None:
         """Close the HTTP client when the writer created it."""

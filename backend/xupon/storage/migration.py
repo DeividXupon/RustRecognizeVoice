@@ -36,6 +36,8 @@ def initialize(database: Database) -> None:
                 """ALTER TABLE session_history ADD COLUMN ended_at REAL
                 CHECK (ended_at IS NULL OR ended_at BETWEEN started_at AND expires_at)"""
             )
+        if version < 4:
+            conn.execute("ALTER TABLE provider_calls ADD COLUMN diagnostics TEXT")
         for section in FIELDS:
             ensure_section(conn, database, section)
         if version == 0:

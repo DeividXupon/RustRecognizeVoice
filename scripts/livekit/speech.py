@@ -65,6 +65,21 @@ async def recognize(case: Probe) -> None:
         recognizer.close()
 
 
+async def recognize_parakeet(case: Probe) -> None:
+    """Given the public synthetic appointment request and unchanged Parakeet weights,
+    When the Xupon worker transcribes the recording with the local model,
+    Then the final text preserves the scheduling request and appointment.
+    Source: docs/engineering/providers.md#uncloseai-parakeet-v3
+    """
+    from xupon.adapters.stt.uncloseai.model import MODEL_DIR
+
+    cache = ROOT / MODEL_DIR
+    cache.mkdir(parents=True, exist_ok=True)
+    MODEL_DIR.parent.mkdir()
+    MODEL_DIR.symlink_to(cache, target_is_directory=True)
+    await recognize(case)
+
+
 async def synthesize(case: Probe) -> None:
     """Given a short English sentence and an explicitly configured voice,
     When batch synthesis completes,

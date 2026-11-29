@@ -12,6 +12,12 @@ When the route is `needs_context`, a second classification can also receive a se
 
 Streaming and legacy use the same coordinator. The writer receives writing history, eligible preferences for the verified speaker and the result needed for the current reply. A private interview handles passphrases before general routing. The writer has no function declarations. [Reply composition](../../backend/xupon/conversation/routing/replies.py) · [Identity tests](../../tests/backend/routing/integration/test_routed_identity.py) · [Wire-level separation tests](../../tests/backend/routing/integration/test_routed_replies.py)
 
+### Recover unclear transcription
+
+Before a generic clarification, the active intent model can propose up to two small corrections to a nonempty transcript. Recovery is available with Gemini, Kilo Gateway, Groq and OpenRouter. It receives the speaker's eligible recent records and session summary. It returns the edits and a route decision together. Xupon checks that each edit replaces a unique, similar word span, preserves numbers and negations, and that the resulting steps quote the corrected wording. The original transcript remains visible in the dashboard.
+
+Recovery runs once under the same turn lease, with an eight-second budget for the correction and any tool selection. Conversation, weather and public research can proceed with a complete, validated plan. Requests with unavailable, incomplete or state-changing plans follow the original clarification. Specific questions for missing tool arguments and provider failures keep their existing responses. [Recovery validation](../../backend/xupon/conversation/routing/recovery.py)
+
 ## Web search queries
 
 For public web research, the router builds a concise query and copies the relevant names, identifiers, numbers, places and time constraints verbatim. Xupon checks the copied terms against the part of the request being researched and includes them in the query. The router can resolve a public referent from its recent records or session summary, such as the name of a game discussed earlier. The search engine receives the resulting public query. The writing history stays with the writer.
@@ -38,7 +44,7 @@ The selected branch supplies only its own tools and clarification functions. The
 
 Gemini, Kilo Gateway, Groq and OpenRouter use the same classification prompts and local validators. Classification uses structured JSON, and selection asks the provider for one native tool or clarification call. Xupon validates route paths, quoted utterance segments, function names and arguments before dispatch. The intent provider and model are selected independently from the reply writer. [Router factories](../../backend/xupon/bootstrap/router.py) · [Routing decisions](../../backend/xupon/conversation/routing/decisions.py)
 
-Kilo Gateway and OpenRouter default to the free ERNIE 5.5 Flash Preview. Groq defaults to GPT-OSS 20B. Groq and OpenRouter require their own API keys. OpenRouter restricts endpoint selection to providers that accept the parameters sent for each request. The adapters localize errors for authentication, billing, request configuration, rate limits and transport failures. Upstream response bodies stay out of diagnostics. [Groq structured outputs](https://console.groq.com/docs/structured-outputs) · [OpenRouter provider selection](https://openrouter.ai/docs/guides/routing/provider-selection)
+Kilo Gateway and OpenRouter default to the free ERNIE 5.5 Flash Preview. Groq defaults to GPT-OSS 20B. Groq and OpenRouter require their own API keys. OpenRouter restricts endpoint selection to providers that accept the parameters sent for each request. The adapters localize errors for authentication, billing, request configuration, rate limits and transport failures. The dashboard records safe response fields such as HTTP status, numeric token usage and selected route or function names. [Groq structured outputs](https://console.groq.com/docs/structured-outputs) · [OpenRouter provider selection](https://openrouter.ai/docs/guides/routing/provider-selection)
 
 ## Evaluate the router
 

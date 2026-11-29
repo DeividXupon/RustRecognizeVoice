@@ -15,6 +15,7 @@ from uuid import uuid4
 
 from xupon.storage import telemetry
 from xupon.storage.context import ensure_turn
+from xupon.storage.provider_details import ProviderDetails, failure_response
 
 P = ParamSpec("P")
 R = TypeVar("R")
@@ -45,17 +46,23 @@ def _usage(owner: object) -> dict[str, int] | None:
 
 @contextmanager
 def provider_attempt(
-    provider: str, capability: str, model: str | None = None, *, owner: object = None
-) -> Iterator[None]:
+    provider: str,
+    capability: str,
+    model: str | None = None,
+    *,
+    owner: object = None,
+    operation: str | None = None,
+) -> Iterator[ProviderDetails]:
     """Measure completion, cancellation or failure of one provider operation."""
+    diagnostics: ProviderDetails = {"operation": operation} if operation else {}
     if telemetry.active() is None:
-        yield
+        yield diagnostics
         return
     at, started = time.time(), time.monotonic()
     worker_turn, tool_ident = telemetry.turn.get(), telemetry.tool.get()
     outcome, error = "done", None
     try:
-        yield
+        yield diagnostics
     except (asyncio.CancelledError, GeneratorExit):
         outcome = "cancelled"
         raise
@@ -66,6 +73,8 @@ def provider_attempt(
             if error in ("Cancelled", "VoiceCancelled", "SpeakerCancelled")
             else "error"
         )
+        if response := failure_response(exc):
+            diagnostics["response"] = response
         raise
     finally:
         telemetry.record_provider(
@@ -81,6 +90,7 @@ def provider_attempt(
             _usage(owner) if outcome == "done" else None,
             worker_turn,
             tool_ident,
+            diagnostics=diagnostics,
         )
 
 
@@ -100,7 +110,13 @@ def measure(
             config = getattr(owner, "config", None)
             if model is None and isinstance(config, dict):
                 model = config.get("model")
-            with provider_attempt(provider, capability, _label(model), owner=owner):
+            with provider_attempt(
+                provider,
+                capability,
+                model if isinstance(model, str) else None,
+                owner=owner,
+                operation=operation.__name__,
+            ):
                 yield
 
         measured = contextmanager(attempt)

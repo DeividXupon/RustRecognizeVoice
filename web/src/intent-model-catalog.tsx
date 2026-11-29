@@ -66,7 +66,7 @@ export function IntentModelCatalog({ provider, disabled, onSelect, t }: {
   }
 
   return (
-    <div className="fields">
+    <div className="setting-field">
       <Button type="button" variant="outline" className="w-fit" onClick={loadModels} disabled={disabled || pending}>
         {t.modelCatalogLoad}
       </Button>
