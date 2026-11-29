@@ -93,6 +93,24 @@ CASES = (
         75,
         local_only=True,
     ),
+    Probe(
+        "intent_routing.groq",
+        "services",
+        "route_with_api_key",
+        "groq",
+        ("GROQ_API_KEY",),
+        75,
+        local_only=True,
+    ),
+    Probe(
+        "intent_routing.openrouter",
+        "services",
+        "route_with_api_key",
+        "openrouter",
+        ("OPENROUTER_API_KEY",),
+        75,
+        local_only=True,
+    ),
     Probe("llm.gemini", "services", "write", "google", GOOGLE, 50),
     Probe("llm.kilo", "services", "write_kilo", "public", (), 50),
     # Two adapter deadlines of 20 seconds, a retry delay and process startup.
@@ -118,13 +136,14 @@ CASES = (
         40,
     ),
 )
-# These adapters have device or model prerequisites outside hosted network CI.
+# These adapters are covered by hardware, model or offline contracts.
 OTHER_COVERAGE = {
     "audio/portaudio": "audio.microphone",
     "audio/windows_host": "audio.windows_host",
     "wake_word/openwakeword": "tests/backend/wake/integration/test_detector_reset.py",
     "auth/google": "stt.google",
     "auth/elevenlabs": "stt.elevenlabs",
+    "intent_routing/_chat_completions": "tests/backend/adapters/intent_routing/test_chat_completions_router.py",
 }
 
 

@@ -64,6 +64,12 @@ Quando interpreta a fala, o Kilo recebe a transcrição atual e os registros rec
 
 O launcher aceita `XUPON_ROUTER_PROVIDER=kilo` e `XUPON_KILO_ROUTER_MODEL` para a interpretação, além de `XUPON_LLM_PROVIDER=kilo` e `XUPON_KILO_MODEL` para a redação. Os dois usam `KILO_API_KEY` quando fornecida. [Modelo de ambiente](../../.env.example)
 
+## Groq e OpenRouter para intenção
+
+Em **Voz e serviços → Provedor de intenção**, selecione **Groq** ou **OpenRouter**, informe a chave de API do provedor e salve. A Groq usa `openai/gpt-oss-20b` por padrão e o OpenRouter usa `baidu/ernie-5.5-flash-preview:free`. Os dois modelos padrão oferecem cotas gratuitas e exigem chave. Para usar outro modelo, escolha um com suporte a JSON Schema e chamadas nativas de função. A redação é configurada separadamente em **Provedor de respostas**. [Limites da Groq](https://console.groq.com/docs/rate-limits) · [Modelos gratuitos do OpenRouter](https://openrouter.ai/docs/guides/routing/model-variants/free)
+
+Pelo ambiente, use `XUPON_ROUTER_PROVIDER=groq` com `GROQ_API_KEY` ou `XUPON_ROUTER_PROVIDER=openrouter` com `OPENROUTER_API_KEY`. Para trocar o modelo, use `XUPON_GROQ_ROUTER_MODEL` ou `XUPON_OPENROUTER_ROUTER_MODEL`. A chave do ambiente tem prioridade sobre a salva no painel. [Modelo de ambiente](../../.env.example)
+
 ## Verificar cada etapa
 
 1. Inicie em `--no-transcription` e verifique o nível do microfone e a ativação.

@@ -37,6 +37,20 @@ async def route_kilo(case: Probe) -> None:
     await check_route(build_router(None, settings=ProviderSettings(router="kilo")))
 
 
+async def route_with_api_key(case: Probe) -> None:
+    """Given a synthetic Lisbon forecast request and the selected provider's default model,
+    When the authenticated router classifies the utterance and selects from the weather branch,
+    Then the validated call targets Lisbon without dispatching a tool.
+    Source: docs/engineering/live-tests.md#intent-provider-contracts
+    """
+    from xupon.bootstrap.providers import ProviderSettings
+    from xupon.bootstrap.router import build_router
+
+    await check_route(
+        build_router(None, settings=ProviderSettings(router=case.account))
+    )
+
+
 async def check_route(router: IntentRouter) -> None:
     """Verify classification and validated tool selection using only synthetic inputs."""
     from xupon.conversation.routing.catalogue import validate_call

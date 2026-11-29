@@ -34,6 +34,24 @@ def kilo_router(project: str | None, settings: ProviderSettings) -> IntentRouter
     return KiloIntentRouter(settings.kilo_router_model, regional().speech_language)
 
 
+def groq_router(project: str | None, settings: ProviderSettings) -> IntentRouter:
+    """Build intent routing with the configured Groq model."""
+    from xupon.adapters.intent_routing.groq.router import GroqIntentRouter
+    from xupon.bootstrap.regional import regional
+
+    return GroqIntentRouter(settings.groq_router_model, regional().speech_language)
+
+
+def openrouter_router(project: str | None, settings: ProviderSettings) -> IntentRouter:
+    """Build intent routing with the configured OpenRouter model."""
+    from xupon.adapters.intent_routing.openrouter.router import OpenRouterIntentRouter
+    from xupon.bootstrap.regional import regional
+
+    return OpenRouterIntentRouter(
+        settings.openrouter_router_model, regional().speech_language
+    )
+
+
 def build_router(
     project: str | None,
     *,
@@ -45,7 +63,12 @@ def build_router(
     registry = (
         factories
         if factories is not None
-        else {"gemini": gemini_router, "kilo": kilo_router}
+        else {
+            "gemini": gemini_router,
+            "kilo": kilo_router,
+            "groq": groq_router,
+            "openrouter": openrouter_router,
+        }
     )
     factory = selected(registry, config.router, "intent router")
     return factory(project, config)

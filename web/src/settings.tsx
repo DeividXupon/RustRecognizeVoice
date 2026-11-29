@@ -8,6 +8,15 @@ import { post, message, timestamp, type Field, type Settings, type Labels } from
 import { Status } from './observe'
 
 type FormProps = { settings: Settings; t: Labels; reload: () => Promise<void> }
+type ProviderKey = 'kilo_api_key' | 'groq_api_key' | 'openrouter_api_key'
+
+const routerModels: Record<string, Field> = {
+  gemini: 'router_model',
+  kilo: 'kilo_router_model',
+  groq: 'groq_router_model',
+  openrouter: 'openrouter_router_model',
+}
+const routerModelFields = Object.values(routerModels)
 
 export function GoogleAccount({ settings, reload, t }: FormProps) {
   const [flow, setFlow] = useState<{ url: string; flow: string } | null>(null)
@@ -109,7 +118,7 @@ export function SettingsForm({
   t,
 }: FormProps & { area: 'services' | 'prefs' | 'google' | 'websearch' }) {
   const [draft, setDraft] = useState<
-    Partial<Record<Field | 'api_key' | 'kilo_api_key', string>>
+    Partial<Record<Field | 'api_key' | ProviderKey, string>>
   >({})
   const [notice, setNotice] = useState('')
   const [busy, setBusy] = useState(false)
@@ -121,8 +130,9 @@ export function SettingsForm({
       'conversation_initial_minutes', 'conversation_extension_minutes'],
   }
   const kiloSelected = (draft.llm ?? settings.values.llm) === 'kilo'
-  const kiloRouterSelected = (draft.router ?? settings.values.router) === 'kilo'
-  const usesKilo = kiloSelected || kiloRouterSelected
+  const router = draft.router ?? settings.values.router
+  const routerModel = routerModels[router] ?? 'router_model'
+  const usesKilo = kiloSelected || router === 'kilo'
   const options: Partial<Record<Field, [string, string][]>> = {
     ui_language: [
       ['en', 'English'],
@@ -134,7 +144,7 @@ export function SettingsForm({
       ['uncloseai', 'UncloseAI (Parakeet V3)'],
     ],
     llm: [['gemini', 'Gemini'], ['kilo', 'Kilo Gateway']],
-    router: [['gemini', 'Gemini'], ['kilo', 'Kilo Gateway']],
+    router: [['gemini', 'Gemini'], ['kilo', 'Kilo Gateway'], ['groq', 'Groq'], ['openrouter', 'OpenRouter']],
     tts_model: [['eleven_v4', 'Eleven v4'], ['eleven_v3', 'Eleven v3']],
     speaker_identification: [
       ['elevenlabs', 'ElevenLabs'],
@@ -155,9 +165,10 @@ export function SettingsForm({
     Object.entries(draft).filter(([key, value]) => {
       if (value === undefined) return false
       if (key === 'kilo_api_key') return usesKilo
+      if (key === 'groq_api_key') return router === 'groq'
+      if (key === 'openrouter_api_key') return router === 'openrouter'
       if (key === 'kilo_model' && !kiloSelected) return false
-      if (key === 'kilo_router_model' && !kiloRouterSelected) return false
-      if (key === 'router_model' && kiloRouterSelected) return false
+      if (routerModelFields.includes(key as Field) && key !== routerModel) return false
       if (key === 'api_key') return Boolean(value)
       return settings.values[key as Field] !== value
     }),
@@ -183,9 +194,13 @@ export function SettingsForm({
     const id = 'setting-' + key
     const value = draft[key] ?? settings.values[key] ?? ''
     const locked = settings.locked.includes(key)
-    const isKiloModel = key === 'kilo_model' || key === 'kilo_router_model'
+    const isProviderModel = key !== 'router_model' && (
+      key === 'kilo_model' || routerModelFields.includes(key)
+    )
+    const showKiloLimit = (key === 'router' || key === 'llm') && value === 'kilo'
     const props = {
       id,
+      'aria-describedby': showKiloLimit ? 'kilo-free-limit' : undefined,
       value,
       disabled: locked || busy,
       onChange: (event: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) =>
@@ -202,8 +217,8 @@ export function SettingsForm({
           <Input
             {...props}
             spellCheck={false}
-            maxLength={isKiloModel ? 128 : 256}
-            required={isKiloModel}
+            maxLength={isProviderModel ? 128 : 256}
+            required={isProviderModel}
             placeholder={key === 'searxng_url' ? t.managedSearxng : undefined}
           />
         )}
@@ -215,7 +230,7 @@ export function SettingsForm({
     )
   }
 
-  function credential(key: 'api_key' | 'kilo_api_key', configured: boolean) {
+  function credential(key: 'api_key' | ProviderKey, configured: boolean) {
     const id = 'setting-' + key
     const locked = settings.locked.includes(key)
     return (
@@ -239,17 +254,16 @@ export function SettingsForm({
         />
         {locked ? <small><LockKeyhole size={12} /> {t.locked}</small>
           : key === 'kilo_api_key' ? <small>{t.kiloKeyHint}</small>
-          : configured && <small>{t.replace}</small>}
-        {key === 'kilo_api_key' && draft.kilo_api_key === '' && <small>{t.kiloKeyRemovalPending}</small>}
+          : configured ? <small>{t.replace}</small>
+          : key !== 'api_key' && <small>{t.apiKeyRequired}</small>}
+        {key !== 'api_key' && draft[key] === '' && <small>{t.keyRemovalPending}</small>}
       </div>
     )
   }
 
-  function kiloCredential() {
-    const key = 'kilo_api_key'
-    const configured = settings.kilo_key_configured
+  function providerCredential(key: ProviderKey, configured: boolean) {
     return (
-      <div className="fields service-field-group">
+      <div className="fields service-field-group" key={key}>
         {credential(key, configured)}
         {configured && !settings.locked.includes(key) && (
           <Button
@@ -259,7 +273,7 @@ export function SettingsForm({
             disabled={busy}
             onClick={() => setDraft({ ...draft, [key]: draft[key] === '' ? undefined : '' })}
           >
-            {draft[key] === '' ? t.cancel : t.kiloRemoveKey}
+            {draft[key] === '' ? t.cancel : t.removeSavedKey}
           </Button>
         )}
       </div>
@@ -307,14 +321,14 @@ export function SettingsForm({
           <ServiceCard title={t.languageServices} description={t.languageServicesHint} icon={<MessagesSquare size={18} />}>
             <div className="fields service-field-group">
               {field('router')}
-              {field(kiloRouterSelected ? 'kilo_router_model' : 'router_model')}
+              {field(routerModel)}
             </div>
             <div className="fields service-field-group">
               {field('llm')}
               {kiloSelected && field('kilo_model')}
             </div>
             {usesKilo && <>
-              <small>{t.kiloFreeLimit}</small>
+              <small id="kilo-free-limit">{t.kiloFreeLimit}</small>
               <a className="auth-link" href="https://kilo.ai/models" target="_blank" rel="noopener noreferrer">
                 {t.kiloModels} <ExternalLink size={15} />
               </a>
@@ -322,7 +336,9 @@ export function SettingsForm({
           </ServiceCard>
           <ServiceCard title={t.serviceCredentials} description={t.serviceCredentialsHint} icon={<KeyRound size={18} />}>
             {credential('api_key', settings.key_configured)}
-            {usesKilo && kiloCredential()}
+            {usesKilo && providerCredential('kilo_api_key', settings.kilo_key_configured)}
+            {router === 'groq' && providerCredential('groq_api_key', settings.groq_key_configured)}
+            {router === 'openrouter' && providerCredential('openrouter_api_key', settings.openrouter_key_configured)}
           </ServiceCard>
         </div>
       </div>

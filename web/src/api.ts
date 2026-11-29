@@ -21,6 +21,8 @@ export type Field =
   | 'router'
   | 'router_model'
   | 'kilo_router_model'
+  | 'groq_router_model'
+  | 'openrouter_router_model'
   | 'research_enabled'
   | 'search_engines'
   | 'searxng_url'
@@ -31,6 +33,8 @@ export type Settings = {
   values: Record<Field, string>
   key_configured: boolean
   kilo_key_configured: boolean
+  groq_key_configured: boolean
+  openrouter_key_configured: boolean
   google_configured: boolean
   locked: string[]
   revisions: { id: number; saved_at: number; origin: string; state: string; completed_at: number | null; fields: string[] }[]

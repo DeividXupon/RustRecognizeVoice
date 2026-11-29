@@ -35,6 +35,8 @@ PROFILES = {
     "router": "providers",
     "router_model": "providers",
     "kilo_router_model": "providers",
+    "groq_router_model": "providers",
+    "openrouter_router_model": "providers",
     "speaker_identification": "providers",
     "research_enabled": "research",
     "search_engines": "research",
@@ -55,6 +57,10 @@ ENV = {
     "router": "XUPON_ROUTER_PROVIDER",
     "router_model": "XUPON_ROUTER_MODEL",
     "kilo_router_model": "XUPON_KILO_ROUTER_MODEL",
+    "groq_router_model": "XUPON_GROQ_ROUTER_MODEL",
+    "openrouter_router_model": "XUPON_OPENROUTER_ROUTER_MODEL",
+    "groq_api_key": "GROQ_API_KEY",
+    "openrouter_api_key": "OPENROUTER_API_KEY",
     "speaker_identification": "XUPON_SPEAKER_IDENTIFICATION_PROVIDER",
 }
 STORE_KEY = {
@@ -99,6 +105,15 @@ def locked_fields() -> list[str]:
     return fields
 
 
+def _provider_key_paths() -> dict[str, Path]:
+    """Locate the private credentials edited by the voice and services form."""
+    return {
+        "kilo_api_key": db_settings.KILO_API_KEY_FILE,
+        "groq_api_key": db_settings.GROQ_API_KEY_FILE,
+        "openrouter_api_key": db_settings.OPENROUTER_API_KEY_FILE,
+    }
+
+
 def settings(
     load_api_key: Callable[[Mapping[str, object]], str], google_configured: bool
 ) -> dict[str, object]:
@@ -112,9 +127,12 @@ def settings(
     values["llm"] = values["llm"] or "gemini"
     values["kilo_model"] = values["kilo_model"] or db_settings.DEFAULT_KILO_MODEL
     values["router"] = values["router"] or "gemini"
-    values["kilo_router_model"] = (
-        values["kilo_router_model"] or db_settings.DEFAULT_KILO_ROUTER_MODEL
-    )
+    for field, default in (
+        ("kilo_router_model", db_settings.DEFAULT_KILO_ROUTER_MODEL),
+        ("groq_router_model", db_settings.DEFAULT_GROQ_ROUTER_MODEL),
+        ("openrouter_router_model", db_settings.DEFAULT_OPENROUTER_ROUTER_MODEL),
+    ):
+        values[field] = values[field] or default
     values["research_enabled"] = (
         "true" if values["research_enabled"] is True else "false"
     )
@@ -147,8 +165,11 @@ def settings(
         "values": values,
         "locked": locked,
         "key_configured": key_present,
-        "kilo_key_configured": bool(os.environ.get("KILO_API_KEY"))
-        or db_settings.KILO_API_KEY_FILE.is_file(),
+        **{
+            field.replace("_api_key", "_key_configured"): field in locked
+            or path.is_file()
+            for field, path in _provider_key_paths().items()
+        },
         "google_configured": google_configured,
     }
 
@@ -190,7 +211,10 @@ def save(
     changes: dict[str, object], validate_api_key: Callable[[str], str]
 ) -> int | None:
     """Validate a partial edit against runtime rules before updating any installation file."""
-    if not changes or changes.keys() - (PROFILES.keys() | {"api_key", "kilo_api_key"}):
+    key_paths = _provider_key_paths()
+    if not changes or changes.keys() - (
+        PROFILES.keys() | key_paths.keys() | {"api_key"}
+    ):
         raise InputError("invalid_settings")
     if set(changes).intersection(locked_fields()):
         raise InputError("locked")
@@ -218,12 +242,14 @@ def save(
             updates[Path(path).expanduser()] = (value + "\n").encode()
             credentials.append(("credentials", field))
             continue
-        if field == "kilo_api_key":
+        if field in key_paths:
             if raw and not re.fullmatch(r"[!-~]+", value):
-                raise InputError("invalid_kilo_key")
-            updates[db_settings.KILO_API_KEY_FILE] = (
-                (value + "\n").encode() if value else None
-            )
+                raise InputError(
+                    "invalid_kilo_key"
+                    if field == "kilo_api_key"
+                    else "invalid_provider_key"
+                )
+            updates[key_paths[field]] = (value + "\n").encode() if value else None
             credentials.append(("credentials", field))
             continue
         if field == "stt" and value not in ("elevenlabs", "google", "uncloseai"):
@@ -282,7 +308,7 @@ def _parse_field(field: str, value: str) -> object:
     """Validate the configurable capability value without opening a network connection."""
     choices = (
         ("llm", ("gemini", "kilo")),
-        ("router", ("gemini", "kilo")),
+        ("router", ("gemini", "kilo", "groq", "openrouter")),
         ("tts_model", ("eleven_v3", "eleven_v4")),
         ("speaker_identification", ("none", "elevenlabs", "sherpa_onnx")),
         ("research_enabled", ("true", "false")),
@@ -313,9 +339,12 @@ def _parse_field(field: str, value: str) -> object:
             raise InputError("invalid_settings")
     if field == "router_model" and not re.fullmatch(r"[A-Za-z0-9_.-]{1,128}", value):
         raise InputError("invalid_settings")
-    if field in ("kilo_model", "kilo_router_model") and not re.fullmatch(
-        r"[A-Za-z0-9_.:/-]{1,128}", value
-    ):
+    if field in (
+        "kilo_model",
+        "kilo_router_model",
+        "groq_router_model",
+        "openrouter_router_model",
+    ) and not re.fullmatch(r"[A-Za-z0-9_.:/-]{1,128}", value):
         raise InputError("invalid_settings")
     if field == "windows_output_device":
         return value or None

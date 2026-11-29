@@ -21,6 +21,8 @@ The full command attempts every hosted network case once and returns failure if 
 | `speaker_identification.elevenlabs` | One Scribe speaker-library request. The synthetic speaker must be unknown | `ELEVENLABS_API_KEY`, `XUPON_LIVE_SPEAKER_ID` for a different enrolled test voice |
 | `intent_routing.gemini` | One classification and one schema-validated tool selection for Lisbon. No tool dispatch | Google project and ADC as above |
 | `intent_routing.kilo` | Local classification and one schema-validated tool selection for Lisbon using the default ERNIE router | Public free model |
+| `intent_routing.groq` | One classification and one schema-validated tool selection for Lisbon using the configured Groq adapter | `GROQ_API_KEY` |
+| `intent_routing.openrouter` | One classification and one schema-validated tool selection for Lisbon using the configured OpenRouter adapter | `OPENROUTER_API_KEY` |
 | `llm.gemini` | One streamed answer naming the fictional station supplied as evidence | Google project and ADC as above |
 | `llm.kilo` | One streamed answer naming the fictional station supplied as evidence | Public free model |
 | `weather.open_meteo` | Geocoding and a forecast for Lisbon with a dated metric temperature | Public |
@@ -33,9 +35,15 @@ The read-only Open-Meteo probe retries once after three seconds on a network err
 
 The deterministic offline tests still cover malformed replies, timeouts, cancellation, duplicate actions and simulated devices. Real API assertions check observable meaning and format. Model wording and current weather can vary. [Offline test selection](testing.md)
 
-### Kilo intent contract
+### Intent provider contracts
 
-Run `make test-live CASE=intent_routing.kilo` to verify anonymous routing through the default ERNIE model. The local probe sends a synthetic weather question and validates one tool selection without dispatching it.
+These explicit probes send a synthetic weather question and validate that the router selects the weather tool with Lisbon as the location. The probe ends at tool selection. Kilo uses anonymous access. Export the corresponding API key for Groq or OpenRouter. The probes use each adapter's default model. Run them individually from the checkout.
+
+```sh
+make test-live CASE=intent_routing.kilo
+make test-live CASE=intent_routing.groq
+make test-live CASE=intent_routing.openrouter
+```
 
 ### Direct research contracts
 
@@ -87,4 +95,4 @@ The Windows host uses its configured WASAPI input. The Pi case runs the existing
 
 ## Register an adapter
 
-Add a catalog entry and a typed probe that exercises the production boundary with a public fixture. Document Given, When, Then and a versioned source in the probe. Record its account, minimum environment and wall-clock budget. Extend the workflow's credential mapping for a new account. If the adapter needs local hardware or already has a real offline model test, register its concrete coverage in the same catalog. Run `make test-catalog` to detect uncovered adapter directories and broken behavior references. [Live catalog](../../scripts/livekit/catalog.py)
+Add a catalog entry and a typed probe that exercises the production boundary with a public fixture. Document Given, When, Then and a versioned source in the probe. Record its account, minimum environment and wall-clock budget. Extend the workflow's credential mapping when a hosted case needs credentials for a new account. A probe marked `local_only` runs by explicit selector. If the adapter needs local hardware or already has a real offline model test, register its concrete coverage in the same catalog. Run `make test-catalog` to detect uncovered adapter directories and broken behavior references. [Live catalog](../../scripts/livekit/catalog.py)

@@ -17,8 +17,10 @@ To set overrides, copy `.env.example` to `.env` at the installation root and ena
 | `XUPON_SPEAKER_IDENTIFICATION_PROVIDER` | `elevenlabs` | Speaker identity in both pipelines. Choose `sherpa_onnx` for [local CAM++ INT8 matching](../guides/providers.md#use-sherpa-onnx-for-local-speaker-identification), or `none` to skip identification. |
 | `XUPON_LLM_PROVIDER` | `gemini` | Reply writer. Gemini uses `gemini-3.1-flash-lite`. Select `kilo` to use Kilo Gateway. |
 | `XUPON_KILO_MODEL`, `KILO_API_KEY` | `kilo-auto/free`, unset | Kilo model ID and optional API key. The key overrides the saved dashboard credential. |
-| `XUPON_ROUTER_PROVIDER`, `XUPON_ROUTER_MODEL` | `gemini`, `gemini-3.5-flash-lite` | Intent provider and the Vertex model used when Gemini is selected. Use `kilo` to route through Kilo Gateway. |
+| `XUPON_ROUTER_PROVIDER`, `XUPON_ROUTER_MODEL` | `gemini`, `gemini-3.5-flash-lite` | Intent provider and the Vertex model used when Gemini is selected. Other providers are `kilo`, `groq` and `openrouter`. |
 | `XUPON_KILO_ROUTER_MODEL` | `baidu/ernie-5.5-flash-preview:free` | Kilo intent model. It needs structured output and function calling. |
+| `XUPON_GROQ_ROUTER_MODEL`, `GROQ_API_KEY` | `openai/gpt-oss-20b`, unset | Groq intent model and API key. An environment key overrides the dashboard key. |
+| `XUPON_OPENROUTER_ROUTER_MODEL`, `OPENROUTER_API_KEY` | `baidu/ernie-5.5-flash-preview:free`, unset | OpenRouter intent model and API key. An environment key overrides the dashboard key. |
 | `XUPON_TTS_PROVIDER` | `elevenlabs` | Synthesis provider. Choose `piper` to use a [local Piper server](../guides/providers.md#use-piper-for-local-speech). |
 | `XUPON_TTS_VOICE_ID` | empty | ElevenLabs voice ID for spoken replies. Piper uses the model selected on its server. |
 | `XUPON_PIPER_PORT` | `5000` | Port of the Piper synthesis server on `127.0.0.1`. |

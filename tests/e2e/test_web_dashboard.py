@@ -16,8 +16,8 @@ class DashboardJourney(TerminalJourney):
 
     def test_configure_during_reply(self) -> None:
         """Given a fresh installation with synthetic audio, an active spoken reply and a separate Cloud SDK profile,
-        When a browser selects UncloseAI transcription and Sherpa-ONNX identification during playback,
-        Then the dashboard lists the session, applies settings after the reply and reports Google as configured only after dashboard login.
+        When a browser selects Parakeet and Sherpa-ONNX during playback and configures Groq and OpenRouter for intent,
+        Then settings apply after the reply, key values remain private and Google is configured only after dashboard login.
 
         Source: docs/engineering/frontend-worker.md#local-web-dashboard
         """
@@ -75,23 +75,32 @@ class DashboardJourney(TerminalJourney):
             data = json.loads(raw)
             self.assertFalse(data["key_configured"])
             self.assertFalse(data["google_configured"])
+            self.assertFalse(data["groq_key_configured"])
+            self.assertFalse(data["openrouter_key_configured"])
             self.assertEqual(data["values"]["llm"], "gemini")
             self.assertEqual(data["values"]["router"], "gemini")
             self.assertEqual(
                 data["values"]["kilo_router_model"],
                 "baidu/ernie-5.5-flash-preview:free",
             )
-            self.assertIn(b"Provedor de inten", request("/app.js")[1])
-            self.assertIn(b"UncloseAI (Parakeet V3)", request("/app.js")[1])
-            self.assertIn(b"CAM++ INT8", request("/app.js")[1])
+            self.assertEqual(data["values"]["groq_router_model"], "openai/gpt-oss-20b")
+            self.assertEqual(
+                data["values"]["openrouter_router_model"],
+                "baidu/ernie-5.5-flash-preview:free",
+            )
             app_script = request("/app.js")[1]
+            self.assertIn(b"Provedor de inten", app_script)
+            self.assertIn(b"UncloseAI (Parakeet V3)", app_script)
+            self.assertIn(b"Groq intent model ID", app_script)
+            self.assertIn(b"OpenRouter intent model ID", app_script)
+            self.assertIn(b"CAM++ INT8", app_script)
             self.assertIn(b"Interaction flowchart", app_script)
             flow_bundle = re.search(rb"assets/turn-flow-[\w-]+\.js", app_script)
             assert flow_bundle is not None
             flow_status, flow_script = request("/" + flow_bundle.group().decode())
             self.assertEqual(flow_status, 200)
             self.assertIn(b"data-flow-node", flow_script)
-            self.assertIn(b"200 requests per hour per IP", request("/app.js")[1])
+            self.assertIn(b"200 requests per hour per IP", app_script)
             self.assertEqual(data["values"]["searxng_url"], "")
             self.assertEqual(data["values"]["conversation_initial_minutes"], "15")
             self.assertEqual(data["values"]["conversation_extension_minutes"], "15")
@@ -182,6 +191,45 @@ class DashboardJourney(TerminalJourney):
             term.until(
                 "next worker using saved configuration",
                 lambda: b'"apply":"applied"' in request("/api/events")[1],
+            )
+            self.assertEqual(request("/api/settings", {"llm": "groq"})[0], 400)
+            self.assertEqual(request("/api/settings", {"llm": "openrouter"})[0], 400)
+            for provider in ("groq", "openrouter"):
+                model_field = f"{provider}_router_model"
+                key_field = f"{provider}_api_key"
+                model = "fixture/intent:free"
+                key = f"fixture-{provider}-credential"
+                status, raw = request(
+                    "/api/settings",
+                    {"router": provider, model_field: model, key_field: key},
+                )
+                self.assertEqual(status, 200, raw)
+                raw = request("/api/settings")[1]
+                self.assertNotIn(key.encode(), raw)
+                configured = json.loads(raw)
+                self.assertTrue(configured[f"{provider}_key_configured"])
+                self.assertEqual(configured["values"]["router"], provider)
+                self.assertEqual(configured["values"][model_field], model)
+                self.assertEqual(configured["values"]["llm"], "kilo")
+                key_file = self.root / "data/dashboard" / provider / "api-key"
+                self.assertEqual(key_file.read_text().strip(), key)
+                self.assertEqual(key_file.stat().st_mode & 0o777, 0o600)
+                status, raw = request("/api/settings", {key_field: "invalid key"})
+                self.assertEqual(status, 400, raw)
+                self.assertEqual(json.loads(raw)["error"], "invalid_provider_key")
+                self.assertEqual(request("/api/settings", {key_field: ""})[0], 200)
+                self.assertFalse(key_file.exists())
+                self.assertFalse(
+                    json.loads(request("/api/settings")[1])[
+                        f"{provider}_key_configured"
+                    ]
+                )
+            term.until(
+                "latest intent settings applied",
+                lambda: (
+                    json.loads(request("/api/settings")[1])["revisions"][0]["state"]
+                    == "applied"
+                ),
             )
             first = json.loads(request("/api/google/start", {})[1])
             self.assertEqual(

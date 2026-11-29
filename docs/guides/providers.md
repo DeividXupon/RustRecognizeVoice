@@ -69,6 +69,12 @@ When selected for intent, Kilo receives the current utterance and eligible recen
 
 Use `XUPON_ROUTER_PROVIDER=kilo` and `XUPON_KILO_ROUTER_MODEL` for intent overrides. Use `XUPON_LLM_PROVIDER=kilo` and `XUPON_KILO_MODEL` for writing overrides. Both use `KILO_API_KEY` when supplied. [Environment template](../../.env.example)
 
+## Connect Groq or OpenRouter for intent
+
+Under **Voice & services → Intent provider**, select **Groq** or **OpenRouter**, enter the selected provider's API key and save. Groq defaults to `openai/gpt-oss-20b` and OpenRouter defaults to `baidu/ernie-5.5-flash-preview:free`. Both defaults have free quotas and require a key. An alternate model needs JSON Schema output and native function calls. Set the reply writer independently under **Reply provider**. [Groq limits](https://console.groq.com/docs/rate-limits) · [OpenRouter free variants](https://openrouter.ai/docs/guides/routing/model-variants/free)
+
+For launcher overrides, choose `XUPON_ROUTER_PROVIDER=groq` with `GROQ_API_KEY`, or `XUPON_ROUTER_PROVIDER=openrouter` with `OPENROUTER_API_KEY`. Override the model with `XUPON_GROQ_ROUTER_MODEL` or `XUPON_OPENROUTER_ROUTER_MODEL`. A key supplied through the environment takes precedence over the saved key. [Environment template](../../.env.example)
+
 ## Optional web research
 
 Enable research under **Web research** in the dashboard and save the search engine order. The research panel shows progress, the engine that provided the evidence, and its source links. A query contains only public context needed for the lookup, including exact names, places, numbers and dates resolved in the configured time zone. [Research template](../../config/research.example.json) · [Query preparation](../engineering/intent-routing.md#web-search-queries)
