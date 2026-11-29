@@ -82,6 +82,7 @@
   "failed": "Could not apply changes. Review the settings and try again.",
   "stt": "Understand my speech",
   "parakeetHint": "Runs locally on the CPU. Xupon automatically downloads about 2.5 GB of model files on first use.",
+  "sherpaHint": "Matches voices locally using approved Xupon recordings. Xupon downloads the 8.6 MB model when first needed.",
   "voice_id": "ElevenLabs voice ID",
   "api_key": "ElevenLabs API key",
   "project_id": "Google Cloud project ID",

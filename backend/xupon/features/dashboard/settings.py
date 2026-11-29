@@ -284,7 +284,7 @@ def _parse_field(field: str, value: str) -> object:
         ("llm", ("gemini", "kilo")),
         ("router", ("gemini", "kilo")),
         ("tts_model", ("eleven_v3", "eleven_v4")),
-        ("speaker_identification", ("none", "elevenlabs")),
+        ("speaker_identification", ("none", "elevenlabs", "sherpa_onnx")),
         ("research_enabled", ("true", "false")),
     )
     if any(field == key and value not in allowed for key, allowed in choices):

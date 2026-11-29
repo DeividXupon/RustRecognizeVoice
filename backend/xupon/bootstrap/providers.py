@@ -149,9 +149,30 @@ def eleven_speaker_identifier() -> SpeakerRecognizer:
     return SpeakerIdentifier()
 
 
+def sherpa_speaker_identifier() -> SpeakerRecognizer:
+    """Bind local speaker matching to the installation's approved recordings."""
+    from xupon.adapters.speaker_identification.sherpa_onnx.identifier import (
+        SherpaSpeakerIdentifier,
+    )
+    from xupon.adapters.speaker_identification.sherpa_onnx.model import MODEL_DIR
+    from xupon.features.people.sqlite_store import installed_people
+
+    def recordings() -> dict[str, tuple[Path, ...]]:
+        """Read only the current installation's enrollment references when needed."""
+        return installed_people().speaker_recordings()
+
+    return SherpaSpeakerIdentifier(
+        Path(os.getenv("XUPON_ROOT", ".")) / MODEL_DIR, recordings
+    )
+
+
 def speaker_factories() -> dict[str, Callable[[], SpeakerRecognizer | None]]:
     """Provide lazy defaults for both configured and programmatically constructed registries."""
-    return {"elevenlabs": eleven_speaker_identifier, "none": lambda: None}
+    return {
+        "elevenlabs": eleven_speaker_identifier,
+        "sherpa_onnx": sherpa_speaker_identifier,
+        "none": lambda: None,
+    }
 
 
 def google_recognizer(project: str | None, streaming: bool) -> SpeechRecognizer:

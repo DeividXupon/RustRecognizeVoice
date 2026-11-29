@@ -74,6 +74,15 @@ CASES = (
         (*ELEVEN, "XUPON_LIVE_SPEAKER_ID"),
         40,
     ),
+    Probe(
+        "speaker_identification.sherpa_onnx",
+        "speaker",
+        "identify_sherpa",
+        "local_model",
+        (),
+        90,
+        local_only=True,
+    ),
     Probe("intent_routing.gemini", "services", "route", "google", GOOGLE, 75),
     Probe(
         "intent_routing.kilo",

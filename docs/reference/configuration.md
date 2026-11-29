@@ -14,7 +14,7 @@ To set overrides, copy `.env.example` to `.env` at the installation root and ena
 | `XUPON_WEATHER_LOCATION`, `XUPON_UNITS` | empty, `metric` | City used when a forecast omits a place, and weather display units. `imperial` is also supported. |
 | `XUPON_HOLIDAY_REGION` | empty | Optional holiday calendar. `BR` selects Brazilian national holidays. |
 | `XUPON_STT_PROVIDER` | `elevenlabs` | Speech recognition. Choose `google` or use `uncloseai` for [local Parakeet V3](../guides/providers.md#use-uncloseai-parakeet-v3-for-transcription). |
-| `XUPON_SPEAKER_IDENTIFICATION_PROVIDER` | `elevenlabs` | Speaker identity in both pipelines. Choose `none` to skip identification while keeping transcription. |
+| `XUPON_SPEAKER_IDENTIFICATION_PROVIDER` | `elevenlabs` | Speaker identity in both pipelines. Choose `sherpa_onnx` for [local CAM++ INT8 matching](../guides/providers.md#use-sherpa-onnx-for-local-speaker-identification), or `none` to skip identification. |
 | `XUPON_LLM_PROVIDER` | `gemini` | Reply writer. Gemini uses `gemini-3.1-flash-lite`. Select `kilo` to use Kilo Gateway. |
 | `XUPON_KILO_MODEL`, `KILO_API_KEY` | `kilo-auto/free`, unset | Kilo model ID and optional API key. The key overrides the saved dashboard credential. |
 | `XUPON_ROUTER_PROVIDER`, `XUPON_ROUTER_MODEL` | `gemini`, `gemini-3.5-flash-lite` | Intent provider and the Vertex model used when Gemini is selected. Use `kilo` to route through Kilo Gateway. |
@@ -34,7 +34,7 @@ To set overrides, copy `.env.example` to `.env` at the installation root and ena
 | --- | --- |
 | [Regional template](../../config/regional.example.json) and [provider template](../../config/providers.example.json) | Persistent alternatives to the regional and provider-selection environment settings. |
 | [Cloud template](../../config/cloud.example.json) and [voice template](../../config/tts.example.json) | Project ID, voice ID, synthesis model, stability, base direction and key-file location. |
-| [Speakers template](../../config/speakers.example.json) | Optional identification model and allowed Speaker Library IDs. |
+| [Speakers template](../../config/speakers.example.json) | ElevenLabs identification settings and allowed Speaker Library IDs. |
 | [Research template](../../config/research.example.json) | Opt-in switch, search engine order and SearXNG base URL. |
 | [Audio template](../../config/audio.example.json) | Optional output selection for the legacy Windows player. The streaming host follows the Windows defaults. |
 | [Pipeline settings](../../config/pipeline.json) | Defaults for follow-up, hesitation, context lifetime and playback buffering. |

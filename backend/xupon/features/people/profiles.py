@@ -17,6 +17,7 @@ from pathlib import Path
 from typing import cast
 
 from xupon.bootstrap.regional import message as localized
+from xupon.features.people.identification import LOCAL_SPEAKER_PREFIX
 from xupon.features.people.records import (
     NotificationState,
     Profile,
@@ -244,10 +245,34 @@ class PeopleStore:
         """Resolve a known voice only when its enrolled speaker ID belongs to exactly one profile."""
         if not isinstance(speaker, dict) or speaker.get("phase") != "known":
             return None
-        matches = [
-            p for p in self.profiles() if speaker.get("speaker_id") in p["speaker_ids"]
-        ]
+        speaker_id = speaker.get("speaker_id")
+        if not isinstance(speaker_id, str):
+            return None
+        if speaker_id.startswith(LOCAL_SPEAKER_PREFIX):
+            profile = self.get(speaker_id.removeprefix(LOCAL_SPEAKER_PREFIX))
+            return profile if profile and profile.get("readings") else None
+        matches = [p for p in self.profiles() if speaker_id in p["speaker_ids"]]
         return matches[0] if len(matches) == 1 else None
+
+    def speaker_recordings(self) -> dict[str, tuple[Path, ...]]:
+        """Expose only the approved local WAV paths and their stable profile IDs."""
+        directory = self.directory.resolve()
+        recordings: dict[str, tuple[Path, ...]] = {}
+        for profile in self.profiles():
+            paths: dict[Path, None] = {}
+            for reading in profile.get("readings", []):
+                relative = Path(reading.get("path", ""))
+                if relative.is_absolute() or ".." in relative.parts:
+                    continue
+                try:
+                    path = (directory / relative).resolve(strict=True)
+                    if path.is_relative_to(directory) and path.is_file():
+                        paths[path] = None
+                except (OSError, ValueError, RuntimeError):
+                    continue
+            if paths:
+                recordings[profile["id"]] = tuple(paths)
+        return recordings
 
     def context(self, profile: Mapping[str, object] | None) -> str:
         """Read the first Context section from the current profile for personalization."""

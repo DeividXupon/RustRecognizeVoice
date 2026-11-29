@@ -138,6 +138,7 @@ export function SettingsForm({
     tts_model: [['eleven_v4', 'Eleven v4'], ['eleven_v3', 'Eleven v3']],
     speaker_identification: [
       ['elevenlabs', 'ElevenLabs'],
+      ['sherpa_onnx', 'Sherpa-ONNX · CAM++ INT8'],
       ['none', t.disabled],
     ],
     research_enabled: [['false', t.disabled], ['true', t.enabled]],
@@ -207,6 +208,7 @@ export function SettingsForm({
           />
         )}
         {key === 'stt' && value === 'uncloseai' && <small>{t.parakeetHint}</small>}
+        {key === 'speaker_identification' && value === 'sherpa_onnx' && <small>{t.sherpaHint}</small>}
         {locked ? <small><LockKeyhole size={12} /> {t.locked}</small>
           : key === 'timezone' && <small>{t.timeHint}</small>}
       </div>

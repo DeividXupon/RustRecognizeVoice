@@ -19,6 +19,12 @@ For a transcription-only installation, provide `ELEVENLABS_API_KEY` in the launc
 
 Speaker identification is an optional additional ElevenLabs request per utterance. To enable it, register the voices in your ElevenLabs Speaker Library, then associate each ID with its local profile using the installation storage command. [Link a speaker](../engineering/storage.md#upgrade-an-installation) [Speaker settings](../../config/speakers.example.json) · [People and reminders](features.md#people-calendar-and-reminders)
 
+## Use Sherpa-ONNX for local speaker identification
+
+In **Voice & services → Voice input**, select **Sherpa-ONNX · CAM++ INT8** under **Identify who is speaking** and save. Xupon compares each utterance with approved recordings from its [voice enrollment](features.md#people-calendar-and-reminders). Finish enrollment for anyone whose profile still lacks local recordings. The equivalent installation override is `XUPON_SPEAKER_IDENTIFICATION_PROVIDER=sherpa_onnx`.
+
+With enrollment in place, Xupon downloads the public model, about 8.6 MB, when identification first needs it. The worker runs the model on the CPU with a local cache. The downloadable model and local inference require no API key. Audio and voice embeddings stay on the device for this capability. [CAM++ INT8 model](https://huggingface.co/Luigi/campplus-zh-en-onnx)
+
 ## Use UncloseAI Parakeet V3 for transcription
 
 In the Xupon dashboard, open **Voice & services** and select **UncloseAI (Parakeet V3)** under **Understand my speech**. You can also select it with `XUPON_STT_PROVIDER=uncloseai`. On the first start with Parakeet selected, Xupon downloads about 2.5 GB of model files into the installation's `models/` directory. Allow the model to finish loading before speaking.

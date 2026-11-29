@@ -82,6 +82,7 @@
   "failed": "Falha ao aplicar as alterações. Confira as configurações e tente novamente.",
   "stt": "Entender minha fala",
   "parakeetHint": "Roda localmente na CPU. No primeiro uso, o Xupon baixa automaticamente cerca de 2,5 GB de arquivos do modelo.",
+  "sherpaHint": "Compara vozes localmente com gravações aprovadas no Xupon. O modelo de 8,6 MB é baixado no primeiro uso.",
   "voice_id": "ID da voz ElevenLabs",
   "api_key": "Chave de API ElevenLabs",
   "project_id": "ID do projeto Google Cloud",

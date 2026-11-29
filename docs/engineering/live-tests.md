@@ -68,6 +68,8 @@ Each runner writes `logs/tests/live/<run>/summary.json` with selector, stage, el
 
 Run `make test-live CASE=stt.uncloseai` to transcribe the public synthetic appointment request with the local Parakeet V3 model. The probe shares the public, pinned model cache in the checkout's `models/` directory. Xupon downloads the weights automatically on a cold cache. Inference runs entirely within the probe process. [Parakeet setup](../guides/providers.md#use-uncloseai-parakeet-v3-for-transcription)
 
+Run `make test-live CASE=speaker_identification.sherpa_onnx` to download the pinned CAM++ INT8 weights and exercise local enrollment, matching on held-out recordings and rejection of an unenrolled voice. The probe fetches public Sherpa-ONNX test WAVs and uses a disposable profile database. [Test recordings](https://github.com/csukuangfj/sr-data/tree/92b4978ba6b4358e95be385e51e86ece86524d33) · [Local speaker setup](../guides/providers.md#use-sherpa-onnx-for-local-speaker-identification)
+
 With a Piper server running on loopback and a pt-BR voice loaded, run `make test-live CASE=tts.piper`. The probe uses a public phrase and checks for non-silent audio in both production modes. Export `XUPON_PIPER_PORT` when using a port other than 5000. [Start Piper](../guides/providers.md#use-piper-for-local-speech)
 
 ## Hardware contracts
