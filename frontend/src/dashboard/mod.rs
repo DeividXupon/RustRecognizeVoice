@@ -23,7 +23,7 @@ pub(crate) struct Dashboard {
 impl Dashboard {
     /// Start the local administration surface for ordinary listening modes.
     pub(crate) fn start(args: &Args, app: &mut App) -> Option<Self> {
-        if args.demo || args.collect {
+        if args.demo {
             return None;
         }
         let feed = Arc::<http::Feed>::default();

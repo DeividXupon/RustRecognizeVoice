@@ -95,41 +95,28 @@ pub(super) fn prepare(args: &Args) -> Result<(Snapshot, Command)> {
     {
         command.env("GOOGLE_APPLICATION_CREDENTIALS", adc);
     }
-    command.args([
-        "-u",
-        "-m",
-        if args.collect {
-            "xupon.training.collector"
-        } else {
-            "xupon.bootstrap.worker"
-        },
-    ]);
     command
+        .args(["-u", "-m", "xupon.bootstrap.worker"])
         .arg("--playback-backend")
-        .arg(&args.playback_backend);
-    if args.collect {
-        command.arg("--samples-dir").arg(&args.samples_dir);
-    } else {
-        command
-            .arg("--model")
-            .arg(&args.model)
-            .arg("--pipeline")
-            .arg(&args.pipeline)
-            .args(["--threshold", &args.threshold.to_string()])
-            .args(["--confirm-frames", &args.confirm_frames.to_string()])
-            .args(["--cooldown-ms", &args.cooldown_ms.to_string()]);
-        if args.no_transcription {
-            command.arg("--no-transcription");
-        }
-        if args.no_answer {
-            command.arg("--no-answer");
-        }
-        if args.no_voice {
-            command.arg("--no-voice");
-        }
-        if let Some(project) = &args.cloud_project {
-            command.args(["--cloud-project", project]);
-        }
+        .arg(&args.playback_backend)
+        .arg("--model")
+        .arg(&args.model)
+        .arg("--pipeline")
+        .arg(&args.pipeline)
+        .args(["--threshold", &args.threshold.to_string()])
+        .args(["--confirm-frames", &args.confirm_frames.to_string()])
+        .args(["--cooldown-ms", &args.cooldown_ms.to_string()]);
+    if args.no_transcription {
+        command.arg("--no-transcription");
+    }
+    if args.no_answer {
+        command.arg("--no-answer");
+    }
+    if args.no_voice {
+        command.arg("--no-voice");
+    }
+    if let Some(project) = &args.cloud_project {
+        command.args(["--cloud-project", project]);
     }
     if let Some(device) = args.device {
         command.args(["--device", &device.to_string()]);

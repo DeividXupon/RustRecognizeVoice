@@ -1,0 +1,177 @@
+"""Exercise direct search composition with public fixtures and recorded transports."""
+
+import asyncio
+import unittest
+from unittest.mock import patch
+
+import httpx
+
+from xupon.adapters.research.ddgs.client import DdgsSearch
+from xupon.adapters.research.searxng.client import SearxngSearch
+from xupon.features.research.direct import DirectResearch
+from xupon.features.research.errors import ResearchError
+
+
+class DirectSearchTests(unittest.IsolatedAsyncioTestCase):
+    """Protect engine order, evidence and turn cancellation without external requests."""
+
+    async def test_ddgs_result_is_bounded_and_skips_unsafe_and_duplicate_sources(self):
+        """Given DDGS results containing more than ten valid sources, duplicate and local links,
+        When the app searches through its first engine,
+        Then it keeps ten distinct public sources with bounded excerpts and skips SearXNG.
+        Source: docs/guides/providers.md#direct-search
+        """
+        url = "https://example.org/python"
+        sample = {
+            "href": url,
+            "title": "Python\x1b reference",
+            "body": "Guide " * 600,
+        }
+        rows = [
+            dict(sample, href="http://127.0.0.1/private"),
+            sample,
+            sample,
+            *[
+                {
+                    "href": f"https://example.org/{i}",
+                    "title": f"Source {i}",
+                    "body": "Excerpt.",
+                }
+                for i in range(2, 12)
+            ],
+        ]
+        search = DirectResearch([DdgsSearch(), SearxngSearch()])
+        with (
+            patch("xupon.adapters.research.ddgs.client.DDGS") as ddgs,
+            patch.object(SearxngSearch, "search") as second,
+        ):
+            lookup = ddgs.return_value.__enter__.return_value.text
+            lookup.return_value = rows
+            result = await search.search("Python guide")
+        second.assert_not_called()
+        lookup.assert_called_once()
+        self.assertEqual(lookup.call_args.kwargs["max_results"], 10)
+        self.assertEqual(result["engine"], "DDGS")
+        self.assertEqual(
+            result["sources"],
+            [{"url": url, "title": "Python reference"}]
+            + [
+                {"url": f"https://example.org/{i}", "title": f"Source {i}"}
+                for i in range(2, 11)
+            ],
+        )
+        excerpts = result["text"].split("\n\n")
+        self.assertLessEqual(len(excerpts[0].split("\n")[1]), 480)
+        self.assertIn("Source 10\nExcerpt.", excerpts)
+        self.assertNotIn("Source 11\nExcerpt.", excerpts)
+
+    async def test_ddgs_fills_remaining_sources_from_second_page(self):
+        """Given seven DDGS sources followed by a page with duplicates and new sources,
+        When the app looks up a public query,
+        Then it keeps ten distinct sources in page order.
+        Source: docs/guides/providers.md#direct-search
+        """
+        rows = [
+            {
+                "href": f"https://example.org/{i}",
+                "title": f"Source {i}",
+                "body": "Excerpt.",
+            }
+            for i in range(1, 12)
+        ]
+        with patch("xupon.adapters.research.ddgs.client.DDGS") as ddgs:
+            lookup = ddgs.return_value.__enter__.return_value.text
+            lookup.side_effect = [rows[:7], rows[5:]]
+            result = await DdgsSearch().search("Python guide")
+        self.assertEqual(
+            [call.kwargs["page"] for call in lookup.call_args_list], [1, 2]
+        )
+        self.assertEqual(
+            [source["url"] for source in result["sources"]],
+            [f"https://example.org/{i}" for i in range(1, 11)],
+        )
+
+    async def test_empty_ddgs_falls_back_to_searxng_json(self):
+        """Given DDGS returns no usable evidence and SearXNG has one usable page,
+        When the Xupon looks up the original public query,
+        Then it keeps the first page of SearXNG evidence if its second page is unavailable.
+        Source: docs/guides/providers.md#direct-search
+        """
+
+        pages = []
+
+        def handle(request):
+            self.assertEqual(request.url.path, "/demo/search")
+            self.assertEqual(request.url.params["q"], "Python & threading")
+            self.assertEqual(request.url.params["format"], "json")
+            self.assertTrue(request.url.params["language"])
+            page = request.url.params.get("pageno")
+            pages.append(page)
+            if page == "2":
+                return httpx.Response(503)
+            return httpx.Response(
+                200,
+                json={
+                    "results": [
+                        {
+                            "url": "https://example.org/threads",
+                            "title": "Threads",
+                            "content": "Start here &amp; read about Python threads.",
+                        }
+                    ]
+                },
+            )
+
+        other = SearxngSearch(
+            "http://127.0.0.1:8080/demo/", transport=httpx.MockTransport(handle)
+        )
+        with patch.object(DdgsSearch, "_search", return_value=[]):
+            result = await DirectResearch([DdgsSearch(), other]).search(
+                "Python & threading"
+            )
+        self.assertEqual(pages, ["1", "2"])
+        self.assertEqual(
+            result,
+            {
+                "engine": "SearXNG",
+                "text": "Threads\nStart here & read about Python threads.",
+                "sources": [{"title": "Threads", "url": "https://example.org/threads"}],
+            },
+        )
+
+    async def test_http_failure_reports_only_a_display_safe_message(self):
+        """Given a SearXNG endpoint without JSON output,
+        When the engine rejects the query,
+        Then research fails without exposing the remote response body.
+        Source: docs/guides/providers.md#direct-search
+        """
+        transport = httpx.MockTransport(
+            lambda _: httpx.Response(403, text="private marker")
+        )
+        with self.assertRaises(ResearchError) as caught:
+            await DirectResearch([SearxngSearch(transport=transport)]).search("Python")
+        self.assertIn("SearXNG", str(caught.exception))
+        self.assertNotIn("private marker", str(caught.exception))
+
+    async def test_cancelled_search_skips_remaining_engines(self):
+        """Given a pending request with an alternative search engine,
+        When a new turn cancels the active request,
+        Then no query reaches the remaining engine.
+        Source: docs/guides/providers.md#direct-search
+        """
+        started = asyncio.Event()
+
+        async def handle(_):
+            started.set()
+            await asyncio.Future()
+
+        search = DirectResearch(
+            [SearxngSearch(transport=httpx.MockTransport(handle)), DdgsSearch()]
+        )
+        with patch.object(DdgsSearch, "search") as second:
+            task = asyncio.create_task(search.search("Python"))
+            await asyncio.wait_for(started.wait(), timeout=1)
+            task.cancel()
+            with self.assertRaises(asyncio.CancelledError):
+                await task
+        second.assert_not_called()

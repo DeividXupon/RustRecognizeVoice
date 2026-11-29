@@ -14,7 +14,7 @@ The Windows host exchanges length-prefixed packets with the worker. Capture pack
 
 The host follows the Windows default input and output for the console role. Endpoint changes reopen the devices and invalidate queued audio for the old generation. During playback, wake detection depends on a usable echo-cancellation reference and timestamps. Use the host fixture for framing and test the real devices for acoustic behavior. [Windows endpoint changes](https://learn.microsoft.com/en-us/windows/win32/api/mmdeviceapi/nn-mmdeviceapi-immnotificationclient) · [Sonora audio processing](https://docs.rs/sonora/0.3.0/sonora/)
 
-The Cargo build collects Python package files recursively and embeds the worker and its resources in the terminal executable. The launcher materializes a private snapshot per process and starts the worker or collector with Python’s module entry point. Exercise the packaged process when changing a path or resource. Running a module from the checkout alone cannot detect a missing embedded file. [Build manifest](../../frontend/build.rs) · [Launcher](../../frontend/src/backend_client/launcher.rs) · [Packaged smoke test](../../tests/package_smoke.py)
+The Cargo build collects Python package files recursively and embeds the worker and its resources in the terminal executable. The launcher materializes a private snapshot per process and starts the worker with Python’s module entry point. Exercise the packaged process when changing a path or resource. Running a module from the checkout alone cannot detect a missing embedded file. [Build manifest](../../frontend/build.rs) · [Launcher](../../frontend/src/backend_client/launcher.rs) · [Packaged smoke test](../../tests/package_smoke.py)
 
 ```sh
 cargo test --locked
@@ -24,7 +24,7 @@ cargo build --locked
 .venv/bin/python tests/package_smoke.py target/debug/xupon
 ```
 
-The smoke test opens a terminal with disposable configuration and synthetic devices. It covers both conversation modes, collection, device listing and the bilingual demo. Use the [troubleshooting guide](../guides/troubleshooting.md) for testing actual audio devices.
+The smoke test opens a terminal with disposable configuration and synthetic devices. It covers both conversation modes, device listing and the bilingual demo. Use the [troubleshooting guide](../guides/troubleshooting.md) for testing actual audio devices.
 
 ## Local web dashboard
 

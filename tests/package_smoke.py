@@ -47,7 +47,6 @@ def main() -> None:
             interactive(
                 [binary, *interpreter, "--no-transcription", *flags], env, indicator
             )
-        interactive([binary, *interpreter, "--collect"], env, b"record")
         (root / ".env").write_text(
             "XUPON_UI_LANGUAGE=pt-BR\nXUPON_SPEECH_LANGUAGE=pt-BR\n"
         )
@@ -59,9 +58,7 @@ def main() -> None:
         assert not list((root / ".runtime/worker").iterdir()), (
             "A worker snapshot survived process shutdown"
         )
-        print(
-            "Packaged streaming, legacy, device listing, collection and bilingual demo passed."
-        )
+        print("Packaged streaming, legacy, device listing and bilingual demo passed.")
 
 
 if __name__ == "__main__":

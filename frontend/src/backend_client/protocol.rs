@@ -15,18 +15,7 @@ pub enum WorkerCommand {
         request: u64,
         date: String,
     },
-    Start,
-    Stop,
-    DeleteLast,
-    DeleteSample {
-        name: String,
-    },
-    Play {
-        name: String,
-    },
-    StopPlayback,
     StopSpeaking,
-    List,
     Shutdown,
     AdjustThreshold {
         increase: bool,
@@ -172,18 +161,6 @@ pub enum WorkerEvent {
     ContextReset {
         session_id: String,
     },
-    CollectionState {
-        samples: Vec<crate::collection::Sample>,
-        undo: Option<String>,
-        directory: String,
-    },
-    CaptureState {
-        recording: bool,
-        device: String,
-    },
-    PlaybackState {
-        playing: Option<String>,
-    },
     Notice {
         message: String,
         error: bool,
@@ -272,8 +249,6 @@ pub enum WorkerEvent {
 pub struct ResearchUpdate {
     pub id: u64,
     pub phase: ResearchPhase,
-    #[serde(default)]
-    pub tool: String,
     #[serde(default)]
     pub query: String,
     #[serde(default)]

@@ -13,6 +13,7 @@ APPLICATION_LAYERS = ("conversation", "features", "voice_interaction")
 SHARED_BOOTSTRAP = ("xupon.bootstrap.protocol", "xupon.bootstrap.regional")
 PROVIDER_MODULES = (
     "anthropic",
+    "ddgs",
     "elevenlabs",
     "google",
     "grpc",

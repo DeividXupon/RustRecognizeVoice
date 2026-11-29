@@ -1,31 +1,8 @@
 use super::*;
 
 /// Given a dashboard showing tool progress,
-/// When a media-control request starts,
-/// Then the tool bar shows its distinct status.
-///
-/// Source: https://github.com/DeividXupon/RustRecognizeVoice/blob/5d88fa0ba9d681c17b6924c17508cea378e36016/frontend/src/interaction/ui/tests/research.rs#L4
-#[test]
-fn play_tv_has_its_own_status_in_the_tool_bar() {
-    crate::i18n::use_portuguese_for_test();
-    let mut app = App::new(&crate::cli::Args::parse_from(["xupon"]));
-    app.research_tool = "play_tv".into();
-    for (phase, expected) in [
-        (ResearchPhase::Searching, "preparando jogo"),
-        (ResearchPhase::Done, "ação verificada"),
-        (ResearchPhase::Error, "precisa de atenção"),
-    ] {
-        app.research_phase = Some(phase);
-        let text = research_line(&app, 36).unwrap().to_string();
-        assert!(text.contains("Play TV"));
-        assert!(text.contains(expected));
-        assert!(!text.contains("pesquisa"));
-    }
-}
-
-/// Given a dashboard showing tool progress,
 /// When research and a long answer share the screen,
-/// Then research status remains visible alongside context, speaker and scrolling text.
+/// Then research status and all seven source links remain reachable alongside the answer.
 ///
 /// Source: https://github.com/DeividXupon/RustRecognizeVoice/blob/5d88fa0ba9d681c17b6924c17508cea378e36016/frontend/src/interaction/ui/tests/research.rs#L22
 #[test]
@@ -65,7 +42,7 @@ fn research_status_stays_visible_with_answer_context_speaker_and_scroll() {
         app.answer_scroll_pending = true;
         let content = render(&mut terminal, &mut app);
         for expected in [
-            "OpenCode · pesquisando",
+            "Web · pesquisando",
             "Contexto · 60 min",
             "locutor-teste",
             "Um momento.",
@@ -73,26 +50,28 @@ fn research_status_stays_visible_with_answer_context_speaker_and_scroll() {
             assert!(content.contains(expected), "{width}×{height}: {content}");
         }
         app.research_phase = Some(ResearchPhase::Done);
-        app.research_sources = vec![crate::worker::ResearchSource {
-            title: "Fonte consultada".into(),
-            url: "https://example.org/".into(),
-        }];
+        app.research_sources = (1..=7)
+            .map(|index| crate::worker::ResearchSource {
+                title: format!("Fonte {index}"),
+                url: format!("https://example.org/source-{index}"),
+            })
+            .collect();
         app.answer_phase = AnswerPhase::Done;
         app.answer_text = "Chuva na parte da tarde. ".repeat(10);
         app.voice_phase = VoicePhase::Done;
         app.answer_scroll_pending = true;
         let content = render(&mut terminal, &mut app);
-        for expected in ["OpenCode · pesquisa concluída", "Chuva", "locutor-teste"] {
+        for expected in ["Web · pesquisa concluída", "Chuva", "locutor-teste"] {
             assert!(content.contains(expected), "{width}×{height}: {content}");
         }
         app.transcript_scroll = u16::MAX;
         let content = render(&mut terminal, &mut app);
         assert!(
-            content.contains("OpenCode · pesquisa concluída"),
+            content.contains("Web · pesquisa concluída"),
             "{width}×{height}: {content}"
         );
         assert!(
-            content.contains("https://example.org/"),
+            content.contains("https://example.org/source-7"),
             "{width}×{height}: {content}"
         );
         app.research_phase = Some(ResearchPhase::Error);
@@ -101,35 +80,32 @@ fn research_status_stays_visible_with_answer_context_speaker_and_scroll() {
         app.transcript_scroll = 0;
         let content = render(&mut terminal, &mut app);
         assert!(
-            content.contains("OpenCode · falha na pesquisa"),
+            content.contains("Web · falha na pesquisa"),
             "{width}×{height}: {content}"
         );
         app.research_phase = None;
         app.research_message.clear();
-        assert!(!render(&mut terminal, &mut app).contains("OpenCode"));
+        assert!(!render(&mut terminal, &mut app).contains("Web ·"));
     }
 }
 
 /// Given a dashboard showing tool progress,
-/// When completed research reports a model and attempts,
-/// Then the wrapped result preserves both values.
+/// When a completed lookup reports the search engine,
+/// Then the result displays that engine and its source links.
 ///
-/// Source: https://github.com/DeividXupon/RustRecognizeVoice/blob/5d88fa0ba9d681c17b6924c17508cea378e36016/frontend/src/interaction/ui/tests/research.rs#L104
+/// Source: docs/guides/providers.md#direct-search
 #[test]
-fn completed_research_shows_model_choice_and_attempt_count_with_wrapping() {
+fn completed_research_shows_the_search_engine_and_source_links() {
     crate::i18n::use_portuguese_for_test();
     for width in [36, 80] {
-        for (model, pricing) in [
-            ("opencode/big-pickle", "gratuito"),
-            ("opencode/glm-5.3-flash", "reserva"),
-        ] {
+        for engine in ["DDGS", "SearXNG"] {
             let mut app = App::new(&crate::cli::Args::parse_from(["xupon", "--no-voice"]));
             app.speech_phase = TranscriptionPhase::Done;
             app.transcript = "Pesquise isso.".into();
             app.answer_phase = AnswerPhase::Done;
             app.answer_text = "Resultado da pesquisa.".into();
             app.research_phase = Some(ResearchPhase::Done);
-            app.research_message = format!("Modelo: {model} · {pricing} · 2 tentativas");
+            app.research_message = format!("Buscador: {engine}");
             app.research_sources = vec![crate::worker::ResearchSource {
                 title: "Fonte".into(),
                 url: "https://example.org/".into(),
@@ -145,12 +121,12 @@ fn completed_research_shows_model_choice_and_attempt_count_with_wrapping() {
                 .iter()
                 .map(|cell| cell.symbol())
                 .collect();
-            assert!(content.contains("OpenCode · pesquisa concluída"));
-            assert!(content.contains("Modelo:"), "{width}: {content}");
-            assert!(content.contains(model), "{width}: {content}");
-            assert!(content.contains(pricing), "{width}: {content}");
-            assert!(content.contains("2 tentativas"), "{width}: {content}");
-            assert!(content.contains("FONTES · OPENCODE"), "{width}: {content}");
+            assert!(content.contains("Web · pesquisa concluída"));
+            assert!(
+                content.contains(&format!("Buscador: {engine}")),
+                "{width}: {content}"
+            );
+            assert!(content.contains("FONTES"), "{width}: {content}");
             assert!(
                 content.contains("https://example.org/"),
                 "{width}: {content}"

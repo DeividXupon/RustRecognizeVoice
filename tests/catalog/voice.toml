@@ -43,3 +43,6 @@
 "tests/backend/voice/integration/test_worker_stt__optionalresearch.py" = "backend/xupon/bootstrap/worker.py"
 "tests/backend/voice/integration/test_worker_stt__scribeinitialtext.py" = "backend/xupon/bootstrap/worker.py"
 "tests/backend/voice/integration/test_worker_stt__workerspeech.py" = "backend/xupon/bootstrap/worker.py"
+"tests/backend/voice/application/test_frames__resampling.py" = "backend/xupon/voice_interaction/capture/frames.py"
+"tests/backend/voice/application/test_playback__pulse.py" = "backend/xupon/voice_interaction/speech_output/playback.py"
+"tests/backend/voice/integration/test_playback__windows.py" = "backend/xupon/voice_interaction/speech_output/playback.py"

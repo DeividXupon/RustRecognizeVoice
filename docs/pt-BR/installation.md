@@ -59,7 +59,6 @@ Para conversar com voz, **configure a credencial e a voz ElevenLabs e o projeto 
 | Ler a resposta escrita sem síntese de voz | `make run ARGS=--no-voice` |
 | Conversar na tela dos olhos | `make run ARGS=--eyes` |
 | Listar dispositivos | `make run ARGS=--list-devices` |
-| Coletar gravações para treinar outro classificador | `make run ARGS=--collect` |
 
 O modo streaming usa um host WASAPI em Rust no Windows, executado a partir do WSL Ubuntu x86_64. O setup o prepara quando encontra a interoperabilidade do Windows. Para reconstruí-lo, execute `bash scripts/setup-audio-host.sh`. O script usa `curl`, `dpkg-deb` e `sha256sum`, compila com as dependências fixadas e grava o executável, seu hash e as licenças em `.runtime/audio-host/`. A opção `--device` ou `--playback-backend pulse` também seleciona o fluxo legacy.
 

@@ -188,7 +188,6 @@ impl App {
         let crate::worker::ResearchUpdate {
             id,
             phase,
-            tool,
             query,
             message,
             sources,
@@ -208,7 +207,6 @@ impl App {
             self.research_started = Some(now);
         }
         self.research_phase = Some(phase);
-        self.research_tool = tool;
         self.research_query = query;
         self.research_message = message;
         self.research_sources = sources;

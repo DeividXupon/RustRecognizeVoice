@@ -75,7 +75,6 @@ fn research_event(id: u64, phase: ResearchPhase) -> WorkerEvent {
     WorkerEvent::Research(crate::worker::ResearchUpdate {
         id,
         phase,
-        tool: String::new(),
         query: "previsão do tempo".into(),
         message: if phase == ResearchPhase::Error {
             "Sem conexão".into()
@@ -94,7 +93,6 @@ fn research_event(id: u64, phase: ResearchPhase) -> WorkerEvent {
 }
 
 mod capture;
-mod collection;
 mod conversation;
 mod device;
 mod feedback;

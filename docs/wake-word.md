@@ -38,9 +38,7 @@ cargo test --locked detection_reference
 
 These tests verify event timing, cooldown and repeat behavior against known frames. To evaluate recognition quality, use independent recordings with deliberate calls at different distances and volumes, then run negative audio such as conversation and TV. Report missed calls, hours of negative audio, false activations per hour and detection latency with the chosen threshold. Keep the speaker and original recording together when splitting data. [Policy regression tests](../tests/backend/wake/domain/test_wake_policy__wakepolicy.py) · [Rust parity tests](../frontend/src/interaction/detection_reference.rs)
 
-## Record and train
-
-Run `bash scripts/run.sh --collect`. Left-click to start and stop recording, middle-click to replay the latest clip and right-click to remove it. Press L for the list, Enter to replay a selection, and Delete or Backspace to remove it. The default target is 200 samples under `data/xupon/`. Specify another location with `--samples-dir`. Preserve independent speakers and recordings for evaluation.
+## Train the classifier
 
 The optional [augmentation tool](../scripts/augment-wakeword-audio.py) reads original WAVs and a source manifest, generates 40 natural and 10 experimental variants per source, and records hashes, transform parameters and a suggested split by voice. Use an isolated environment for its audio dependencies. With the expected source corpus in `data/xupon-1000-variacoes/`, preview a batch of two sources from the checkout:
 
@@ -50,6 +48,6 @@ python3 -m venv --without-pip .runtime/audio-augmentation
 .runtime/audio-augmentation/bin/python scripts/augment-wakeword-audio.py --workers 4 --limit-sources 2
 ```
 
-Remove `--limit-sources` to resume the batch. Completed outputs are verified when resuming. Use another `--output` directory if the source manifest, generator or parameters change. Review pronunciation and intelligibility across profiles before selecting training material. The generated variants share their source speaker. [Portuguese recording and augmentation guide](treinamento.md#criar-variações-locais-das-gravações)
+Remove `--limit-sources` to resume the batch. Completed outputs are verified when resuming. Use another `--output` directory if the source manifest, generator or parameters change. Review pronunciation and intelligibility across profiles before selecting training material. The generated variants share their source speaker. [Portuguese augmentation guide](treinamento.md#criar-variações-locais-das-gravações)
 
 To train a new classifier, choose the phrase and pronunciation, listen to the generated positives, and include similar-sounding negatives, conversation, TV and realistic room noise. Keep variants of a given speaker and source recording together in one split. Export a compatible ONNX classifier and select it with `--model`. The upstream training workflow assumes English in parts of its data generation. Validate pronunciation with native speakers and independent recordings when adapting it to another language. [Upstream training notebook](https://github.com/dscripka/openWakeWord/blob/main/notebooks/automatic_model_training.ipynb) · [Training configuration](https://github.com/dscripka/openWakeWord/blob/main/examples/custom_model.yml)

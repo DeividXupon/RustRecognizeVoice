@@ -1,8 +1,10 @@
 """Behavior tests for research routing."""
 
 import asyncio
+from datetime import date
 import json
 import unittest
+from unittest.mock import patch
 from xupon.conversation.ports import AnswerError
 from xupon.conversation.tool_dispatch import FUNCTION
 from tests.support.tool_stream import event, tool_call, backend, connection
@@ -39,41 +41,28 @@ class ResearchRoutingTests(unittest.IsolatedAsyncioTestCase):
         self.assertNotIn(conversation_id, json.dumps(requests))
         self.assertNotIn("Detalhe privado", str(research.search.call_args))
 
-    async def test_model_selection_is_visible_but_not_sent_as_answer_context(
+    async def test_search_engine_is_visible_but_stays_outside_answer_context(
         self,
     ) -> None:
         """Given a synthetic writer and research provider,
-        When the research model is selected,
-        Then the user can see the selection and it stays outside answer context.
+        When a search engine returns usable sources,
+        Then the panel identifies the engine and the writer receives text and sources.
 
-        Source: https://github.com/DeividXupon/RustRecognizeVoice/blob/5d88fa0ba9d681c17b6924c17508cea378e36016/tests/backend/test_research_routing.py#L76-L93
+        Source: docs/guides/providers.md#direct-search
         """
-        for free, model, issue in (
-            (True, "opencode/big-pickle", ""),
-            (False, "opencode/glm-5.3-flash", "Catálogo indisponível"),
-        ):
-            with self.subTest(free=free):
+        for engine in ("DDGS", "SearXNG"):
+            with self.subTest(engine=engine):
                 research = backend()
-                research.search.return_value.update(
-                    model=model,
-                    free_model=free,
-                    catalog_issue=issue,
-                    attempts=[
-                        {"model": "opencode/first-free", "status": "unavailable"},
-                        {"model": model, "status": "success"},
-                    ],
-                )
+                research.search.return_value["engine"] = engine
                 async with connection(
-                    [event([tool_call()]), event([{"text": "Resposta."}])], research
+                    [
+                        event([tool_call("Linhas do metrô de São Paulo")]),
+                        event([{"text": "Resposta."}]),
+                    ],
+                    research,
                 ) as (api, requests, _):
                     result = [item async for item in api.stream("Pesquise.")]
-                message = result[1]["message"]
-                self.assertIn(model, message)
-                self.assertIn("gratuito" if free else "reserva", message)
-                self.assertIn("2 tentativas", message)
-                self.assertEqual(
-                    "catálogo gratuito indisponível" in message, bool(issue)
-                )
+                self.assertIn(engine, result[1]["message"])
                 response = requests[1]["contents"][-1]["parts"][0]["functionResponse"][
                     "response"
                 ]
@@ -108,9 +97,9 @@ class ResearchRoutingTests(unittest.IsolatedAsyncioTestCase):
     ) -> None:
         """Given a synthetic writer and research provider,
         When the model invokes research,
-        Then only the query reaches research and writing context and signatures stay with the writer.
+        Then only the dated query reaches research and writing context and signatures stay with the writer.
 
-        Source: https://github.com/DeividXupon/RustRecognizeVoice/blob/5d88fa0ba9d681c17b6924c17508cea378e36016/tests/backend/test_research_routing.py#L109-L133
+        Source: docs/engineering/intent-routing.md#web-search-queries
         """
         research = backend()
         query = "previsão do tempo em São Paulo amanhã"
@@ -121,13 +110,17 @@ class ResearchRoutingTests(unittest.IsolatedAsyncioTestCase):
         }
         parts = [{"text": "Prefácio que não deve ser falado."}, part]
         history = [
-            {"role": "user", "text": "Contexto privado que não deve ir ao OpenCode."},
+            {"role": "user", "text": "Contexto privado que não deve ir ao buscador."},
             {"role": "model", "text": "Falamos sobre São Paulo."},
         ]
-        async with connection(
-            [event(parts), event([{"text": "Leve um guarda-chuva."}])], research
-        ) as (api, requests, _):
-            result = [item async for item in api.stream("E amanhã?", history)]
+        with patch(
+            "xupon.features.research.query.local_search_date",
+            return_value=date(2026, 11, 28),
+        ):
+            async with connection(
+                [event(parts), event([{"text": "Leve um guarda-chuva."}])], research
+            ) as (api, requests, _):
+                result = [item async for item in api.stream("E amanhã?", history)]
         self.assertEqual(
             [item["phase"] for item in result if isinstance(item, dict)],
             ["searching", "done"],
@@ -136,7 +129,9 @@ class ResearchRoutingTests(unittest.IsolatedAsyncioTestCase):
             [item for item in result if isinstance(item, str)],
             ["Leve um guarda-chuva."],
         )
-        research.search.assert_awaited_once_with(query)
+        research.search.assert_awaited_once_with(
+            "previsão do tempo em São Paulo 2026-11-29"
+        )
         self.assertEqual(len(requests), 2)
         final_request = requests[1]
         self.assertEqual(
@@ -151,7 +146,15 @@ class ResearchRoutingTests(unittest.IsolatedAsyncioTestCase):
         ]
         self.assertEqual(function_response["id"], "request-123")
         self.assertEqual(function_response["name"], FUNCTION)
-        self.assertEqual(function_response["response"], research.search.return_value)
+        self.assertEqual(
+            function_response["response"],
+            {
+                **research.search.return_value,
+                "resolved_dates": {
+                    "amanhã": {"date": "2026-11-29", "weekday": "Sunday"}
+                },
+            },
+        )
         self.assertEqual(result[1]["sources"], research.search.return_value["sources"])
 
     async def test_tool_preface_never_reaches_voice_before_search_finishes(

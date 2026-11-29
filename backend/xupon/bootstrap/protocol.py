@@ -10,23 +10,20 @@ from typing import Literal, TextIO, TypeAlias, TypedDict, cast
 
 class Control(TypedDict):
     """Terminal commands that carry only a control name."""
-    command: Literal["list", "start", "stop", "shutdown", "delete_last", "stop_playback", "stop_speaking"]
 
-
-class SampleCommand(TypedDict):
-    """A collection operation referring to an individual recording."""
-    command: Literal["delete_sample", "play"]
-    name: str
+    command: Literal["shutdown", "stop_speaking"]
 
 
 class AdjustThreshold(TypedDict):
     """A requested adjustment to the running wake detector threshold."""
+
     command: Literal["adjust_threshold"]
     increase: bool
 
 
 class WaitingChime(TypedDict):
     """A request-scoped cue tied to an active listening turn."""
+
     command: Literal["waiting_chime"]
     id: int
     reason: str
@@ -34,6 +31,7 @@ class WaitingChime(TypedDict):
 
 class CalendarView(TypedDict):
     """Correlate a keyboard calendar query with its selected date."""
+
     command: Literal["calendar_view"]
     request: int
     date: str
@@ -41,19 +39,21 @@ class CalendarView(TypedDict):
 
 class NtfySettings(TypedDict):
     """Correlate a settings action with the selected person's stable ID."""
+
     command: Literal["ntfy_settings"]
     request: int
     action: str
     person_id: str
 
 
-WorkerCommand: TypeAlias = Control | SampleCommand | AdjustThreshold | WaitingChime | CalendarView | NtfySettings
+WorkerCommand: TypeAlias = (
+    Control | AdjustThreshold | WaitingChime | CalendarView | NtfySettings
+)
 
 _EMIT_LOCK = threading.Lock()
 _FIELDS: dict[str, dict[str, type]] = {
-    "list": {}, "start": {}, "stop": {}, "shutdown": {},
-    "delete_last": {}, "stop_playback": {}, "stop_speaking": {},
-    "delete_sample": {"name": str}, "play": {"name": str},
+    "shutdown": {},
+    "stop_speaking": {},
     "adjust_threshold": {"increase": bool},
     "waiting_chime": {"id": int, "reason": str},
     "ntfy_settings": {"request": int, "action": str, "person_id": str},
@@ -71,7 +71,9 @@ def decode_command(line: str) -> WorkerCommand:
         raise ValueError("Unknown command")
     for key, expected in fields.items():
         value = message.get(key)
-        if type(value) is not expected or (isinstance(value, int) and not 0 <= value < 2**64):
+        if type(value) is not expected or (
+            isinstance(value, int) and not 0 <= value < 2**64
+        ):
             raise ValueError(f"Invalid field {key!r} in {message['command']}")
     return cast(WorkerCommand, message)
 
@@ -79,12 +81,18 @@ def decode_command(line: str) -> WorkerCommand:
 def emit(event: str, **fields: object) -> None:
     """Serialize one JSON event under the output lock so concurrent publishers cannot interleave bytes."""
     with _EMIT_LOCK:
-        print(json.dumps({"event": event, **fields}, ensure_ascii=False, allow_nan=False), flush=True)
+        print(
+            json.dumps({"event": event, **fields}, ensure_ascii=False, allow_nan=False),
+            flush=True,
+        )
 
 
-def read_commands(source: TextIO, commands: Queue[WorkerCommand],
-                  calendar: Callable[[CalendarView], object],
-                  ntfy: Callable[[NtfySettings], object]) -> None:
+def read_commands(
+    source: TextIO,
+    commands: Queue[WorkerCommand],
+    calendar: Callable[[CalendarView], object],
+    ntfy: Callable[[NtfySettings], object],
+) -> None:
     """Read newline-delimited input, dispatch panel requests and queue device controls for the capture loop."""
     for line in source:
         try:
@@ -102,8 +110,16 @@ def read_commands(source: TextIO, commands: Queue[WorkerCommand],
                 return
     commands.put({"command": "shutdown"})
 
-def start_input(commands: Queue[WorkerCommand], calendar: Callable[[CalendarView], object],
-                ntfy: Callable[[NtfySettings], object]) -> None:
+
+def start_input(
+    commands: Queue[WorkerCommand],
+    calendar: Callable[[CalendarView], object],
+    ntfy: Callable[[NtfySettings], object],
+) -> None:
     """Start the terminal reader thread and leave capture on its owning thread."""
-    threading.Thread(target=read_commands, args=(sys.stdin, commands, calendar, ntfy),
-                     name="worker-commands", daemon=True).start()
+    threading.Thread(
+        target=read_commands,
+        args=(sys.stdin, commands, calendar, ntfy),
+        name="worker-commands",
+        daemon=True,
+    ).start()

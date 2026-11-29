@@ -3,7 +3,7 @@
 import asyncio
 from contextlib import aclosing
 from xupon.conversation.routing.contracts import Clarification, ToolSpec
-from xupon.conversation.routing.coordinator import LocalTool, spoken
+from xupon.conversation.routing.coordinator import LocalTool
 from xupon.conversation.tools import ToolCall, ToolServices
 from tests.support.router import LIGHT, PC
 from tests.support.route_coordinator import (
@@ -28,79 +28,33 @@ class RouteCoordinatorTests(RouteCoordinatorFixture):
         self.assertEqual(self.effects, [("light", {"room": "sala"})])
         self.assertEqual(len(self.router.selections), 1)
 
-    async def test_timeout_from_real_game_contract_reports_uncertainty_and_rejects_retry(
+    async def test_superseded_after_searching_event_cannot_send_a_forecast_request(
         self,
     ) -> None:
         """Given an isolated router with observable device calls,
-        When a game launch times out after dispatch,
-        Then the outcome is uncertain and the device is not retried.
+        When a weather request is superseded after reporting searching,
+        Then no stale forecast request is sent.
 
         Source: docs/engineering/intent-routing.md#follow-a-request
         """
 
-        class Game:
+        class Forecast:
             count = 0
 
-            async def execute(self, game, **opts):
+            async def forecast(self, args):
                 self.count += 1
-                raise TimeoutError()
+                return {"temperature_c": 18}
 
-        game = Game()
+        forecast = Forecast()
         self.choose(
-            "play Majora",
-            "home_automation.computer.games",
-            ToolCall("play_tv", {"jogo": "majora", "destino": "pc"}),
-        )
-
-        async def attempt():
-            return [
-                p
-                async for p in self.app.stream(
-                    "play Majora",
-                    writer=self.write,
-                    services=ToolServices(play_tv=game),
-                    conversation_id="a",
-                    turn_id=3,
-                )
-            ]
-
-        self.assertTrue(
-            any(
-                isinstance(p, dict) and p.get("phase") == "error"
-                for p in await attempt()
-            )
-        )
-        self.assertEqual(await attempt(), [spoken("uncertain")])
-        self.assertEqual(game.count, 1)
-        self.assertEqual(self.writes, [])
-
-    async def test_superseded_after_searching_event_cannot_send_a_game_command(
-        self,
-    ) -> None:
-        """Given an isolated router with observable device calls,
-        When a game request is superseded after reporting searching,
-        Then no stale game command is sent.
-
-        Source: docs/engineering/intent-routing.md#follow-a-request
-        """
-
-        class Game:
-            count = 0
-
-            async def execute(self, game, **opts):
-                self.count += 1
-                return {"status": "started"}
-
-        game = Game()
-        self.choose(
-            "play Majora",
-            "home_automation.computer.games",
-            ToolCall("play_tv", {"jogo": "majora", "destino": "pc"}),
+            "weather in Paris",
+            "tools.weather",
+            ToolCall("consultar_clima", {"local": "Paris", "dias_a_frente": 0}),
         )
         stream = self.app.stream(
-            "play Majora",
+            "weather in Paris",
             writer=self.write,
-            services=ToolServices(play_tv=game),
+            services=ToolServices(weather=forecast),
             conversation_id="a",
             turn_id=1,
         )
@@ -110,7 +64,7 @@ class RouteCoordinatorTests(RouteCoordinatorFixture):
             await self.run_turn("hello", 2)
             with self.assertRaises(asyncio.CancelledError):
                 await anext(stream)
-        self.assertEqual(game.count, 0)
+        self.assertEqual(forecast.count, 0)
 
     async def test_stale_writer_stream_cannot_emit_more_text(self) -> None:
         """Given an isolated router with observable device calls,

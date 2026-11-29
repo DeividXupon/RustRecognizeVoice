@@ -51,14 +51,6 @@ impl App {
             )
             .into();
         }
-        if let Some(c) = &mut self.collection {
-            c.recording_since = None;
-            c.playing = None;
-            c.ready = false;
-            c.pending = false;
-            c.saving = false;
-            c.play_after_save = None;
-        }
     }
 
     /// Advance time-driven presentation state using the supplied monotonic instant.
@@ -85,24 +77,18 @@ impl App {
             now.duration_since(since) >= Duration::from_secs(timeout)
         }) {
             self.answer_phase = AnswerPhase::Error;
-            self.answer_message =
-                if self.research_tool == "play_tv" && self.research_started.is_some() {
-                    crate::tr!(
-                        "Play TV took too long. Check the game on the PC.",
-                        "Play TV demorou para concluir. Confira o estado do jogo no PC."
-                    )
-                } else if self.research_started.is_some() {
-                    crate::tr!(
-                        "The research reply took too long. Wake Xupon to try again.",
-                        "A resposta com pesquisa demorou para concluir. Tente outra ativação."
-                    )
-                } else {
-                    crate::tr!(
-                        "The reply took too long. Wake Xupon to try again.",
-                        "A resposta demorou. Tente outra ativação."
-                    )
-                }
-                .into();
+            self.answer_message = if self.research_started.is_some() {
+                crate::tr!(
+                    "The research reply took too long. Wake Xupon to try again.",
+                    "A resposta com pesquisa demorou para concluir. Tente outra ativação."
+                )
+            } else {
+                crate::tr!(
+                    "The reply took too long. Wake Xupon to try again.",
+                    "A resposta demorou. Tente outra ativação."
+                )
+            }
+            .into();
             self.interrupt_research();
             self.reset_voice_meter();
             if matches!(
@@ -113,19 +99,6 @@ impl App {
             }
             self.answer_started = None;
             self.answer_scroll_pending = true;
-        }
-        if let Some(c) = &self.collection {
-            // Idle time is expected in collection mode. The backend monitors capture health.
-            if !c.ready && now.duration_since(self.started) > Duration::from_secs(30) {
-                self.fail(
-                    crate::tr!(
-                        "Collector failed to start. Check logs/worker.log.",
-                        "O coletor não iniciou. Consulte logs/worker.log."
-                    )
-                    .into(),
-                );
-            }
-            return;
         }
         if let Some(started) = self.microphone_recovery_started {
             if now.duration_since(started) > Duration::from_secs(15) {
@@ -161,7 +134,6 @@ impl App {
         self.reset_voice_meter();
         self.research_started = None;
         self.research_phase = None;
-        self.research_tool.clear();
         self.research_query.clear();
         self.research_message.clear();
         self.research_sources.clear();
@@ -198,15 +170,8 @@ impl App {
     pub(super) fn interrupt_research(&mut self) {
         if self.research_phase == Some(ResearchPhase::Searching) {
             self.research_phase = Some(ResearchPhase::Error);
-            self.research_message = if self.research_tool == "play_tv" {
-                crate::tr!(
-                    "Play TV interrupted. Check the game on the PC.",
-                    "Play TV interrompido. Confira o estado do jogo no PC."
-                )
-            } else {
-                crate::tr!("Research interrupted.", "Pesquisa interrompida.")
-            }
-            .into();
+            self.research_message =
+                crate::tr!("Research interrupted.", "Pesquisa interrompida.").into();
         }
     }
 

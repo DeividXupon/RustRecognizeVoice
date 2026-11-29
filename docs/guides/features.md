@@ -11,19 +11,18 @@ Say “Xupon”, wait for the listening indicator, then speak your request. The 
 
 The scheduler considers local noon eight, five, three, two and one day before the event. The eight- and five-day reminders require creation more than that many days in advance. Timed events also get a reminder three hours before the start. Only future reminders qualify. Reminders outside the server's scheduling window stay queued locally, so keep Xupon running periodically to send them. Deleting an event cancels queued reminders and requests cancellation of remote schedules. A failed notification delivery leaves the calendar entry intact.
 
-## Weather, research and games
+## Weather and web research
 
 | Request | What to expect |
 | --- | --- |
 | “Will it rain in Lisbon tomorrow?” | A forecast from Open-Meteo and a dashboard with conditions, daily and hourly data. Ask about today or up to 15 days ahead. Include the region or country for ambiguous city names. A request without a place uses your configured city, or prompts you to supply one. **W** reopens the last forecast. |
 | “Search the web for today's news about the mission.” | With research enabled, Xupon sends a public query to its research service. The panel tracks progress and displays sources when available. The research service receives the query, while your voice recording and personal profile stay out of the query payload. |
-| “Launch Majora on my PC” or “Open Majora on the TV.” | With game control enabled, Xupon selects one of the games in the installation's media configuration. It can ask for the game or destination. For TV, select the PC and its Desktop in Moonlight, then check picture, sound and controller on the TV. |
 
-Research and games are optional and disabled on a new installation. Open-Meteo uses public geocoding and forecast endpoints. [Optional service setup](providers.md#optional-web-research-and-games) · [Open-Meteo forecast](https://open-meteo.com/en/docs)
+Web research is optional and starts disabled on a new installation. Open-Meteo uses public geocoding and forecast endpoints. [Optional service setup](providers.md#optional-web-research) · [Open-Meteo forecast](https://open-meteo.com/en/docs)
 
 ## Conversation history and spoken feedback
 
-The short microphone follow-up window and conversation memory have separate lifetimes. By default the first question starts a 60-minute conversation. Each new question while it is active gives it at least 20 minutes from that question. Restarting Xupon can restore unexpired writing history. Say “Start a new conversation” to clear it and its associated research session. For a request such as “And tomorrow?”, the router can consult recent confirmed references. [Conversation settings](../reference/configuration.md)
+The short microphone follow-up window and conversation memory have separate lifetimes. By default the first question starts a 60-minute conversation. Each new question while it is active gives it at least 20 minutes from that question. Restarting Xupon can restore unexpired writing history. Say “Start a new conversation” to clear the active conversation. For a request such as “And tomorrow?”, the router can consult recent confirmed references. [Conversation settings](../reference/configuration.md)
 
 The dashboard can keep displaying text while speech is still arriving. The optional waiting sounds are prerecorded. To generate missing audio for your selected voice, run `.venv/bin/python scripts/generate-waiting-audio.py`. To prepare the service-failure announcement, run `.venv/bin/python scripts/generate-error-audio.py`. Run these utilities with the voice settings and credentials available to their process. Generation uses your ElevenLabs account. Playing locally saved audio does not require a synthesis request. [Voice and credential setup](providers.md#connect-elevenlabs)
 
@@ -31,4 +30,4 @@ The dashboard can keep displaying text while speech is still arriving. The optio
 
 Wake detection runs on the device. Live transcription sends captured speech to your selected STT provider. Speaker identification, when enabled, separately sends the captured clip to ElevenLabs. Gemini receives text for routing and writing. Verified personal writing preferences can accompany the writing request. Speech synthesis sends the reply text and performance directions to the configured voice service.
 
-Recordings from collection, personal profiles, calendar events, conversation history and application logs are local installation files. Each enabled external feature sends the data needed for its task, such as a place for a forecast or reminder details for ntfy. Use the public configuration examples when sharing a setup. [Local file locations](../reference/configuration.md#local-files)
+Personal profiles, calendar events, conversation history and application logs are local installation files. Each enabled external feature sends the data needed for its task, such as a place for a forecast or reminder details for ntfy. Use the public configuration examples when sharing a setup. [Local file locations](../reference/configuration.md#local-files)
