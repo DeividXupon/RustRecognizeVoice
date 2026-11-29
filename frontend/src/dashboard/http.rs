@@ -102,6 +102,7 @@ fn handle(mut request: Request, feed: &Feed, admin: &Mutex<Option<Admin>>, args:
             if let Some(file) = ASSETS.get_file(name) {
                 let kind = match name.rsplit('.').next() {
                     Some("js") => "application/javascript",
+                    Some("woff2") => "font/woff2",
                     Some("css") => "text/css",
                     Some("html") => "text/html; charset=utf-8",
                     _ => "text/plain",

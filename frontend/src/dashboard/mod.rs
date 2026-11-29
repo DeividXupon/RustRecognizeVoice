@@ -92,7 +92,7 @@ impl Dashboard {
             }
         }
         if now.duration_since(self.updated) >= Duration::from_millis(100) {
-            self.activity.observe(app);
+            self.activity.observe(app, now);
             self.feed
                 .publish(serde_json::to_string(&self.activity).unwrap());
             self.updated = now;

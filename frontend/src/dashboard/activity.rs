@@ -4,6 +4,10 @@ use crate::{
     worker::{AnswerPhase, TranscriptionPhase, VoicePhase},
 };
 use serde::Serialize;
+use std::{
+    collections::VecDeque,
+    time::{Duration, Instant},
+};
 
 /// Text shared for an ordinary conversation turn.
 #[derive(Default, PartialEq, Serialize)]
@@ -17,6 +21,12 @@ struct Turn {
 /// Snapshot returned on every SSE reconnect.
 #[derive(Serialize)]
 pub(super) struct Activity {
+    /// One rounded peak in dBFS per second. Missing input produces a gap in the chart.
+    levels: VecDeque<Option<i16>>,
+    #[serde(skip)]
+    sample_started: Instant,
+    #[serde(skip)]
+    sample_peak: Option<i16>,
     phase: &'static str,
     service: String,
     failure: String,
@@ -35,6 +45,9 @@ pub(super) struct Activity {
 impl Default for Activity {
     fn default() -> Self {
         Self {
+            levels: VecDeque::with_capacity(12),
+            sample_started: Instant::now(),
+            sample_peak: None,
             phase: "starting",
             service: String::new(),
             failure: String::new(),
@@ -50,7 +63,17 @@ impl Default for Activity {
 
 impl Activity {
     /// Preserve the last actionable failure without publishing raw exception details.
-    pub(super) fn observe(&mut self, app: &App) {
+    pub(super) fn observe(&mut self, app: &App, now: Instant) {
+        if app.listening && app.level_db.is_finite() {
+            self.sample_peak = self.sample_peak.max(Some(app.level_db.round() as i16));
+        }
+        if now.duration_since(self.sample_started) >= Duration::from_secs(1) {
+            if self.levels.len() == 12 {
+                self.levels.pop_front();
+            }
+            self.levels.push_back(self.sample_peak.take());
+            self.sample_started = now;
+        }
         let (phase, service) = if app.error {
             ("error", "Xupon")
         } else if app.voice_phase == VoicePhase::Playing {

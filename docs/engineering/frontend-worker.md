@@ -28,7 +28,7 @@ The smoke test opens a terminal with disposable configuration and synthetic devi
 
 ## Local web dashboard
 
-Ordinary assistant sessions serve the responsive Shadcn Admin interface from the Rust executable on TCP port 8765. The URL appears in the terminal footer. The browser receives an initial activity snapshot and subsequent changes via server-sent events. Reloading the page restores the current session transcript. Private registration turns are omitted. The web interface stays available while the voice worker restarts or reports an initialization failure.
+Ordinary assistant sessions serve the responsive Shadcn Admin interface from the Rust executable on TCP port 8765. The URL appears in the terminal footer. The browser receives an initial activity snapshot and subsequent changes via server-sent events. The overview includes the most recent twelve one-second microphone peaks in dBFS, with gaps while input is unavailable. The Conversation tab shows the current session transcript, including after a page reload. Private registration turns are omitted. The web interface stays available while the voice worker restarts or reports an initialization failure.
 
 The settings API accepts partial edits to the installation profiles. The embedded administration process validates them and preserves unrelated fields. External environment and launch overrides appear as read-only controls. The terminal waits for capture, reply generation and playback to become idle before cycling the voice worker and reloading languages. Google authorization uses the local Cloud SDK and keeps the resulting ADC file under the installation's private data directory.
 

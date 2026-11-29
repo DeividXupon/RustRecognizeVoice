@@ -28,6 +28,7 @@ export type Snapshot = {
     | 'speaking'
     | 'error'
   apply: 'idle' | 'applied' | 'pending' | 'restarting' | 'failed'
+  levels?: (number | null)[]
   failure: string
   service: string
   turns: { user: string; assistant: string }[]
