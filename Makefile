@@ -78,7 +78,7 @@ bench-calibrate:
 	@bash scripts/bench.sh calibrate
 
 .PHONY: test-live-list test-live test-hardware
-export DEVICE GAME
+export DEVICE
 
 test-live-list:
 	@.venv/bin/python scripts/live.py list

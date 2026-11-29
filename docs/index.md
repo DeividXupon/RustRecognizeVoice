@@ -8,7 +8,7 @@ To try Xupon immediately, [open the terminal demo](../README.md#try-the-demo). F
 | --- | --- | --- |
 | Install voice support and choose a pipeline | [Installation](guides/installation.md) | [Instalação](pt-BR/installation.md) |
 | Connect transcription, the language models and speech output | [Provider setup](guides/providers.md) | [Configurar provedores](pt-BR/providers.md) |
-| Use the calendar, reminders, weather and optional services | [Features](guides/features.md) | [Calendário, perfis e clima](pt-BR/features.md) · [Pesquisa e jogos](pt-BR/integrations.md) |
+| Use the calendar, reminders, weather and optional services | [Features](guides/features.md) | [Calendário, perfis e clima](pt-BR/features.md) · [Pesquisa na web](pt-BR/integrations.md) |
 | Operate the terminal and follow a conversation | [Modes and controls](reference/controls.md) | [Conversar com o Xupon](pt-BR/voice.md) · [Voz e avisos](pt-BR/audio.md) |
 | Look up an environment setting or local profile | [Configuration reference](reference/configuration.md) | [Configuração da instalação](pt-BR/installation.md) |
 | Diagnose the microphone, Windows host or Linux audio | [Troubleshooting](guides/troubleshooting.md) | [Diagnóstico de áudio](pt-BR/troubleshooting.md) |

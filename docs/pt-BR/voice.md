@@ -23,7 +23,7 @@ Em streaming, o fim da janela pode tocar uma única despedida local. O grupo dep
 
 A primeira pergunta transcrita abre uma sessão de **60 minutos**. Cada pergunta seguinte garante pelo menos mais 20 minutos de contexto a partir daquele instante. Assim, uma pergunta no minuto 10 mantém o vencimento no minuto 60, enquanto uma pergunta no minuto 57 o estende até o minuto 77. O painel mostra o tempo restante e o número de perguntas.
 
-O redator recebe o histórico da sessão. O roteador examina a fala atual. Se “e amanhã?” depender da cidade mencionada antes, ele pode consultar até dois registros curtos da sessão. Uma saudação abre seu próprio assunto. Pedidos como “consulte o clima de Paris e abra Majora no PC” podem usar duas ferramentas, na ordem falada. Quando o resultado depende de um detalhe ausente, o Xupon pode perguntar e retomar o trabalho pendente. [Arquitetura do roteador](../architecture.md#intent-routing)
+O redator recebe o histórico da sessão. O roteador examina a fala atual. Se “e amanhã?” depender da cidade mencionada antes, ele pode consultar até dois registros curtos da sessão. Uma saudação abre seu próprio assunto. Pedidos como “consulte o clima de Paris e leia minha agenda de amanhã” podem usar duas ferramentas, na ordem falada. Quando o resultado depende de um detalhe ausente, o Xupon pode perguntar e retomar o trabalho pendente. [Arquitetura do roteador](../architecture.md#intent-routing)
 
 Diga “inicie uma nova conversa” para limpar a referência anterior. O painel destaca a nova conversa por oito segundos. Uma nova ativação, o fechamento da janela de escuta ou uma simples mudança de assunto preservam a sessão. Comandos e respostas ficam em `data/conversation.json`, com permissão `600`. O aplicativo recupera sessões ainda válidas após reiniciar. Áudio e chaves ficam fora desse arquivo, e trechos interrompidos recebem uma indicação. Se a gravação falhar, o painel avisa e a conversa continua em memória. O prazo segue correndo com a aplicação fechada. [Prazos, persistência e fila de áudio](../../config/pipeline.json)
 
@@ -39,4 +39,4 @@ O STT pode exibir um aviso após 2 s sem palavras novas e um erro após 10 s sem
 
 No modo legacy, a transcrição encerra após 1 s de silêncio local ou 2 s sem texto novo, com tolerância inicial de 5 s. Um bip de duas notas (660 e 880 Hz, 240 ms) pode tocar após 500 ms de pausa ou 1 s sem texto. O intervalo mínimo entre bipes é de 3,5 s. [Silero VAD](https://github.com/snakers4/silero-vad/tree/v6.2.3) · [Smart Turn v3.2](https://huggingface.co/pipecat-ai/smart-turn-v3) · [Finalização de segmentos do Scribe](https://elevenlabs.io/docs/eleven-api/guides/how-to/speech-to-text/realtime/transcripts-and-commit-strategies)
 
-[Calendário, perfis e clima](features.md) · [Pesquisa e jogos](integrations.md) · [Diagnóstico de áudio](troubleshooting.md)
+[Calendário, perfis e clima](features.md) · [Pesquisa na web](integrations.md) · [Diagnóstico de áudio](troubleshooting.md)

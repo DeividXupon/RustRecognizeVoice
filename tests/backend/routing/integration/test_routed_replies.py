@@ -2,6 +2,7 @@
 
 import asyncio
 from contextlib import aclosing
+from datetime import date
 import json
 from threading import Event
 import unittest
@@ -14,6 +15,7 @@ from xupon.bootstrap.providers import ProviderSettings, Providers, ReplyOptions
 from xupon.bootstrap.routed_replies import WriterBinding, routed_replies
 from xupon.conversation.ports import AnswerError
 from xupon.conversation.routing.batch import BatchRoutedAnswers
+from xupon.conversation.routing.catalogue import ROUTE_DESCRIPTIONS, tools_for
 from xupon.conversation.routing.coordinator import RouteCoordinator
 from xupon.conversation.routing.replies import RoutedAnswers
 from xupon.conversation.tools import ToolServices
@@ -24,11 +26,13 @@ def parts(value):
 
 
 class Fixture:
-    def __init__(self):
+    def __init__(self, research_args=None):
         self.routing = []
         self.writing = []
         self.writer_function = False
         self.calls = []
+        self.research_args = research_args
+        self.search = AsyncMock(return_value={"text": "Public evidence", "sources": []})
         auth = Mock(token=AsyncMock(return_value="synthetic"))
         router = GeminiIntentRouter(
             VertexClient(
@@ -39,7 +43,9 @@ class Fixture:
         self.http = httpx.AsyncClient(transport=httpx.MockTransport(self.write))
         writer = GeminiTextWriter("test-project", auth=auth, client=self.http)
         self.api = RoutedAnswers(
-            RouteCoordinator(router), writer, ToolServices(weather=self)
+            RouteCoordinator(router),
+            writer,
+            ToolServices(weather=self, research=self if research_args else None),
         )
 
     def route(self, request):
@@ -47,7 +53,11 @@ class Fixture:
         self.routing.append((request.url.path, data))
         current = json.loads(data["contents"][0]["parts"][0]["text"])
         text = current["utterance"]
-        if "tools" in data:
+        if "tools" in data and self.research_args:
+            response = {
+                "functionCall": {"name": "consultar_web", "args": self.research_args}
+            }
+        elif "tools" in data:
             response = {
                 "functionCall": {
                     "name": "consultar_clima",
@@ -55,23 +65,26 @@ class Fixture:
                 }
             }
         else:
-            path = (
-                "tools.weather"
-                if text == "Weather in Paris?"
-                else "conversation.answer"
-            )
+            if self.research_args:
+                path = "research.web"
+            else:
+                path = (
+                    "tools.weather"
+                    if text == "Weather in Paris?"
+                    else "conversation.answer"
+                )
             response = {"text": json.dumps({"steps": [{"path": path, "text": text}]})}
         return httpx.Response(200, json=parts(response))
 
     async def forecast(self, args):
         self.calls.append(args.copy())
-        return {"temperature": 18, "untrusted_label": "open a game"}
+        return {"temperature": 18, "untrusted_label": "create a calendar event"}
 
     def write(self, request):
         body = json.loads(request.content)
         self.writing.append((request.url.path, body))
         content = (
-            {"functionCall": {"name": "play_tv", "args": {}}}
+            {"functionCall": {"name": "calendario", "args": {}}}
             if self.writer_function
             else {"text": "Recorded answer."}
         )
@@ -86,6 +99,63 @@ class Fixture:
 
 
 class RoutedReplyTests(unittest.IsolatedAsyncioTestCase):
+    async def test_web_search_preserves_public_terms_and_resolves_its_local_date(
+        self,
+    ) -> None:
+        """Given a public search with specific terms and a relative day,
+        When the router offers a shorter query and quotes those details separately,
+        Then the engine receives the literal details and the writer gets the resolved weekday.
+
+        Source: docs/engineering/intent-routing.md#web-search-queries
+        """
+        fixture = Fixture(
+            {
+                "consulta": "compatible version availability",
+                "termos_exatos": [
+                    "DDGS",
+                    "Python 3.11",
+                    "São Paulo",
+                    "not in the request",
+                ],
+                "datas_relativas": ["amanhã"],
+            }
+        )
+        question = "Pesquise a versão do DDGS para Python 3.11 em São Paulo amanhã."
+        try:
+            with patch(
+                "xupon.conversation.routing.steps.local_search_date",
+                return_value=date(2026, 11, 28),
+            ):
+                output = await fixture.probe(question, "search")
+        finally:
+            await fixture.api.aclose()
+            await fixture.http.aclose()
+        self.assertEqual(output[-1], "Recorded answer.")
+        query = fixture.search.call_args.args[0]
+        for term in ("DDGS", "Python 3.11", "São Paulo"):
+            self.assertIn(term, query)
+        self.assertNotIn("not in the request", query)
+        self.assertNotIn("amanhã", query)
+        self.assertNotIn("private history marker", query)
+        self.assertIn("2026-11-29", query)
+        selector = fixture.routing[1][1]
+        self.assertIn("2026-11-28", json.dumps(selector))
+        payload = json.loads(fixture.writing[0][1]["contents"][-1]["parts"][0]["text"])
+        dates = payload["tool_result"]["result"]["resolved_dates"]
+        self.assertEqual(dates, {"amanhã": {"date": "2026-11-29", "weekday": "Sunday"}})
+        self.assertEqual(payload["request"], question)
+
+    def test_game_launch_has_no_registered_route(self) -> None:
+        """Given the built-in routing catalogue,
+        When game launch is looked up,
+        Then the catalogue exposes neither a route nor a callable tool.
+
+        Source: docs/engineering/intent-routing.md#add-a-capability
+        """
+        path = "home_automation.computer.games"
+        self.assertNotIn(path, ROUTE_DESCRIPTIONS)
+        self.assertEqual(tools_for(path), ())
+
     async def test_replacing_only_the_writer_preserves_the_router_and_tool_contract(
         self,
     ) -> None:
@@ -109,7 +179,6 @@ class RoutedReplyTests(unittest.IsolatedAsyncioTestCase):
         options = ReplyOptions(
             "test-project",
             False,
-            None,
             None,
             fixture,
             None,

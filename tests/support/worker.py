@@ -47,7 +47,6 @@ def worker_environment(mode, **overrides):
         provider="ElevenLabs", model="scribe_v3_live", close=Mock()
     )
     research = SimpleNamespace(close=Mock(), aclose=AsyncMock())
-    play_tv = SimpleNamespace(close=Mock(), aclose=AsyncMock())
     host = MagicMock()
     host.name = "Microfone de teste"
     host.output_name = "Saída de teste"
@@ -91,7 +90,6 @@ def worker_environment(mode, **overrides):
         research_start = mocked(
             f"{owner}.start_research", return_value=research, create=True
         )
-        play_start = mocked(f"{owner}.start_play_tv", return_value=play_tv)
         mocked("xupon.adapters.audio.windows_host.client.AudioHost", return_value=host)
         mocked("xupon.adapters.audio.portaudio.microphone.Microphone", return_value=mic)
         mocked(
@@ -159,8 +157,6 @@ def worker_environment(mode, **overrides):
             research=research,
             research_start=research_start,
             answer_worker=answer_worker,
-            play_tv=play_tv,
-            play_start=play_start,
             legacy_voice_worker=legacy_voice_worker,
             legacy_context=legacy_context,
         )

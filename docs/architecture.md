@@ -11,7 +11,7 @@ Xupon runs as one local installation. The Rust terminal owns controls and presen
 | Worker process, commands and events | [Rust backend client](../frontend/src/backend_client/) and [Python protocol](../backend/xupon/bootstrap/protocol.py) |
 | Microphone, wake, capture, STT, turn lifecycle, synthesis and playback | [Voice interaction](../backend/xupon/voice_interaction/) |
 | History, intent recognition, text replies and tool dispatch | [Conversation](../backend/xupon/conversation/) |
-| Calendar, people, reminders, weather, research and media rules | [Features](../backend/xupon/features/) |
+| Calendar, people, reminders, weather and research rules | [Features](../backend/xupon/features/) |
 | External implementations and provider selection | [Adapters by capability and provider](../backend/xupon/adapters/) and [bootstrap](../backend/xupon/bootstrap/) |
 | WASAPI capture, output and DSP | [Native audio host](../native/audio-host/src/) |
 

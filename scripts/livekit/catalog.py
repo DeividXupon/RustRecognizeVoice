@@ -17,6 +17,7 @@ class Probe:
     account: str
     required: tuple[str, ...]
     seconds: int
+    local_only: bool = False
 
     @property
     def owner(self) -> str:
@@ -57,13 +58,15 @@ CASES = (
     Probe("llm.gemini", "services", "write", "google", GOOGLE, 50),
     Probe("weather.open_meteo", "services", "forecast", "public", (), 40),
     Probe("holidays.brasilapi", "services", "holidays", "public", (), 30),
+    Probe("research.ddgs", "direct_search", "ddgs", "public", (), 25, local_only=True),
     Probe(
-        "research.opencode",
-        "services",
-        "research",
-        "opencode",
-        ("OPENCODE_API_KEY",),
-        100,
+        "research.searxng",
+        "direct_search",
+        "searxng",
+        "public",
+        ("XUPON_LIVE_SEARXNG_URL",),
+        25,
+        local_only=True,
     ),
     Probe(
         "notifications.ntfy",
@@ -78,7 +81,6 @@ CASES = (
 OTHER_COVERAGE = {
     "audio/portaudio": "audio.microphone",
     "audio/windows_host": "audio.windows_host",
-    "media_control/opencode": "media.opencode",
     "wake_word/openwakeword": "tests/backend/wake/integration/test_detector_reset.py",
     "auth/google": "stt.google",
     "auth/elevenlabs": "stt.elevenlabs",

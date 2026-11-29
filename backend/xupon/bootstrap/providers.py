@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-from xupon.conversation.tools import Calendar, Forecast, MediaControl, Research
+from xupon.conversation.tools import Calendar, Forecast, Research
 
 if TYPE_CHECKING:
     from xupon.features.people.identification import SpeakerRecognizer
@@ -85,7 +85,6 @@ class ReplyOptions:
     project: str | None
     voice_enabled: bool
     research: Research | None
-    play_tv: MediaControl | None
     weather: Forecast | None
     calendar: Calendar | None
     people: PeopleWorkflow | None
@@ -226,7 +225,6 @@ class Providers:
         streaming: Literal[True],
         voice_enabled: bool,
         research: Research | None = None,
-        play_tv: MediaControl | None = None,
         weather: Forecast | None = None,
         calendar: Calendar | None = None,
     ) -> ReplyGenerator: ...
@@ -239,7 +237,6 @@ class Providers:
         streaming: Literal[False],
         voice_enabled: bool,
         research: Research | None = None,
-        play_tv: MediaControl | None = None,
         weather: Forecast | None = None,
         calendar: Calendar | None = None,
     ) -> BatchReplyGenerator: ...
@@ -251,7 +248,6 @@ class Providers:
         streaming: bool,
         voice_enabled: bool,
         research: Research | None = None,
-        play_tv: MediaControl | None = None,
         weather: Forecast | None = None,
         calendar: Calendar | None = None,
     ) -> ReplyGenerator | BatchReplyGenerator:
@@ -265,7 +261,6 @@ class Providers:
             project,
             voice_enabled,
             research,
-            play_tv,
             weather if weather is not None else OpenMeteo(),
             calendar if calendar is not None else calendar_service(),
             people_workflow(),

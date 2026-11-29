@@ -15,8 +15,6 @@ on:
         required: false
       speaker_id:
         required: false
-      research_key:
-        required: false
       topic:
         required: false
 
@@ -40,8 +38,6 @@ jobs:
         run: |
           python -m venv .venv
           .venv/bin/python -m pip install -r backend/requirements.txt
-      - if: inputs.account == 'opencode'
-        run: npm install --global opencode-ai@1.17.17
       - name: Obtain short-lived Google ADC
         if: inputs.account == 'google' && vars.XUPON_LIVE_GOOGLE_WIF_PROVIDER != '' && vars.XUPON_LIVE_GOOGLE_SERVICE_ACCOUNT != ''
         uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093
@@ -60,7 +56,6 @@ jobs:
           ELEVENLABS_API_KEY: ${{ secrets.eleven_key }}
           XUPON_TTS_VOICE_ID: ${{ secrets.voice_id }}
           XUPON_LIVE_SPEAKER_ID: ${{ secrets.speaker_id }}
-          OPENCODE_API_KEY: ${{ secrets.research_key }}
           XUPON_LIVE_NTFY_TOPIC: ${{ secrets.topic }}
         run: make test-live
       - uses: actions/upload-artifact@v4

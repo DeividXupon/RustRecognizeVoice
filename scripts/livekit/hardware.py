@@ -1,6 +1,5 @@
 """Local physical trials run on an explicitly selected device and installation."""
 
-import asyncio
 import subprocess
 import sys
 import time
@@ -13,34 +12,7 @@ from livekit.checks import Outcome, classify, require
 from testkit.catalog import behavior
 
 
-async def launch(device: str, game: str) -> None:
-    """Release the worker-owned media session after checking the launch acknowledgement."""
-    from xupon.adapters.media_control.opencode.client import OpenCodePlayTV
-
-    client = OpenCodePlayTV()
-    try:
-        result = await client.execute(game, destination=device)
-        require(result.get("status") in ("started", "starting", "already_running"))
-    finally:
-        await client.aclose()
-
-
-def media(key: str, device: str, game: str) -> None:
-    """Given a configured game and explicitly selected PC or TV,
-    When the assistant launches that game through the installed media profile,
-    Then the adapter accepts the launch and the operator sees the game on that display.
-    Source: docs/guides/features.md#weather-research-and-games
-    """
-    asyncio.run(launch(device, game))
-    require(
-        input("Is the requested game visible on the selected display? [y/N] ")
-        .strip()
-        .lower()
-        == "y"
-    )
-
-
-def physical_turn(key: str, device: str, game: str) -> None:
+def physical_turn(key: str, device: str) -> None:
     """Given a Pi 3 B+ and a speaker within range of its default microphone,
     When the packaged benchmark replays its public wake and appointment stimulus,
     Then the voice turn must meet the physical benchmark's behavior checks.
@@ -56,7 +28,7 @@ def physical_turn(key: str, device: str, game: str) -> None:
     )
 
 
-def speaker(key: str, device: str, game: str) -> None:
+def speaker(key: str, device: str) -> None:
     """Given a selected PortAudio output and a listener,
     When a half-second tone is played at low amplitude,
     Then the listener confirms hearing it from the selected output.
@@ -78,7 +50,7 @@ def speaker(key: str, device: str, game: str) -> None:
     )
 
 
-def microphone(key: str, device: str, game: str) -> None:
+def microphone(key: str, device: str) -> None:
     """Given speech near a selected PortAudio input or the Windows host's default input,
     When Xupon captures two seconds through the production input adapter,
     Then it receives a non-silent signal and releases the device.
@@ -108,7 +80,7 @@ def microphone(key: str, device: str, game: str) -> None:
 class HardwareTrial:
     """Describe an operator-selected trial without importing its device drivers."""
 
-    run: Callable[[str, str, str], None]
+    run: Callable[[str, str], None]
     hint: str
 
     def evidence(self) -> tuple[str, str]:
@@ -129,36 +101,30 @@ HARDWARE = {
     "voice.pi": HardwareTrial(
         physical_turn, "Run the acoustic benchmark on the Pi itself (DEVICE=default)."
     ),
-    "media.opencode": HardwareTrial(
-        media,
-        "Verify the game on the requested display (DEVICE=pc or tv, GAME=configured ID).",
-    ),
 }
 
 
-def validate_device(key: str, device: str, game: str) -> None:
-    """Reject incomplete selection before opening a device or a media session."""
+def validate_device(key: str, device: str) -> None:
+    """Reject incomplete selection before opening a device."""
     if key not in HARDWARE:
         raise ValueError("Select one hardware CASE from make test-live-list")
     if key in ("audio.microphone", "audio.speaker") and not device.isdecimal():
         raise ValueError("DEVICE must be the numeric PortAudio ID")
     if key in ("audio.windows_host", "voice.pi") and device != "default":
         raise ValueError("Explicitly select DEVICE=default")
-    if key == "media.opencode" and (device not in ("pc", "tv") or not game):
-        raise ValueError("Select DEVICE=pc or tv and GAME=<configured game ID>")
 
 
-def hardware(key: str, device: str, game: str) -> Outcome:
-    """Require a human witness for trials that depend on the actual sound or display."""
-    validate_device(key, device, game)
-    if key in ("audio.speaker", "media.opencode") and not sys.stdin.isatty():
+def hardware(key: str, device: str) -> Outcome:
+    """Require a human witness for trials that depend on the actual sound."""
+    validate_device(key, device)
+    if key == "audio.speaker" and not sys.stdin.isatty():
         raise ValueError(
             "Run this case from an interactive terminal to confirm the result"
         )
     trial = HARDWARE[key]
     print(trial.hint, flush=True)
     try:
-        trial.run(key, device, game)
+        trial.run(key, device)
         return Outcome.passed
     except Exception as error:
         return classify(error)

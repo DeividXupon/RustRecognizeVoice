@@ -1,17 +1,13 @@
-"""Connect optional research and media capabilities at startup."""
+"""Connect the optional web research service at startup."""
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING
+import json
+from pathlib import Path
 
-if TYPE_CHECKING:
-    from xupon.adapters.research.opencode.client import OpenCodeResearch
-    from xupon.adapters.media_control.opencode.client import OpenCodePlayTV
-
-from contextlib import suppress
-
-from xupon.bootstrap.protocol import emit
 from xupon.bootstrap.regional import message as localized
+from xupon.conversation.tools import Research
+from xupon.features.research.direct import DirectResearch, SearchEngine
 from xupon.features.research.errors import ResearchError
 
 
@@ -22,7 +18,9 @@ class UnavailableResearch:
         """Retain only the localized startup failure."""
         self.issue = message
 
-    async def search(self, query: str, conversation_id: str | None = None) -> dict[str, object]:
+    async def search(
+        self, query: str, conversation_id: str | None = None
+    ) -> dict[str, object]:
         """Raise the original display-safe startup error when the user requests research."""
         raise ResearchError(self.issue)
 
@@ -35,33 +33,47 @@ class UnavailableResearch:
         pass
 
 
-def start_research() -> OpenCodeResearch | UnavailableResearch | None:
-    """Return the started service, None when disabled, or a deferred display-safe failure."""
-    from xupon.adapters.research.opencode.client import OpenCodeResearch
-    research = None
+def _search_engines(config: dict[str, object]) -> DirectResearch:
+    """Compose the ordered search engines selected for this installation."""
+    names = config.get("engines", ["ddgs", "searxng"])
+    if (
+        not isinstance(names, list)
+        or not names
+        or any(
+            not isinstance(name, str) or name not in ("ddgs", "searxng")
+            for name in names
+        )
+        or len(set(names)) != len(names)
+    ):
+        raise ValueError("Invalid research engine list")
+    engines: list[SearchEngine] = []
+    for name in names:
+        if name == "ddgs":
+            from xupon.adapters.research.ddgs.client import DdgsSearch
+
+            engines.append(DdgsSearch())
+        else:
+            from xupon.adapters.research.searxng.client import (
+                DEFAULT_URL,
+                SearxngSearch,
+            )
+
+            engines.append(SearxngSearch(config.get("searxng_url", DEFAULT_URL)))
+    return DirectResearch(engines)
+
+
+def start_research() -> Research | None:
+    """Enable research from the local profile or defer a display-safe setup failure."""
     try:
-        research = OpenCodeResearch()
-        if not research.enabled:
+        try:
+            config: object = json.loads(Path("config/research.json").read_text())
+        except FileNotFoundError:
             return None
-        research.start()
-        return research
-    except Exception as error:
-        if research:
-            with suppress(Exception):
-                research.close()
-        message = (str(error) if isinstance(error, ResearchError) else
-                   localized("tools.could_not_set_up_research_check"))
-        return UnavailableResearch(message)
-
-
-def start_play_tv() -> OpenCodePlayTV | None:
-    """Start enabled media control and publish a localized notice when configuration fails."""
-    from xupon.adapters.media_control.opencode.client import OpenCodePlayTV
-    from xupon.features.media_control.service import PlayTVError
-    try:
-        service = OpenCodePlayTV()
-        return service if service.enabled else None
-    except Exception as error:
-        message = str(error) if isinstance(error, (PlayTVError, ResearchError)) else localized("tools.could_not_set_up_play_tv")
-        emit("notice", message=message, error=True)
-        return None
+        if (
+            not isinstance(config, dict)
+            or type(config.get("enabled", False)) is not bool
+        ):
+            raise ValueError("Invalid research configuration")
+        return _search_engines(config) if config.get("enabled") else None
+    except Exception:
+        return UnavailableResearch(localized("tools.could_not_set_up_research_check"))

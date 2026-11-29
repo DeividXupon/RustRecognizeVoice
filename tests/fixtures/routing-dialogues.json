@@ -49,26 +49,25 @@
   ],
   [
     {
-      "en": "Launch Majora on my PC.",
-      "pt": "Abra Majora no meu PC.",
+      "en": "Search the web for Paris transit updates.",
+      "pt": "Pesquise na web as novidades do transporte público em Paris.",
       "routes": [
-        "home_automation.computer.games"
+        "research.web"
       ],
       "calls": [
         [
-          "play_tv",
+          "consultar_web",
           {
-            "jogo": "majora",
-            "destino": "pc"
+            "consulta": "Paris transit updates"
           }
         ]
       ],
-      "reply_en": "Majora started on the PC.",
-      "reply_pt": "Majora foi iniciado no PC."
+      "reply_en": "I found the transit updates.",
+      "reply_pt": "Encontrei as novidades do transporte público."
     },
     {
-      "en": "Don't open it again.",
-      "pt": "Não abra de novo.",
+      "en": "Don't search for it again.",
+      "pt": "Não pesquise isso de novo.",
       "routes": [
         "conversation.answer"
       ],
@@ -77,14 +76,14 @@
       "reply_pt": "Entendido."
     },
     {
-      "en": "How would I turn on my PC?",
-      "pt": "Como faço para ligar meu PC?",
+      "en": "How do I read a metro map?",
+      "pt": "Como leio um mapa do metrô?",
       "routes": [
         "conversation.answer"
       ],
       "calls": [],
-      "reply_en": "You can press its power button.",
-      "reply_pt": "Você pode pressionar o botão de energia."
+      "reply_en": "Follow the line colors and station names.",
+      "reply_pt": "Siga as cores das linhas e os nomes das estações."
     }
   ],
   [
@@ -111,11 +110,11 @@
   ],
   [
     {
-      "en": "Check today's weather in Paris and launch Majora on my PC.",
-      "pt": "Consulte o clima de Paris hoje e abra Majora no meu PC.",
+      "en": "Check today's weather in Paris and search the web for Paris transit updates.",
+      "pt": "Consulte o clima de Paris hoje e pesquise na web as novidades do transporte público em Paris.",
       "routes": [
         "tools.weather",
-        "home_automation.computer.games"
+        "research.web"
       ],
       "calls": [
         [
@@ -126,24 +125,23 @@
           }
         ],
         [
-          "play_tv",
+          "consultar_web",
           {
-            "jogo": "majora",
-            "destino": "pc"
+            "consulta": "Paris transit updates"
           }
         ]
       ],
-      "reply_en": "Paris is clear and Majora started on the PC.",
-      "reply_pt": "O céu está limpo em Paris e Majora foi iniciado no PC."
+      "reply_en": "Paris is clear. I also found the transit updates.",
+      "reply_pt": "O céu está limpo em Paris. Também encontrei as novidades do transporte público."
     }
   ],
   [
     {
-      "en": "Check today's weather in Paris and open my game on the PC.",
-      "pt": "Consulte o clima de Paris hoje e abra meu jogo no PC.",
+      "en": "Check today's weather in Paris and search the web for the other topic.",
+      "pt": "Consulte o clima de Paris hoje e pesquise na web o outro assunto.",
       "routes": [
         "tools.weather",
-        "home_automation.computer.games"
+        "research.web"
       ],
       "clarify": true,
       "calls": [
@@ -155,26 +153,25 @@
           }
         ]
       ],
-      "reply_en": "Paris is clear. Which game?",
-      "reply_pt": "O céu está limpo em Paris. Qual jogo?"
+      "reply_en": "Paris is clear. What should I search for?",
+      "reply_pt": "O céu está limpo em Paris. O que devo pesquisar?"
     },
     {
-      "en": "Majora.",
-      "pt": "Majora.",
+      "en": "Paris transit updates.",
+      "pt": "Novidades do transporte público em Paris.",
       "routes": [
-        "home_automation.computer.games"
+        "research.web"
       ],
       "calls": [
         [
-          "play_tv",
+          "consultar_web",
           {
-            "jogo": "majora",
-            "destino": "pc"
+            "consulta": "Paris transit updates"
           }
         ]
       ],
-      "reply_en": "Majora started on the PC.",
-      "reply_pt": "Majora foi iniciado no PC."
+      "reply_en": "I found the transit updates.",
+      "reply_pt": "Encontrei as novidades do transporte público."
     }
   ],
   [

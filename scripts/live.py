@@ -25,7 +25,13 @@ def main() -> int:
     if args.action == "matrix":
         print(
             json.dumps(
-                {"include": [{"case": c.key, "account": c.account} for c in CASES]}
+                {
+                    "include": [
+                        {"case": c.key, "account": c.account}
+                        for c in CASES
+                        if not c.local_only
+                    ]
+                }
             )
         )
         return 0
@@ -54,9 +60,7 @@ def main() -> int:
     elif args.action == "hardware":
         start = time.monotonic()
         try:
-            outcome = hardware(
-                args.selector, os.getenv("DEVICE", ""), os.getenv("GAME", "")
-            )
+            outcome = hardware(args.selector, os.getenv("DEVICE", ""))
         except ValueError as error:
             parser.error(str(error))
         record(
@@ -65,11 +69,14 @@ def main() -> int:
             start,
             outcome,
             "hardware",
-            f"make test-hardware CASE={args.selector} DEVICE=<selected>"
-            + (" GAME=<selected>" if args.selector == "media.opencode" else ""),
+            f"make test-hardware CASE={args.selector} DEVICE=<selected>",
         )
     else:
-        selected = [c for c in CASES if c.key == args.selector or not args.selector]
+        selected = [
+            c
+            for c in CASES
+            if c.key == args.selector or (not args.selector and not c.local_only)
+        ]
         if not selected or (args.action == "worker" and len(selected) != 1):
             parser.error("Select a network case from make test-live-list")
         if args.action == "worker":

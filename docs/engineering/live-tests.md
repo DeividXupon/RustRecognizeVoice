@@ -9,7 +9,7 @@ make test-live CASE=stt.elevenlabs
 make test-live
 ```
 
-The full command attempts every network case once and returns failure if any required result is missing. Each case gets a new process, temporary home and configuration generated from public examples. Export only credentials you intend to use for testing. Existing account credentials work if they have the required permissions. The runner does not read a personal Xupon profile or shell dotenv file. Google requires an explicitly selected ADC file. Hosted CI uses short-lived credentials.
+The full command attempts every hosted network case once and returns failure if any required result is missing. Use an explicit selector for local-only cases. Each case gets a new process, temporary home and configuration generated from public examples. Export only credentials you intend to use for testing. Existing account credentials work if they have the required permissions. The runner does not read a personal Xupon profile or shell dotenv file. Google requires an explicitly selected ADC file. Hosted CI uses short-lived credentials.
 
 ## Network contracts
 
@@ -23,12 +23,20 @@ The full command attempts every network case once and returns failure if any req
 | `llm.gemini` | One streamed answer naming the fictional station supplied as evidence | Google project and ADC as above |
 | `weather.open_meteo` | Geocoding and a forecast for Lisbon with a dated metric temperature | Public |
 | `holidays.brasilapi` | One holiday list for 2024 containing Christmas | Public |
-| `research.opencode` | One research query about example.com, requiring the fetched source and configured model. Two model steps, no free-model fallback | `OPENCODE_API_KEY` and the `opencode` executable on PATH |
 | `notifications.ntfy` | Schedule one synthetic message five minutes ahead and cancel its unique sequence, including after a failed acknowledgement | `XUPON_LIVE_NTFY_TOPIC` on ntfy.sh, starting with `xupon-live-` plus 8–64 letters, digits, underscores or hyphens |
 
 Use a dedicated ntfy topic without household subscribers. If cancellation fails after remote acceptance, the synthetic message can arrive. Speech uploads use only the repository's synthetic PCM. Paid services may charge for these requests. Configure budgets or quotas with the providers. Neither the runner nor the CI matrix retries failed cases.
 
 The deterministic offline tests still cover malformed replies, timeouts, cancellation, duplicate actions and simulated devices. Real API assertions check observable meaning and format. Model wording and current weather can vary. [Offline test selection](testing.md)
+
+### Direct research contracts
+
+DDGS and SearXNG probes query public information about Python through the production adapters and require relevant excerpts and sources. Run them from the intended user's network. The SearXNG probe needs a running JSON endpoint. Both cases run without a model account. [Direct search setup](../guides/providers.md#direct-search)
+
+```sh
+make test-live CASE=research.ddgs
+XUPON_LIVE_SEARXNG_URL=http://127.0.0.1:8080 make test-live CASE=research.searxng
+```
 
 ## GitHub configuration
 
@@ -39,7 +47,7 @@ Configure the following under **Settings → Secrets and variables → Actions**
 | Kind | Names | Purpose |
 | --- | --- | --- |
 | Secrets | `XUPON_LIVE_ELEVENLABS_KEY`, `XUPON_LIVE_VOICE_ID`, `XUPON_LIVE_SPEAKER_ID` | API access, synthesis voice and enrolled test speaker |
-| Secrets | `XUPON_LIVE_OPENCODE_KEY`, `XUPON_LIVE_NTFY_TOPIC` | OpenCode account and dedicated ntfy topic |
+| Secrets | `XUPON_LIVE_NTFY_TOPIC` | Dedicated ntfy topic |
 | Variables | `XUPON_LIVE_GOOGLE_PROJECT`, `XUPON_LIVE_GOOGLE_WIF_PROVIDER`, `XUPON_LIVE_GOOGLE_SERVICE_ACCOUNT` | Project ID, full Workload Identity Federation provider resource name and service-account email |
 
 Enable Speech-to-Text and Vertex AI on the test project. Give the service account access to streaming recognition and model inference. Grant the federated GitHub identity the right to impersonate that service account. Restrict the cloud trust condition to your repository and `refs/heads/main`. Only Google cases request the GitHub ID token. [Google authentication action](https://github.com/google-github-actions/auth)
@@ -48,18 +56,16 @@ Each runner writes `logs/tests/live/<run>/summary.json` with selector, stage, el
 
 ## Hardware contracts
 
-Physical trials run on the selected machine with its installed device configuration. Choose one case explicitly. To find PortAudio IDs, run `.venv/bin/python -m sounddevice`. Speak during input tests. Audio is sampled in memory for two seconds. For the speaker and game trials, the operator confirms what they heard or saw in the terminal.
+Physical trials run on the selected machine with its installed device configuration. Choose one case explicitly. To find PortAudio IDs, run `.venv/bin/python -m sounddevice`. Speak during input tests. Audio is sampled in memory for two seconds. For the speaker trial, the operator confirms what they heard.
 
 ```sh
 make test-hardware CASE=audio.microphone DEVICE=2
 make test-hardware CASE=audio.speaker DEVICE=5
 make test-hardware CASE=audio.windows_host DEVICE=default
 make test-hardware CASE=voice.pi DEVICE=default
-make test-hardware CASE=media.opencode DEVICE=pc GAME=majora
-make test-hardware CASE=media.opencode DEVICE=tv GAME=majora
 ```
 
-The Windows host uses its configured WASAPI input. The Pi case runs the existing physical `voice.turn` benchmark directly on a Pi 3 B+ with its default microphone and speaker. Prepare the benchmark build and audio placement first. Media requires an enabled local profile, configured game and connected target. It really launches the game. These commands run locally and never initiate SSH. [Benchmark setup and acoustic replay](benchmarks.md#replay-and-physical-audio) · [Media prerequisites](../guides/providers.md#optional-web-research-and-games)
+The Windows host uses its configured WASAPI input. The Pi case runs the existing physical `voice.turn` benchmark directly on a Pi 3 B+ with its default microphone and speaker. Prepare the benchmark build and audio placement first. These commands run locally and never initiate SSH. [Benchmark setup and acoustic replay](benchmarks.md#replay-and-physical-audio)
 
 ## Register an adapter
 

@@ -9,7 +9,7 @@ from tests.support.tool_stream import connection, event, backend
 
 
 class WeatherRoutingTests(unittest.IsolatedAsyncioTestCase):
-    async def test_weather_bypasses_opencode_preserves_call_and_finishes_without_tools(
+    async def test_weather_bypasses_web_research_preserves_call_and_finishes_without_tools(
         self,
     ) -> None:
         """Given a turn routed to weather,

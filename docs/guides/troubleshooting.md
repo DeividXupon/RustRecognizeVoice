@@ -10,7 +10,7 @@ Start at the first stage that fails. The local demo checks the terminal. Offline
 | A wake fires but there is no final transcript | Run with `--no-answer` and speak after the listening indicator. Check the transcription account and network. With the default STT, the ElevenLabs key needs Speech to Text access. The green indicator also appears in demo mode, which uses simulated input. |
 | A transcript appears but the reply fails | Check the project, billing, Vertex AI API, Google login and access to both Gemini models. Try `--no-voice` to isolate this stage from TTS. The dashboard reports authorization and service failures. |
 | Text appears but speech fails | Confirm the selected ElevenLabs voice belongs to the key's workspace. Run `.venv/bin/python scripts/setup-elevenlabs.py --check` with the correct voice ID. Check the output device and the voice permissions. On Linux use `--pipeline legacy` with PulseAudio playback. |
-| A research or game request reports an unavailable capability | Check the relevant local profile's `enabled` field, OpenCode executable and Console credentials. For games also check the skill and per-game Windows paths. [Optional service setup](providers.md#optional-web-research-and-games) |
+| A web research request reports an unavailable capability | Check `enabled` and `engines` in `config/research.json`. For SearXNG, confirm that the configured instance is reachable and accepts JSON. [Web research setup](providers.md#optional-web-research) |
 | A spoken follow-up receives no response | The streaming microphone window opens after playback and times out. Say the wake word again. After a device disconnect, wait for input to recover and repeat the request. |
 
 ## WSL audio paths

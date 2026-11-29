@@ -21,24 +21,19 @@ class RuntimeTests(RuntimeFixture):
 
         Source: https://github.com/DeividXupon/RustRecognizeVoice/blob/5d88fa0ba9d681c17b6924c17508cea378e36016/tests/backend/test_pipeline.py#L342-L356
         """
-        for tool in ("web", "play_tv"):
-            with self.subTest(tool=tool):
 
-                class FailedTool(Answers):
-                    async def stream(self, question, history):
-                        yield dict(event="research", tool=tool, phase="searching")
-                        yield dict(event="research", tool=tool, phase="error")
-                        yield "Não consegui concluir o pedido."
+        class FailedTool(Answers):
+            async def stream(self, question, history):
+                yield dict(event="research", phase="searching")
+                yield dict(event="research", phase="error")
+                yield "Não consegui concluir o pedido."
 
-                self.events.clear()
-                runtime, _, _, _ = self.create(answers=FailedTool())
-                runtime.start(self.turn())
-                self.assertTrue(wait_until(lambda: self.has("_response_complete")))
-                complete = next(
-                    e for e in self.events if e["event"] == "_response_complete"
-                )
-                self.assertIsNone(complete["farewell_kind"])
-                runtime.close()
+        runtime, _, _, _ = self.create(answers=FailedTool())
+        runtime.start(self.turn())
+        self.assertTrue(wait_until(lambda: self.has("_response_complete")))
+        complete = next(e for e in self.events if e["event"] == "_response_complete")
+        self.assertIsNone(complete["farewell_kind"])
+        runtime.close()
 
     def test_answer_runtime_forwards_the_turn_conversation_id(self) -> None:
         """Given a streaming reply with observable text and device output,

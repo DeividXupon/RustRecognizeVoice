@@ -196,12 +196,8 @@ pub(super) fn draw_transcript(frame: &mut Frame, app: &mut App, area: Rect) {
             }
             if !app.research_sources.is_empty() {
                 lines.push(Line::from(""));
-                lines.push(
-                    Line::from(crate::tr!("SOURCES · OPENCODE", "FONTES · OPENCODE"))
-                        .fg(MUTED)
-                        .bold(),
-                );
-                for source in app.research_sources.iter().take(5) {
+                lines.push(Line::from(crate::tr!("SOURCES", "FONTES")).fg(MUTED).bold());
+                for source in &app.research_sources {
                     if !source.title.is_empty() {
                         lines.push(Line::from(source.title.as_str()).fg(MUTED));
                     }
@@ -226,14 +222,6 @@ pub(super) fn draw_transcript(frame: &mut Frame, app: &mut App, area: Rect) {
 
 /// Format the current research phase and any available source summary.
 pub(super) fn research_line(app: &App, width: u16) -> Option<Line<'static>> {
-    if app.research_tool == "play_tv" {
-        let (status, color) = match app.research_phase? {
-            ResearchPhase::Searching => (crate::tr!("preparing game…", "preparando jogo…"), AMBER),
-            ResearchPhase::Done => (crate::tr!("action verified", "ação verificada"), GREEN),
-            ResearchPhase::Error => (crate::tr!("needs attention", "precisa de atenção"), AMBER),
-        };
-        return Some(Line::from(format!("Play TV · {status}")).fg(color));
-    }
     let (status, color) = match app.research_phase? {
         ResearchPhase::Searching if width >= 36 => (
             crate::tr!("searching the web…", "pesquisando na internet…"),
@@ -243,7 +231,7 @@ pub(super) fn research_line(app: &App, width: u16) -> Option<Line<'static>> {
         ResearchPhase::Done => (crate::tr!("search complete", "pesquisa concluída"), GREEN),
         ResearchPhase::Error => (crate::tr!("search failed", "falha na pesquisa"), AMBER),
     };
-    let mut text = format!("OpenCode · {status}");
+    let mut text = format!("Web · {status}");
     if app.research_phase == Some(ResearchPhase::Done) && !app.research_sources.is_empty() {
         let count = app.research_sources.len();
         let suffix = format!(

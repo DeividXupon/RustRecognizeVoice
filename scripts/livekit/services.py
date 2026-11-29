@@ -6,7 +6,6 @@ import re
 import time
 import uuid
 from datetime import date
-from urllib.parse import urlsplit
 
 from livekit.catalog import Probe
 from livekit.checks import ContractError, require
@@ -68,7 +67,7 @@ async def forecast(case: Probe) -> None:
     """Given Lisbon in Portugal and metric units,
     When Open-Meteo resolves the location and fetches today's forecast,
     Then the normalized record identifies Lisbon and supplies a dated finite temperature.
-    Source: docs/guides/features.md#weather-research-and-games
+    Source: docs/guides/features.md#weather-and-web-research
     """
     from xupon.adapters.weather.open_meteo.forecast import OpenMeteo
 
@@ -100,49 +99,6 @@ async def holidays(case: Probe) -> None:
     require(
         any(r["date"] == "2024-12-25" and "natal" in r["name"].casefold() for r in rows)
     )
-
-
-async def research(case: Probe) -> None:
-    """Given the public Example Domain page and a single bounded research request,
-    When the configured research model retrieves evidence,
-    Then it names the page and returns its fetched source and the selected model.
-    Source: docs/guides/features.md#weather-research-and-games
-    """
-    from xupon.adapters.research.opencode.client import OpenCodeResearch
-    from xupon.adapters.research.opencode.settings import MODEL, load_settings
-
-    settings = load_settings()
-    settings.update(
-        {
-            "enabled": True,
-            "prefer_free": False,
-            "max_steps": 2,
-            "timeout_seconds": 55,
-            "startup_timeout_seconds": 20,
-        }
-    )
-    client = OpenCodeResearch(settings)
-    try:
-        client.start()
-        result = await client.search(
-            "Fetch https://example.com/ and report the page heading with its source link."
-        )
-        sources = result.get("sources")
-        require(
-            result.get("model") == MODEL
-            and "example domain" in str(result.get("text")).lower()
-        )
-        require(
-            isinstance(sources, list)
-            and any(
-                isinstance(s, dict)
-                and urlsplit(str(s.get("url"))).hostname
-                in ("example.com", "www.example.com")
-                for s in sources
-            )
-        )
-    finally:
-        await client.aclose()
 
 
 async def notify(case: Probe) -> None:

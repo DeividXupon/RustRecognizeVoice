@@ -215,18 +215,6 @@ class RouteCoordinator:
                         raise asyncio.CancelledError
                     if people:
                         people = await people.workflow.turn(new, speaker, step.text, ())
-                    clear_research = getattr(
-                        services.research, "reset_conversation", None
-                    )
-                    if callable(clear_research):
-                        try:
-                            await clear_research(new)
-                        except Exception:
-                            yield {
-                                "event": "notice",
-                                "message": spoken("research_reset"),
-                                "error": True,
-                            }
                     intent("answer")
                     yield spoken("reset")
                     continue

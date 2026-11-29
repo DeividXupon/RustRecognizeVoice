@@ -5,12 +5,11 @@ from __future__ import annotations
 import re
 from collections.abc import AsyncGenerator
 from contextlib import aclosing
-from datetime import datetime, timezone
 
 from xupon.bootstrap.regional import message as localized
 from xupon.conversation.ports import AnswerError
 from xupon.conversation.tools import ToolCall, ToolSession
-from xupon.features.media_control.service import GAMES
+from xupon.features.research.query import QUERY_LIMIT, local_search_date
 
 FUNCTION = "consultar_web"
 RESPONSE_FUNCTION = "responder_ao_usuario"
@@ -69,36 +68,6 @@ DECLARATION: dict[str, object] = {
         "required": ["consulta"],
     },
 }
-PLAY_DECLARATION: dict[str, object] = {
-    "name": "play_tv",
-    "description": localized(
-        "tool_dispatch.launch_a_configured_game_on_windows", spoken=True
-    ),
-    "parameters": {
-        "type": "OBJECT",
-        "properties": {
-            "jogo": {
-                "type": "STRING",
-                "enum": list(GAMES),
-                "description": (
-                    localized(
-                        "tool_dispatch.ocarina_classico_uses_ship_of_harkinian",
-                        spoken=True,
-                    )
-                ),
-            },
-            "destino": {
-                "type": "STRING",
-                "enum": ["tv", "pc"],
-                "description": localized(
-                    "tool_dispatch.use_tv_for_moonlight_on_tv", spoken=True
-                ),
-            },
-        },
-        "required": ["jogo", "destino"],
-    },
-}
-PLAY_INSTRUCTION = localized("tool_dispatch.use_play_tv_only_for_an", spoken=True)
 INSTRUCTION = localized(
     "tool_dispatch.use_consultar_web_when_current_public", spoken=True
 )
@@ -108,47 +77,18 @@ def instruction() -> str:
     """Describe supported feature choices for the legacy tool-selection prompt."""
     return (
         INSTRUCTION
-        + localized("tool_dispatch.current_utc_date", spoken=True)
-        + datetime.now(timezone.utc).date().isoformat()
+        + localized("tool_dispatch.current_local_date", spoken=True)
+        + local_search_date().isoformat()
         + "."
     )
 
 
 def research_summary(result: dict[str, object]) -> str:
-    """Summarize model selection for the dashboard while keeping operational details out of speech."""
-    model = result.get("model")
-    if not isinstance(model, str) or not re.fullmatch(
-        r"opencode/[a-zA-Z0-9._:-]{1,120}", model
-    ):
-        return ""
-    kind = (
-        localized("research.free")
-        if result.get("free_model") is True
-        else localized("research.fallback")
-    )
-    attempts = result.get("attempts", [])
-    count = (
-        sum(
-            isinstance(attempt, dict)
-            and bool(attempt.get("model"))
-            and attempt.get("status") != "skipped_deadline"
-            for attempt in attempts
-        )
-        if isinstance(attempts, list)
-        else 0
-    )
-    message = localized("tool_dispatch.model", spoken=True, model=model, kind=kind)
-    if count:
-        message += f" · {count} " + (
-            localized("research.attempt")
-            if count == 1
-            else localized("research.attempts")
-        )
-    if result.get("catalog_issue"):
-        message += localized(
-            "tool_dispatch.free_model_catalog_unavailable", spoken=True
-        )
-    return message
+    """Report the search engine that supplied the evidence."""
+    engine = result.get("engine")
+    if engine in ("DDGS", "SearXNG"):
+        return localized("research.engine", engine=engine)
+    return ""
 
 
 def _query(call: ToolCall) -> str:
@@ -158,7 +98,7 @@ def _query(call: ToolCall) -> str:
         call.name != FUNCTION
         or set(arguments) != {"consulta"}
         or not isinstance(arguments["consulta"], str)
-        or not 1 <= len(arguments["consulta"].strip()) <= 1200
+        or not 1 <= len(arguments["consulta"].strip()) <= QUERY_LIMIT
     ):
         raise AnswerError(
             localized("tool_dispatch.invalid_research_request_parameters", spoken=True)

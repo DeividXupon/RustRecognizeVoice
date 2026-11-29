@@ -39,10 +39,6 @@ def environment(case: Probe, work: Path, source: Mapping[str, str]) -> dict[str,
         if not adc.is_file():
             raise FileNotFoundError("Google ADC file")
         env["GOOGLE_APPLICATION_CREDENTIALS"] = str(adc)
-    if case.account == "opencode" and not shutil.which(
-        "opencode", path=env.get("PATH", "")
-    ):
-        raise FileNotFoundError("OpenCode executable")
     config = work / "config"
     config.mkdir()
     for name in ("regional", "tts"):

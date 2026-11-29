@@ -17,7 +17,7 @@ from xupon.bootstrap.protocol import WorkerCommand, emit, start_input
 from xupon.bootstrap.providers import Providers, waiting_bank
 from xupon.bootstrap.regional import message as localized
 from xupon.bootstrap.reminders import notification_settings, reminder_scheduler
-from xupon.bootstrap.tools import start_play_tv, start_research
+from xupon.bootstrap.tools import start_research
 from xupon.voice_interaction.capture.frames import AudioFrames
 from xupon.voice_interaction.wake_word.policy import WakePolicy
 
@@ -36,7 +36,7 @@ def listen_streaming(args: WorkerOptions) -> None:
 
     ntfy_settings = NtfySettingsWorker(emit, notification_settings)
     start_input(commands, calendar_browser.submit, ntfy_settings.submit)
-    conversation = api = research = play_tv = frames = reminders = None
+    conversation = api = research = frames = reminders = None
     answers = voice = None
     with AudioHost() as host:
         try:
@@ -44,7 +44,6 @@ def listen_streaming(args: WorkerOptions) -> None:
                 providers = Providers.from_config()
                 api = providers.recognizer(project=args.cloud_project, streaming=True)
                 research = None if args.no_answer else start_research()
-                play_tv = None if args.no_answer else start_play_tv()
                 answers = (
                     None
                     if args.no_answer
@@ -53,7 +52,6 @@ def listen_streaming(args: WorkerOptions) -> None:
                         project=args.cloud_project,
                         voice_enabled=not args.no_voice,
                         research=research,
-                        play_tv=play_tv,
                     )
                 )
                 voice = (
@@ -217,8 +215,6 @@ def listen_streaming(args: WorkerOptions) -> None:
                 cleanup.callback(ntfy_settings.close)
                 if research:
                     cleanup.callback(research.close)
-                if play_tv:
-                    cleanup.callback(play_tv.close)
                 if frames:
                     cleanup.callback(frames.close)
                 if conversation:

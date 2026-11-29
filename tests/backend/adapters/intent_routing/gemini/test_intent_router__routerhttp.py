@@ -7,7 +7,7 @@ from unittest.mock import patch
 import httpx
 from xupon.adapters.intent_routing.gemini.client import VertexClient
 from xupon.adapters.intent_routing.gemini.router import GeminiIntentRouter
-from xupon.conversation.routing.catalogue import GAME_PATH, tools_for
+from xupon.conversation.routing.catalogue import tools_for
 from xupon.conversation.routing.contracts import (
     Clarification,
     RouteStep,
@@ -76,19 +76,19 @@ class RouterHTTPTests(unittest.IsolatedAsyncioTestCase):
 
         Source: https://github.com/DeividXupon/RustRecognizeVoice/blob/5d88fa0ba9d681c17b6924c17508cea378e36016/tests/backend/test_intent_router.py#L71-L82
         """
-        text = "Veja o clima e abra meu jogo"
+        text = "Veja o clima e leia minha agenda"
         self.responses.append(
             decision(
                 {"path": "tools.weather", "text": "Veja o clima"},
-                {"path": GAME_PATH, "text": "abra meu jogo"},
+                {"path": "tools.calendar", "text": "leia minha agenda"},
             )
         )
-        steps = await self.router.classify(text, ("tools.weather", GAME_PATH))
+        steps = await self.router.classify(text, ("tools.weather", "tools.calendar"))
         self.assertEqual(
             steps,
             (
                 RouteStep("tools.weather", "Veja o clima"),
-                RouteStep(GAME_PATH, "abra meu jogo"),
+                RouteStep("tools.calendar", "leia minha agenda"),
             ),
         )
         self.assertEqual(len(self.requests), 1)
@@ -96,7 +96,7 @@ class RouterHTTPTests(unittest.IsolatedAsyncioTestCase):
         self.assertNotIn("tools", request)
         values = json.loads(request["contents"][0]["parts"][0]["text"])
         self.assertEqual(values, {"utterance": text, "speech_language": "pt-BR"})
-        self.assertNotIn("tools.calendar", json.dumps(request["generationConfig"]))
+        self.assertNotIn("research.web", json.dumps(request["generationConfig"]))
 
     async def test_context_pass_sends_only_last_two_structured_records(self) -> None:
         """Given the isolated intent model and a controlled transport,
@@ -135,19 +135,21 @@ class RouterHTTPTests(unittest.IsolatedAsyncioTestCase):
 
         Source: https://github.com/DeividXupon/RustRecognizeVoice/blob/5d88fa0ba9d681c17b6924c17508cea378e36016/tests/backend/test_intent_router.py#L95-L104
         """
-        text = "Majora"
+        text = "Amanhã"
         continuation = decision(
-            {"path": GAME_PATH, "text": text, "resumes_pending": True}
+            {"path": "tools.calendar", "text": text, "resumes_pending": True}
         )
         self.responses.extend([continuation, continuation, continuation])
         with self.assertRaises(RoutingError):
-            await self.router.classify(text, [GAME_PATH])
+            await self.router.classify(text, ["tools.calendar"])
         with self.assertRaises(RoutingError):
             await self.router.classify(
-                text, [GAME_PATH], [{"path": "tools.weather", "outcome": "pending"}]
+                text,
+                ["tools.calendar"],
+                [{"path": "tools.weather", "outcome": "pending"}],
             )
         steps = await self.router.classify(
-            text, [GAME_PATH], [{"path": GAME_PATH, "outcome": "pending"}]
+            text, ["tools.calendar"], [{"path": "tools.calendar", "outcome": "pending"}]
         )
         self.assertTrue(steps[0].resumes_pending)
 
@@ -160,16 +162,16 @@ class RouterHTTPTests(unittest.IsolatedAsyncioTestCase):
 
         Source: https://github.com/DeividXupon/RustRecognizeVoice/blob/5d88fa0ba9d681c17b6924c17508cea378e36016/tests/backend/test_intent_router.py#L106-L118
         """
-        step = RouteStep(GAME_PATH, "Start Majora on the computer")
-        args = {"jogo": "majora", "destino": "pc"}
-        self.responses.append(function("play_tv", args))
+        step = RouteStep("research.web", "Search the web for public transit updates")
+        args = {"consulta": "public transit updates"}
+        self.responses.append(function("consultar_web", args))
         self.assertEqual(
             await self.router.select(step, tools_for(step.path)),
-            ToolCall("play_tv", args, "call-1"),
+            ToolCall("consultar_web", args, "call-1"),
         )
         payload = self.requests[0]
         names = payload["toolConfig"]["functionCallingConfig"]["allowedFunctionNames"]
-        self.assertEqual(names, ["play_tv", "clarify_play_tv"])
+        self.assertEqual(names, ["consultar_web", "clarify_consultar_web"])
         functions = payload["tools"][0]["functionDeclarations"]
         self.assertEqual([item["name"] for item in functions], names)
         self.assertFalse(functions[0]["parametersJsonSchema"]["additionalProperties"])
@@ -183,17 +185,20 @@ class RouterHTTPTests(unittest.IsolatedAsyncioTestCase):
 
         Source: https://github.com/DeividXupon/RustRecognizeVoice/blob/5d88fa0ba9d681c17b6924c17508cea378e36016/tests/backend/test_intent_router.py#L120-L126
         """
-        step = RouteStep(GAME_PATH, "Open my game on PC")
+        step = RouteStep("tools.calendar", "Remove my calendar event tomorrow")
         self.responses.extend(
             [
                 function(
-                    "clarify_play_tv",
-                    {"question": "Which game?", "known_arguments": {"destino": "pc"}},
+                    "clarify_calendario",
+                    {
+                        "question": "Which event?",
+                        "known_arguments": {"acao": "remover"},
+                    },
                 ),
                 function(
-                    "clarify_play_tv",
+                    "clarify_calendario",
                     {
-                        "question": "Which game?",
+                        "question": "Which event?",
                         "known_arguments": {"hidden": "secret"},
                     },
                 ),
@@ -201,7 +206,7 @@ class RouterHTTPTests(unittest.IsolatedAsyncioTestCase):
         )
         self.assertEqual(
             await self.router.select(step, tools_for(step.path)),
-            Clarification("Which game?", "play_tv", {"destino": "pc"}),
+            Clarification("Which event?", "calendario", {"acao": "remover"}),
         )
         with self.assertRaises(RoutingError):
             await self.router.select(step, tools_for(step.path))
@@ -221,7 +226,7 @@ class RouterHTTPTests(unittest.IsolatedAsyncioTestCase):
             decision(dict(good, entities=["Paris"])),
             candidate({"text": "not JSON"}),
             candidate({"text": json.dumps({"steps": [good]})}, finish="MAX_TOKENS"),
-            candidate({"functionCall": {"name": "play_tv", "args": {}}}),
+            candidate({"functionCall": {"name": "consultar_clima", "args": {}}}),
         ]:
             with self.subTest(record=record), self.assertRaises(RoutingError):
                 self.responses.append(record)
@@ -234,7 +239,7 @@ class RouterHTTPTests(unittest.IsolatedAsyncioTestCase):
             }
         }
         for record in [
-            function("play_tv", {"jogo": "majora", "destino": "pc"}),
+            function("consultar_web", {"consulta": "Paris news"}),
             candidate(call, call),
             function("consultar_clima", {"local": "Paris", "dias_a_frente": True}),
             function("consultar_clima", {"local": "Paris", "dias_a_frente": 20}),
