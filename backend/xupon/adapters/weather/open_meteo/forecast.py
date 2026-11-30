@@ -13,6 +13,7 @@ import httpx
 
 from xupon.bootstrap.regional import message, regional
 from xupon.features.weather.forecast import WeatherError, validate_arguments
+from xupon.storage.provider_details import ProviderFailure, response_body
 from xupon.storage.spans import measure
 
 FORECAST_URL = "https://api.open-meteo.com/v1/forecast"
@@ -172,8 +173,17 @@ class OpenMeteo:
         response = await client.get(url, params=params)
         response.raise_for_status()
         data = response.json()
-        if not isinstance(data, dict) or data.get("error"):
+        if not isinstance(data, dict):
             raise WeatherError(message("weather.request_failed", spoken=True))
+        if data.get("error"):
+            raise WeatherError(
+                message("weather.request_failed", spoken=True)
+            ) from ProviderFailure(
+                {
+                    "reason": "provider_error",
+                    **response_body(response, response.content),
+                }
+            )
         return data
 
 

@@ -16,6 +16,7 @@ from xupon.adapters.auth.elevenlabs.credentials import load_api_key
 from xupon.bootstrap.regional import message as localized
 from xupon.bootstrap.regional import regional
 from xupon.storage.configuration import profile as stored_profile
+from xupon.storage.provider_details import ProviderFailure, read_sync_error_response
 from xupon.storage.spans import measure
 from xupon.voice_interaction.speech_output.audio import MAX_AUDIO_BYTES, validate_wav
 from xupon.voice_interaction.speech_output.ports import Cancelled, VoiceError
@@ -180,7 +181,14 @@ class ElevenLabsVoice:
                 if cancelled.is_set():
                     raise Cancelled()
                 if response.status_code != 200:
-                    raise VoiceError(elevenlabs_error(response.status_code))
+                    raise VoiceError(
+                        elevenlabs_error(response.status_code)
+                    ) from ProviderFailure(
+                        {
+                            "reason": "http_error",
+                            **read_sync_error_response(response, credentials=(key,)),
+                        }
+                    )
                 audio = bytearray()
                 for chunk in response.iter_content(chunk_size=65536):
                     if cancelled.is_set():

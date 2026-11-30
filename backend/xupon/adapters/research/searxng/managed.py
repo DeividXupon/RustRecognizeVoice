@@ -13,6 +13,7 @@ from xupon.adapters.research.searxng.upstream import (
 from xupon.bootstrap.regional import message, regional
 from xupon.features.research.direct import paged_search
 from xupon.features.research.errors import ResearchError
+from xupon.storage.provider_details import ProviderFailure, payload_details
 from xupon.storage.spans import measure
 
 RESPONSE_BYTES = 512 * 1024
@@ -89,9 +90,25 @@ class ManagedSearxngSearch:
                         message("research.engine_unavailable", engine=self.name)
                     ) from error
                 if not isinstance(result, list):
-                    raise ResearchError(
+                    rejection = ResearchError(
                         message("research.engine_unavailable", engine=self.name)
                     )
+                    if (
+                        isinstance(result, dict)
+                        and type(status := result.get("http_status")) is int
+                    ):
+                        raw = result.get("error_body")
+                        details = (
+                            payload_details(
+                                raw, truncated=result.get("truncated") is True
+                            )
+                            if isinstance(raw, str)
+                            else {}
+                        )
+                        raise rejection from ProviderFailure(
+                            {"reason": "http_error", "http_status": status, **details}
+                        )
+                    raise rejection
                 return result
 
             try:

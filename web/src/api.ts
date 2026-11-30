@@ -142,6 +142,8 @@ export type Provider = {
       body?: unknown
       truncated?: boolean
       validation?: Record<string, unknown>
+      transport_error?: string
+      transport_message?: string
     }
   } | null
 }

@@ -86,19 +86,36 @@ class ApiTests(unittest.TestCase):
     def test_api_errors_are_not_unknown_and_never_print_payload_or_retry(self) -> None:
         """Given a synthetic speaker-identification request,
         When the API rejects the request,
-        Then the error is distinct from unknown identity, hides the payload and is not retried.
+        Then the result stays display-safe while the failed call preserves its diagnostic body.
 
         Source: https://github.com/DeividXupon/RustRecognizeVoice/blob/5d88fa0ba9d681c17b6924c17508cea378e36016/tests/backend/test_speakers.py#L124-L139
         """
         for status in (302, 400, 401, 402, 403, 404, 422, 429, 500):
             with self.subTest(status=status):
                 self.post.reset_mock()
-                http = response(self.post, {"secret": "private-key"}, status)
-                value = self.api.identify(PCM)
+                http = response(
+                    self.post,
+                    {"detail": "Speaker error", "secret": "private-key"},
+                    status,
+                )
+                with (
+                    patch("xupon.storage.telemetry.active", return_value=object()),
+                    patch("xupon.storage.telemetry.record_provider") as recorded,
+                ):
+                    value = self.api.identify(PCM)
+                self.assertEqual(recorded.call_args.args[5], "error")
+                self.assertEqual(
+                    recorded.call_args.kwargs["diagnostics"]["response"],
+                    {
+                        "reason": "http_error",
+                        "http_status": status,
+                        "body": {"detail": "Speaker error", "secret": "[REDACTED]"},
+                    },
+                )
                 self.assertEqual(value["phase"], "error")
                 self.assertNotIn("private-key", str(value))
                 self.assertEqual(value["speaker_id"], "")
-                http.iter_content.assert_not_called()
+                http.iter_content.assert_called_once()
                 self.post.assert_called_once()
         for error in (
             requests.Timeout("private-key"),

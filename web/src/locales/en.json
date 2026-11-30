@@ -21,7 +21,9 @@
   "providerInternalCode": "Internal code",
   "providerResponse": "Service response",
   "providerResponseJson": "Service response JSON",
+  "providerResponseText": "Service response text",
   "providerLocalError": "Xupon error",
+  "providerTransportError": "Transport error",
   "providerResponseTruncated": "The response was larger than the saved excerpt.",
   "providerRecordJson": "Diagnostic record JSON",
   "providerHttpStatus": "HTTP status",
@@ -47,6 +49,7 @@
   },
   "providerReasons": {
     "http_error": "The service returned an HTTP error.",
+    "connection_error": "The request failed at the connection or transport layer.",
     "timeout": "The service took too long to respond.",
     "kilo.rate_limited": "Kilo reported a limit on the request. The response did not identify the IP quota.",
     "kilo.quota": "Kilo confirmed that the free-model quota of 200 requests per hour per IP was reached.",

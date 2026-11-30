@@ -5,6 +5,7 @@ import re
 import httpx
 
 from xupon.features.reminders.delivery import DeliveryError, ScheduledTest
+from xupon.storage.provider_details import ProviderFailure, payload_details
 from xupon.storage.spans import measure
 
 
@@ -36,7 +37,15 @@ class NtfyTestPublisher:
                     },
                 )
                 if response.status_code != 200:
-                    raise DeliveryError("Notification test was not acknowledged")
+                    raise DeliveryError(
+                        "Notification test was not acknowledged"
+                    ) from ProviderFailure(
+                        {
+                            "reason": "http_error",
+                            "http_status": response.status_code,
+                            **payload_details(response.content, credentials=(topic,)),
+                        }
+                    )
                 data = response.json()
         except (httpx.HTTPError, ValueError, TypeError) as error:
             raise DeliveryError("Notification test receipt unavailable") from error

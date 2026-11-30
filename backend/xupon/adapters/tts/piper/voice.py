@@ -15,6 +15,11 @@ import soxr
 from numpy.typing import NDArray
 
 from xupon.bootstrap.regional import message
+from xupon.storage.provider_details import (
+    ProviderFailure,
+    read_error_response,
+    read_sync_error_response,
+)
 from xupon.storage.spans import measure
 from xupon.voice_interaction.speech_output.audio import MAX_AUDIO_BYTES, validate_wav
 from xupon.voice_interaction.speech_output.ports import Cancelled, VoiceError
@@ -131,6 +136,18 @@ def _check_cancelled(cancelled: Event) -> None:
         raise Cancelled()
 
 
+def _error_response(response: httpx.Response) -> bool:
+    """Treat a JSON response as an error even if an audio endpoint reports success."""
+    media_type = (
+        response.headers.get("content-type", "").partition(";")[0].strip().lower()
+    )
+    return (
+        not response.is_success
+        or media_type == "application/json"
+        or media_type.endswith("+json")
+    )
+
+
 class PiperVoice:
     """Use the server's loaded voice for incremental PCM or a complete legacy WAV."""
 
@@ -165,7 +182,17 @@ class PiperVoice:
         audio = bytearray()
         async with asyncio.timeout(TIMEOUT.read):
             async with client.stream("POST", endpoint, json={"text": text}) as response:
-                response.raise_for_status()
+                if _error_response(response):
+                    raise VoiceError(
+                        message("tts.piper_unavailable")
+                    ) from ProviderFailure(
+                        {
+                            "reason": "provider_error"
+                            if response.is_success
+                            else "http_error",
+                            **await read_error_response(response),
+                        }
+                    )
                 async for chunk in response.aiter_bytes():
                     _extend(audio, chunk, MAX_AUDIO_BYTES)
         return await asyncio.to_thread(_pcm, audio)
@@ -191,7 +218,17 @@ class PiperVoice:
                         "POST", endpoint, json={"text": segment}
                     ) as response:
                         _check_cancelled(cancelled)
-                        response.raise_for_status()
+                        if _error_response(response):
+                            raise VoiceError(
+                                message("tts.piper_unavailable")
+                            ) from ProviderFailure(
+                                {
+                                    "reason": "provider_error"
+                                    if response.is_success
+                                    else "http_error",
+                                    **read_sync_error_response(response),
+                                }
+                            )
                         for chunk in response.iter_bytes():
                             _check_cancelled(cancelled)
                             _extend(audio, chunk, MAX_AUDIO_BYTES)

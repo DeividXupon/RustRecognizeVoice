@@ -21,7 +21,9 @@
   "providerInternalCode": "Código interno",
   "providerResponse": "Resposta do serviço",
   "providerResponseJson": "JSON da resposta",
+  "providerResponseText": "Texto da resposta",
   "providerLocalError": "Erro do Xupon",
+  "providerTransportError": "Erro de transporte",
   "providerResponseTruncated": "A resposta ultrapassou o tamanho do trecho salvo.",
   "providerRecordJson": "JSON do registro",
   "providerHttpStatus": "Status HTTP",
@@ -47,6 +49,7 @@
   },
   "providerReasons": {
     "http_error": "O serviço retornou um erro HTTP.",
+    "connection_error": "A chamada falhou na conexão ou no transporte.",
     "timeout": "O serviço demorou para responder.",
     "kilo.rate_limited": "O Kilo informou um limite de requisições. A resposta não identifica a cota por IP.",
     "kilo.quota": "O Kilo confirmou que a cota de 200 requisições por hora por IP para modelos gratuitos foi atingida.",

@@ -21,6 +21,11 @@ from xupon.adapters.llm.gemini.tool_session import GeminiPayload
 from xupon.bootstrap.regional import message as localized
 from xupon.conversation.ports import AnswerError, HistoryItem
 from xupon.conversation.routing.writing import writing_context
+from xupon.storage.provider_details import (
+    ProviderFailure,
+    read_error_response,
+    response_body,
+)
 from xupon.storage.spans import measure
 from xupon.voice_interaction.speech_output.reactions import REACTION_INSTRUCTION
 
@@ -146,17 +151,40 @@ class GeminiTextWriter:
                     },
                 ) as response:
                     if response.status_code != 200:
-                        raise AnswerError(http_error(response.status_code, self.model))
+                        raise AnswerError(
+                            http_error(response.status_code, self.model)
+                        ) from ProviderFailure(
+                            {
+                                "reason": "http_error",
+                                **await read_error_response(response),
+                            }
+                        )
                     async for event in sse_data(response.aiter_bytes()):
                         if event == "[DONE]":
                             break
                         data = json.loads(event)
-                        if not isinstance(data, dict) or data.get("error"):
+                        if not isinstance(data, dict):
                             raise AnswerError(
                                 localized("streaming.gemini_interrupted_the_response")
                             )
+                        if data.get("error"):
+                            raise AnswerError(
+                                localized("streaming.gemini_interrupted_the_response")
+                            ) from ProviderFailure(
+                                {
+                                    "reason": "provider_error",
+                                    **response_body(response, event.encode()),
+                                }
+                            )
                         if data.get("promptFeedback", {}).get("blockReason"):
-                            raise AnswerError(localized("gemini.blocked"))
+                            raise AnswerError(
+                                localized("gemini.blocked")
+                            ) from ProviderFailure(
+                                {
+                                    "reason": "provider_error",
+                                    **response_body(response, event.encode()),
+                                }
+                            )
                         usage = data.get("usageMetadata")
                         if isinstance(usage, dict):
                             self.last_usage = {
@@ -172,7 +200,14 @@ class GeminiTextWriter:
                         if reason:
                             self.last_finish_reason = reason
                             if reason not in ("STOP", "MAX_TOKENS"):
-                                raise AnswerError(localized("gemini.incomplete"))
+                                raise AnswerError(
+                                    localized("gemini.incomplete")
+                                ) from ProviderFailure(
+                                    {
+                                        "reason": "provider_error",
+                                        **response_body(response, event.encode()),
+                                    }
+                                )
                         for part in candidate.get("content", {}).get("parts", []):
                             if not isinstance(part, dict):
                                 raise AnswerError(
@@ -187,10 +222,10 @@ class GeminiTextWriter:
                 )
         except CloudAuthError as error:
             raise AnswerError(str(error)) from None
-        except (TimeoutError, httpx.TimeoutException):
-            raise AnswerError(localized("gemini.timeout")) from None
-        except httpx.HTTPError:
-            raise AnswerError(localized("gemini.connection")) from None
+        except (TimeoutError, httpx.TimeoutException) as error:
+            raise AnswerError(localized("gemini.timeout")) from error
+        except httpx.HTTPError as error:
+            raise AnswerError(localized("gemini.connection")) from error
         except (ValueError, UnicodeError, KeyError, TypeError, AttributeError):
             raise AnswerError(
                 localized("streaming.gemini_returned_an_invalid_response_stream")

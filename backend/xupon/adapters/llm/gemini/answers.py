@@ -23,6 +23,7 @@ from xupon.conversation.ports import (
 )
 from xupon.conversation.tools import Calendar, Forecast, Research
 from xupon.storage.configuration import DEFAULT_GEMINI_MODEL
+from xupon.storage.provider_details import ProviderFailure, read_sync_error_response
 from xupon.voice_interaction.speech_output.reactions import REACTION_INSTRUCTION
 
 if TYPE_CHECKING:
@@ -177,7 +178,14 @@ class GoogleAnswers:
                 if cancelled.is_set():
                     raise Cancelled()
                 if response.status_code != 200:
-                    raise AnswerError(http_error(response.status_code))
+                    raise AnswerError(
+                        http_error(response.status_code)
+                    ) from ProviderFailure(
+                        {
+                            "reason": "http_error",
+                            **read_sync_error_response(response, credentials=(token,)),
+                        }
+                    )
                 return parse_response(response.json())
         except requests.Timeout as error:
             raise AnswerError(phrase("gemini.timeout")) from error

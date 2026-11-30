@@ -1,7 +1,12 @@
 """Ordered PCM capture and recognition notifications at the STT boundary."""
 
+from __future__ import annotations
+
 from collections.abc import Callable
-from typing import Literal, NotRequired, Protocol, TypedDict
+from typing import TYPE_CHECKING, Literal, NotRequired, Protocol, TypedDict
+
+if TYPE_CHECKING:
+    from xupon.storage.provider_details import ProviderResponse
 
 
 class RecognitionEvent(TypedDict):
@@ -12,6 +17,7 @@ class RecognitionEvent(TypedDict):
     word_end_ms: NotRequired[int]
     result_end_ms: NotRequired[int]
     message: NotRequired[str]
+    diagnostic: NotRequired[ProviderResponse]
 
 
 class RecognitionStream(Protocol):

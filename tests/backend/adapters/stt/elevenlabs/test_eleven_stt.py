@@ -245,7 +245,7 @@ class ElevenSpeechTests(unittest.TestCase):
     def test_api_errors_are_sanitized_and_no_done_is_emitted(self) -> None:
         """Given a synthetic ElevenLabs STT connection,
         When the provider reports an API error,
-        Then a sanitized error is emitted without a final result.
+        Then the callback carries a display-safe message and redacted provider diagnostics.
 
         Source: https://github.com/DeividXupon/RustRecognizeVoice/blob/5d88fa0ba9d681c17b6924c17508cea378e36016/tests/backend/test_eleven_stt.py#L158-L168
         """
@@ -266,6 +266,13 @@ class ElevenSpeechTests(unittest.TestCase):
                 self.assertEqual(events[-1]["kind"], "error")
                 self.assertNotIn("secret", events[-1]["message"])
                 self.assertNotIn("not-a-real-key", events[-1]["message"])
+                self.assertEqual(
+                    events[-1]["diagnostic"]["body"],
+                    {
+                        "message_type": kind,
+                        "error": "remote secret [REDACTED]",
+                    },
+                )
                 self.assertFalse(any(event["kind"] == "done" for event in events))
 
     def test_handshake_auth_failure_does_not_announce_streaming(self) -> None:

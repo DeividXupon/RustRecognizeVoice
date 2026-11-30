@@ -3,6 +3,8 @@
 import json
 import sys
 
+ERROR_BODY_BYTES = 64 * 1024
+
 
 def evidence(data: object) -> list[dict[str, str]] | None:
     """Return bounded public fields, omitting the vendor response metadata."""
@@ -34,9 +36,17 @@ def main() -> None:
                 query_string=params,
                 environ_base={"REMOTE_ADDR": "127.0.0.1"},
             )
-            result = (
-                evidence(response.get_json()) if response.status_code == 200 else None
-            )
+            if response.status_code == 200:
+                result: object = evidence(response.get_json())
+            else:
+                raw: bytes = response.get_data()
+                result = {
+                    "http_status": response.status_code,
+                    "error_body": raw[:ERROR_BODY_BYTES].decode(
+                        "utf-8", errors="replace"
+                    ),
+                    "truncated": len(raw) > ERROR_BODY_BYTES,
+                }
             output.write(json.dumps(result, ensure_ascii=False) + "\n")
             output.flush()
 

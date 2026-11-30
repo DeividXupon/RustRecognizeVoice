@@ -58,7 +58,9 @@ function ProviderCallDetails({ call, t, zone }: { call: Provider; t: Labels; zon
   const operation = call.diagnostics?.operation
   const localError = call.diagnostics?.local_error
   const hasBody = response != null && Object.hasOwn(response, 'body')
-  const jsonTitle = hasBody ? t.providerResponseJson : t.providerRecordJson
+  const jsonTitle = hasBody
+    ? (call.outcome === 'error' && typeof response.body === 'string' ? t.providerResponseText : t.providerResponseJson)
+    : t.providerRecordJson
   const descriptions: Readonly<Record<string, string>> = t.providerOperations
   const reasons: Readonly<Record<string, string>> = t.providerReasons
   const json = hasBody ? (call.outcome === 'error' ? response.body : response) : {
@@ -88,7 +90,9 @@ function ProviderCallDetails({ call, t, zone }: { call: Provider; t: Labels; zon
             {response.http_status != null && <div><dt>{t.providerHttpStatus}</dt><dd><code>{response.http_status}</code></dd></div>}
             {response.provider_code != null && <div><dt>{t.providerErrorCode}</dt><dd><code>{response.provider_code}</code></dd></div>}
             {response.retry_after_s != null && <div><dt>{t.providerRetryAfter}</dt><dd>{response.retry_after_s} s</dd></div>}
+            {response.transport_error && <div><dt>{t.providerTransportError}</dt><dd><code>{response.transport_error}</code></dd></div>}
           </dl>
+          {response.transport_message && <p>{response.transport_message}</p>}
           {response.truncated && <p>{t.providerResponseTruncated}</p>}
         </div>
       ) : call.outcome === 'error' && !localError && <p className="provider-no-detail">{t.providerNoResponse}</p>}

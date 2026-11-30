@@ -9,18 +9,21 @@ from typing import TypedDict
 from httpx import (
     HTTPError,
     HTTPStatusError,
+    RequestError,
     Response,
     ResponseNotRead,
     TimeoutException,
 )
+from requests import HTTPError as RequestsHTTPError
+from requests import RequestException, Response as RequestsResponse, Timeout
+from websockets.exceptions import ConnectionClosed
 
-from xupon.conversation.routing.contracts import RoutingError
 
 ERROR_BODY_BYTES = 64 * 1024
 REDACTED = "[REDACTED]"
 SECRET_LABELS = (
-    r"(?:authorization|proxy[-_]?authorization|api[-_]?key|x[-_]api[-_]key|"
-    r"(?:(?:access|refresh|id)[-_]?)?token|client[-_]?secret|password|private[-_]?key|"
+    r"(?:authorization|proxy[-_]?authorization|api[-_]?key|xi?[-_]api[-_]key|"
+    r"(?:(?:access|refresh|id)[-_]?)?token|(?:client[-_]?)?secret|password|private[-_]?key|"
     r"(?:set[-_]?)?cookie)"
 )
 SECRET_NAME = re.compile(SECRET_LABELS, re.IGNORECASE)
@@ -42,6 +45,8 @@ class ProviderResponse(TypedDict, total=False):
     body: object
     truncated: bool
     validation: dict[str, object]
+    transport_error: str
+    transport_message: str
 
 
 class ProviderDetails(TypedDict, total=False):
@@ -75,7 +80,8 @@ def _redact_text(text: str, credentials: tuple[str, ...]) -> str:
     """Mask credential strings even inside upstream diagnostic text."""
     # Redact the actual credential before looking for tokens in free-form text.
     for secret in credentials:
-        text = text.replace(secret, REDACTED)
+        if secret:
+            text = text.replace(secret, REDACTED)
     text = BEARER.sub(r"\g<1>[REDACTED]", text)
     return SECRET_FIELD.sub(_redact_field, text)
 
@@ -107,16 +113,17 @@ def _finite_number(text: str) -> float | str:
     return value if math.isfinite(value) else text
 
 
-def response_body(
-    response: Response, raw: bytes, *, truncated: bool = False
+def payload_details(
+    raw: bytes | str, *, credentials: tuple[str, ...] = (), truncated: bool = False
 ) -> ProviderResponse:
-    """Keep an error body as JSON or text, within the per-call byte budget."""
-    details: ProviderResponse = {"http_status": response.status_code}
+    """Keep a provider's error payload as JSON or text within the diagnostic budget."""
+    details: ProviderResponse = {}
     if not raw:
         return details
+    if isinstance(raw, str):
+        raw = raw.encode("utf-8", errors="replace")
     truncated = truncated or len(raw) > ERROR_BODY_BYTES
     text = raw[:ERROR_BODY_BYTES].decode("utf-8", errors="replace")
-    credentials = _credentials(response)
     try:
         value: object = json.loads(text, parse_float=_finite_number, parse_constant=str)
         details["body"] = _redact(value, credentials)
@@ -125,6 +132,44 @@ def response_body(
     if truncated:
         details["truncated"] = True
     return details
+
+
+def response_body(
+    response: Response, raw: bytes, *, truncated: bool = False
+) -> ProviderResponse:
+    """Record HTTP status and an error body while masking request credentials."""
+    return {
+        "http_status": response.status_code,
+        **payload_details(raw, credentials=_credentials(response), truncated=truncated),
+    }
+
+
+def read_sync_error_response(
+    response: Response | RequestsResponse, *, credentials: tuple[str, ...] = ()
+) -> ProviderResponse:
+    """Read a synchronous error body before the response stream closes."""
+    body = bytearray()
+    truncated = False
+    try:
+        chunks = (
+            response.iter_bytes()
+            if isinstance(response, Response)
+            else response.iter_content(chunk_size=ERROR_BODY_BYTES)
+        )
+        for chunk in chunks:
+            remaining = ERROR_BODY_BYTES - len(body)
+            body.extend(chunk[:remaining])
+            if len(chunk) > remaining:
+                truncated = True
+                break
+    except (HTTPError, RequestException):
+        truncated = bool(body)
+    if isinstance(response, Response):
+        return response_body(response, bytes(body), truncated=truncated)
+    return {
+        "http_status": response.status_code,
+        **payload_details(bytes(body), credentials=credentials, truncated=truncated),
+    }
 
 
 async def read_error_response(response: Response) -> ProviderResponse:
@@ -164,13 +209,62 @@ def failure_response(error: BaseException) -> ProviderResponse | None:
             except ResponseNotRead:
                 body = b""
             return {"reason": "http_error", **response_body(failure.response, body)}
-        if isinstance(failure, (TimeoutError, TimeoutException)):
+        if isinstance(failure, RequestsHTTPError) and failure.response is not None:
+            request = failure.response.request
+            credentials = (
+                tuple(
+                    value.split(None, 1)[-1]
+                    for name, value in request.headers.items()
+                    if SECRET_NAME.fullmatch(name)
+                    and isinstance(value, str)
+                    and value.strip()
+                )
+                if request is not None
+                else ()
+            )
+            http = read_sync_error_response(failure.response, credentials=credentials)
+            http["reason"] = "http_error"
+            return http
+        if isinstance(failure, (TimeoutError, TimeoutException, Timeout)):
             return {"reason": "timeout"}
+        if isinstance(failure, ConnectionClosed):
+            details: ProviderResponse = {
+                "reason": "connection_error",
+                "transport_error": type(failure).__name__,
+            }
+            if failure.rcvd is not None:
+                details["provider_code"] = failure.rcvd.code
+                details.update(payload_details(failure.rcvd.reason))
+            return details
+        if isinstance(failure, RequestError):
+            details = {
+                "reason": "connection_error",
+                "transport_error": type(failure).__name__,
+            }
+            # HTTPX connection messages may include a URL. Request metadata belongs outside this log.
+            if (message := error_message(str(failure))) and "://" not in message:
+                details["transport_message"] = message
+            return details
+        if isinstance(failure, RequestException):
+            return {
+                "reason": "connection_error",
+                "transport_error": type(failure).__name__,
+            }
     return None
 
 
-def routing_error_message(error: BaseException) -> str | None:
-    """Keep the router's validation message when it did not report a service failure."""
-    if type(error) is RoutingError:
-        return _redact_text(str(error)[:2048], ())
-    return None
+def error_message(message: str) -> str:
+    """Keep a bounded, redacted diagnostic string for a local or reported failure."""
+    return _redact_text(message[:2048], ()).strip()
+
+
+def record_failure(details: ProviderDetails, error: BaseException) -> None:
+    """Record the upstream failure or fall back to the application's error message."""
+    if response := failure_response(error):
+        details["response"] = response
+    if (
+        "body" not in details.get("response", {})
+        and not isinstance(error, (HTTPError, RequestException))
+        and (text := error_message(str(error)))
+    ):
+        details["local_error"] = text

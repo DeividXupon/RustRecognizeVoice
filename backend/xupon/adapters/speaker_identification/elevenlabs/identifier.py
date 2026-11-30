@@ -22,7 +22,8 @@ from xupon.bootstrap.regional import message as localized
 from xupon.bootstrap.regional import regional
 from xupon.features.people.identification import SpeakerCancelled, SpeakerError, result
 from xupon.storage.configuration import profile as stored_profile
-from xupon.storage.spans import measure
+from xupon.storage.provider_details import ProviderFailure, read_sync_error_response
+from xupon.storage.spans import provider_attempt
 from xupon.voice_interaction.speech_output.ports import VoiceError
 
 TRANSCRIBE_URL = "https://api.elevenlabs.io/v1/speech-to-text"
@@ -189,64 +190,13 @@ class SpeakerIdentifier:
         """Reload the speaker configuration per request so enrollment changes take effect."""
         self.config_loader = config_loader
 
-    @measure("elevenlabs", "speaker")
     def identify(
         self, pcm: bytes, cancelled: threading.Event | None = None
     ) -> dict[str, str]:
         """Return a display-safe identification result. Raise SpeakerCancelled when its owner cancels."""
-        _check_cancelled(cancelled)
         try:
-            config = self.config_loader()
-            if not config["enabled"]:
-                return result(
-                    "idle",
-                    message=localized("identifier.speaker_identification_disabled"),
-                )
-            if (
-                not isinstance(pcm, (bytes, bytearray))
-                or len(pcm) % 2
-                or len(pcm) > MAX_PCM_BYTES
-            ):
-                raise SpeakerError(
-                    localized("identifier.invalid_audio_for_speaker_identification")
-                )
-            if len(pcm) < 3200 or not any(pcm):
-                return result(
-                    "idle",
-                    message=localized("identifier.too_little_speech_to_identify_a"),
-                )
-            known_ids = set(config["speaker_ids"])
-            if not known_ids:
-                raise SpeakerError(
-                    localized("identifier.set_the_registered_speaker_id_in")
-                )
-            key = load_api_key(credential_location())
-            _check_cancelled(cancelled)
-            audio = io.BytesIO()
-            with wave.open(audio, "wb") as writer:
-                writer.setparams((1, 2, 16000, 0, "NONE", "not compressed"))
-                writer.writeframes(pcm)
-            with requests.post(
-                TRANSCRIBE_URL,
-                headers={"xi-api-key": key},
-                files={"file": ("speaker.wav", audio.getvalue(), "audio/wav")},
-                data={
-                    "model_id": "scribe_v2",
-                    "diarize": "true",
-                    "use_speaker_library": "true",
-                    "language_code": regional().speech_code,
-                    "tag_audio_events": "false",
-                    "timestamps_granularity": "word",
-                },
-                timeout=(5, 20),
-                allow_redirects=False,
-                stream=True,
-            ) as response:
-                _check_cancelled(cancelled)
-                if response.status_code != 200:
-                    raise SpeakerError(_http_error(response.status_code))
-                payload = _read_json(response, cancelled)
-            return classify_speaker(payload, known_ids)
+            with provider_attempt("elevenlabs", "speaker", operation="identify"):
+                return self._identify(pcm, cancelled)
         except SpeakerCancelled:
             raise
         except requests.Timeout:
@@ -263,3 +213,65 @@ class SpeakerIdentifier:
             )
         except (SpeakerError, VoiceError) as error:
             return result("error", message=str(error))
+
+    def _identify(
+        self, pcm: bytes, cancelled: threading.Event | None
+    ) -> dict[str, str]:
+        """Measure the attempt before converting errors to a speaker result."""
+        _check_cancelled(cancelled)
+        config = self.config_loader()
+        if not config["enabled"]:
+            return result(
+                "idle",
+                message=localized("identifier.speaker_identification_disabled"),
+            )
+        if (
+            not isinstance(pcm, (bytes, bytearray))
+            or len(pcm) % 2
+            or len(pcm) > MAX_PCM_BYTES
+        ):
+            raise SpeakerError(
+                localized("identifier.invalid_audio_for_speaker_identification")
+            )
+        if len(pcm) < 3200 or not any(pcm):
+            return result(
+                "idle",
+                message=localized("identifier.too_little_speech_to_identify_a"),
+            )
+        known_ids = set(config["speaker_ids"])
+        if not known_ids:
+            raise SpeakerError(localized("identifier.set_the_registered_speaker_id_in"))
+        key = load_api_key(credential_location())
+        _check_cancelled(cancelled)
+        audio = io.BytesIO()
+        with wave.open(audio, "wb") as writer:
+            writer.setparams((1, 2, 16000, 0, "NONE", "not compressed"))
+            writer.writeframes(pcm)
+        with requests.post(
+            TRANSCRIBE_URL,
+            headers={"xi-api-key": key},
+            files={"file": ("speaker.wav", audio.getvalue(), "audio/wav")},
+            data={
+                "model_id": "scribe_v2",
+                "diarize": "true",
+                "use_speaker_library": "true",
+                "language_code": regional().speech_code,
+                "tag_audio_events": "false",
+                "timestamps_granularity": "word",
+            },
+            timeout=(5, 20),
+            allow_redirects=False,
+            stream=True,
+        ) as response:
+            _check_cancelled(cancelled)
+            if response.status_code != 200:
+                raise SpeakerError(
+                    _http_error(response.status_code)
+                ) from ProviderFailure(
+                    {
+                        "reason": "http_error",
+                        **read_sync_error_response(response, credentials=(key,)),
+                    }
+                )
+            payload = _read_json(response, cancelled)
+        return classify_speaker(payload, known_ids)
