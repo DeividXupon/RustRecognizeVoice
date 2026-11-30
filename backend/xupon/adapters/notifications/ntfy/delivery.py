@@ -6,6 +6,7 @@ from typing import Protocol
 import requests
 
 from xupon.features.reminders.delivery import DeliveryError
+from xupon.storage.provider_details import ProviderFailure, read_sync_error_response
 from xupon.storage.spans import measure
 
 
@@ -45,7 +46,14 @@ class NtfyDelivery:
                 allow_redirects=False,
             )
             if response.status_code not in (200, 404):
-                raise DeliveryError("Notification cancellation was not acknowledged")
+                raise DeliveryError(
+                    "Notification cancellation was not acknowledged"
+                ) from ProviderFailure(
+                    {
+                        "reason": "http_error",
+                        **read_sync_error_response(response, credentials=(topic,)),
+                    }
+                )
         except requests.RequestException as error:
             raise DeliveryError("Notification service unavailable") from error
 
@@ -67,7 +75,14 @@ class NtfyDelivery:
                 allow_redirects=False,
             )
             if response.status_code != 200:
-                raise DeliveryError("Notification schedule was not acknowledged")
+                raise DeliveryError(
+                    "Notification schedule was not acknowledged"
+                ) from ProviderFailure(
+                    {
+                        "reason": "http_error",
+                        **read_sync_error_response(response, credentials=(topic,)),
+                    }
+                )
             data = response.json()
             if (
                 not isinstance(data, dict)

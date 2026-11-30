@@ -19,7 +19,7 @@ class DashboardJourney(TerminalJourney):
         When a browser selects Parakeet and Sherpa-ONNX during playback and configures Groq and OpenRouter for intent,
         Then settings apply after the reply, the active speech provider is visible, key values remain private,
         bundled provider marks are served as SVG, and Activity can hide generic startup logs.
-        Google is configured only after dashboard login.
+        Google is configured only after dashboard login. The saved Piper selection applies on restart.
 
         Source: docs/engineering/frontend-worker.md#local-web-dashboard
         """
@@ -318,6 +318,21 @@ class DashboardJourney(TerminalJourney):
                     == "applied"
                 ),
             )
+            status, raw = request("/api/settings", {"tts_provider": "piper"})
+            self.assertEqual(status, 200, raw)
+            revision = json.loads(raw)["revision"]
+
+            def piper_applied() -> bool:
+                """Confirm that the dashboard stores and applies the synthesizer revision."""
+                data = json.loads(request("/api/settings")[1])
+                latest = data["revisions"][0]
+                return bool(
+                    data["tts_provider"] == "piper"
+                    and latest["id"] == revision
+                    and latest["state"] == "applied"
+                )
+
+            term.until("Piper selection applied in SQLite", piper_applied)
             term.quit()
             for name in ("worker.log", "audio-host.log", "pipeline-metrics.jsonl"):
                 self.assertFalse((self.root / "logs" / name).exists())

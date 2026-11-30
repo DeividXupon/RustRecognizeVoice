@@ -15,11 +15,7 @@ from uuid import uuid4
 
 from xupon.storage import telemetry
 from xupon.storage.context import ensure_turn
-from xupon.storage.provider_details import (
-    ProviderDetails,
-    failure_response,
-    routing_error_message,
-)
+from xupon.storage.provider_details import ProviderDetails, record_failure
 
 P = ParamSpec("P")
 R = TypeVar("R")
@@ -77,10 +73,8 @@ def provider_attempt(
             if error in ("Cancelled", "VoiceCancelled", "SpeakerCancelled")
             else "error"
         )
-        if response := failure_response(exc):
-            diagnostics["response"] = response
-        if local_error := routing_error_message(exc):
-            diagnostics["local_error"] = local_error
+        if outcome == "error":
+            record_failure(diagnostics, exc)
         raise
     finally:
         telemetry.record_provider(

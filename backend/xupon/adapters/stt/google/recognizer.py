@@ -15,6 +15,11 @@ from collections.abc import Callable, Iterable, Iterator
 
 from xupon.adapters.auth.google.project import resolve_project
 from xupon.bootstrap.regional import message as localized, regional
+from xupon.storage.provider_details import (
+    ProviderFailure,
+    failure_response,
+    payload_details,
+)
 from xupon.voice_interaction.speech_input.ports import RecognitionEvent
 from xupon.voice_interaction.capture.command import SAMPLE_RATE, SILENCE_MS
 
@@ -291,7 +296,17 @@ class SpeechStream:
                     from google.api_core.exceptions import from_grpc_status
 
                     rpc_error: Callable[[int, str], Exception] = from_grpc_status
-                    raise rpc_error(response.error.code, "Speech streaming failed")
+                    remote = getattr(response.error, "message", "")
+                    details = payload_details(remote) if isinstance(remote, str) else {}
+                    raise rpc_error(
+                        response.error.code, "Speech streaming failed"
+                    ) from ProviderFailure(
+                        {
+                            "reason": "provider_error",
+                            "provider_code": response.error.code,
+                            **details,
+                        }
+                    )
                 if response.results:
                     transcript.update(response.results)
                     self.callback(
@@ -313,7 +328,21 @@ class SpeechStream:
                 )
         except Exception as error:
             if not self.cancelled.is_set():
-                self.callback({"kind": "error", "message": cloud_error(error)})
+                event: RecognitionEvent = {
+                    "kind": "error",
+                    "message": cloud_error(error),
+                }
+                if failure := failure_response(error):
+                    event["diagnostic"] = failure
+                elif (
+                    isinstance(remote := getattr(error, "message", None), str)
+                    and remote
+                ):
+                    event["diagnostic"] = {
+                        "reason": "provider_error",
+                        **payload_details(remote),
+                    }
+                self.callback(event)
         finally:
             if (
                 client is not None

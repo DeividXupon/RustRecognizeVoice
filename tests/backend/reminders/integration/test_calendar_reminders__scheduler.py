@@ -41,6 +41,7 @@ class SchedulerTests(unittest.IsolatedAsyncioTestCase):
             self.calls.append((method, url, kwargs))
             return SimpleNamespace(
                 status_code=503 if self.fail else 200,
+                iter_content=lambda **_: [b'{"error":"Unavailable"}'],
                 json=lambda: {
                     "id": "remote-id",
                     "topic": url.split("/")[-2],

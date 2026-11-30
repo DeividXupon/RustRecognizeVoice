@@ -12,6 +12,7 @@
 "tests/backend/adapters/tts/elevenlabs/test_streaming_backpressure.py" = "backend/xupon/adapters/tts/elevenlabs"
 "tests/backend/adapters/tts/elevenlabs/test_tts__api.py" = "backend/xupon/adapters/tts/elevenlabs"
 "tests/backend/adapters/tts/piper/test_piper.py" = "backend/xupon/adapters/tts/piper"
+"tests/backend/adapters/tts/piper/test_piper_server.py" = "backend/xupon/adapters/tts/piper/server.py"
 "tests/backend/voice/application/test_listening_feedback__capture.py" = "backend/xupon/voice_interaction/speech_input/transcription.py"
 "tests/backend/voice/application/test_listening_feedback__audio.py" = "backend/xupon/voice_interaction/turns/response.py"
 "tests/backend/adapters/llm/gemini/test_listening_feedback__clarify.py" = "backend/xupon/adapters/llm/gemini/streaming.py"

@@ -8,6 +8,7 @@ from xupon.bootstrap.regional import message, regional
 from xupon.features.research.direct import paged_search
 from xupon.features.research.errors import ResearchError
 from xupon.features.research.settings import LEGACY_SEARXNG_URL as DEFAULT_URL
+from xupon.storage.provider_details import ProviderFailure, response_body
 from xupon.storage.spans import measure
 
 
@@ -65,6 +66,15 @@ class SearxngSearch:
                     )
                     response.raise_for_status()
                     data: object = response.json()
+                    if isinstance(data, dict) and data.get("error"):
+                        raise ResearchError(
+                            message("research.engine_unavailable", engine=self.name)
+                        ) from ProviderFailure(
+                            {
+                                "reason": "provider_error",
+                                **response_body(response, response.content),
+                            }
+                        )
                 except (httpx.HTTPError, ValueError) as error:
                     raise ResearchError(
                         message("research.engine_unavailable", engine=self.name)

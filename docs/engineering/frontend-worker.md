@@ -40,4 +40,6 @@ On wide screens, the service cards fill two thirds of the settings area. The API
 
 The dashboard is available to devices on the accepted private subnet. Requests use the displayed IP, and browser writes require that exact origin.
 
+Service options carry a location tag. **Local** covers inference on the installation, including a loopback service. **Cloud** identifies a first-party cloud service such as ElevenLabs or Google. **Remote** identifies an external model gateway such as Groq, Kilo Gateway or OpenRouter.
+
 The web source and upstream attribution live under `web/`. Use Node.js 22.12 or later. Run `npm ci` and `npm run build` there after editing the UI, then include the updated `dist/` with the source. Cargo embeds that directory. End users run the packaged executable directly. [Shadcn Admin](https://github.com/satnaing/shadcn-admin)

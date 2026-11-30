@@ -1,5 +1,5 @@
 import { useCallback, useState, type FormEvent, type ReactNode } from 'react'
-import { Brain, ExternalLink, KeyRound, LockKeyhole, MessagesSquare, Mic, Volume2 } from 'lucide-react'
+import { AudioLines, Brain, ExternalLink, KeyRound, LockKeyhole, MessagesSquare, Mic, Volume2 } from 'lucide-react'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from './ui/card'
 import { Input } from './ui/input'
 import { Button } from './ui/button'
@@ -8,7 +8,7 @@ import { post, message, timestamp, type Field, type Settings, type Labels } from
 import { ModelPicker } from './model-picker'
 import { Status } from './observe'
 import { ProviderIcon } from './provider-icon'
-import { SelectField } from './ui/select'
+import { SelectField, type ServiceLocation } from './ui/select'
 
 type FormProps = { settings: Settings; t: Labels; reload: () => Promise<void> }
 type ProviderKey = 'kilo_api_key' | 'groq_api_key' | 'openrouter_api_key'
@@ -20,6 +20,11 @@ const routerModels: Record<string, Field> = {
   openrouter: 'openrouter_router_model',
 }
 const routerModelFields = Object.values(routerModels)
+const serviceLocations = new Map<string, ServiceLocation>([
+  ['piper', 'local'], ['sherpa_onnx', 'local'], ['uncloseai', 'local'],
+  ['elevenlabs', 'cloud'], ['google', 'cloud'], ['gemini', 'cloud'],
+  ['groq', 'remote'], ['kilo', 'remote'], ['openrouter', 'remote'],
+])
 
 export function GoogleAccount({ settings, reload, t }: FormProps) {
   const [flow, setFlow] = useState<{ url: string; flow: string } | null>(null)
@@ -121,7 +126,7 @@ export function SettingsForm({
   t,
 }: FormProps & { area: 'services' | 'prefs' | 'google' | 'websearch' }) {
   const [draft, setDraft] = useState<
-    Partial<Record<Field | 'api_key' | ProviderKey, string>>
+    Partial<Record<Field | 'api_key' | 'tts_provider' | ProviderKey, string>>
   >({})
   const [notice, setNotice] = useState('')
   const [busy, setBusy] = useState(false)
@@ -141,7 +146,12 @@ export function SettingsForm({
   const router = draft.router ?? settings.values.router
   const routerModel = routerModels[router] ?? 'router_model'
   const usesKilo = kiloSelected || router === 'kilo'
-  const needsElevenLabs = (settings.tts_provider ?? 'elevenlabs') === 'elevenlabs'
+  const savedTtsProvider = settings.values.tts_provider ?? settings.tts_provider ?? 'elevenlabs'
+  const ttsProvider = draft.tts_provider ?? savedTtsProvider
+  const usesPiper = ttsProvider === 'piper'
+  const voiceSelection = usesPiper ? 'piper' : (draft.tts_model ?? settings.values.tts_model)
+  const ttsProviderLocked = settings.locked.includes('tts_provider')
+  const needsElevenLabs = ttsProvider === 'elevenlabs'
     || (draft.stt ?? settings.values.stt) === 'elevenlabs'
     || (draft.speaker_identification ?? settings.values.speaker_identification) === 'elevenlabs'
   const needsKiloKey = (kiloSelected && !kiloIsFree(draft.kilo_model ?? settings.values.kilo_model))
@@ -149,6 +159,17 @@ export function SettingsForm({
 
   function kiloIsFree(model: string) {
     return kiloAvailability.get(model) ?? (model === 'kilo-auto/free' || model.endsWith(':free'))
+  }
+
+  function locationTag(provider: string) {
+    const tone = serviceLocations.get(provider)
+    return tone ? { tone, label: t.serviceLocations[tone] } : undefined
+  }
+
+  function selectVoice(value: string) {
+    setDraft((current) => value === 'piper'
+      ? { ...current, tts_provider: 'piper' }
+      : { ...current, tts_provider: 'elevenlabs', tts_model: value })
   }
   const options: Partial<Record<Field, [string, string, string?][]>> = {
     ui_language: [
@@ -162,7 +183,6 @@ export function SettingsForm({
     ],
     llm: [['gemini', 'Gemini'], ['kilo', 'Kilo Gateway']],
     router: [['gemini', 'Gemini'], ['kilo', 'Kilo Gateway'], ['groq', 'Groq'], ['openrouter', 'OpenRouter']],
-    tts_model: [['eleven_v4', 'Eleven v4', t.elevenV4Languages], ['eleven_v3', 'Eleven v3', t.elevenV3Languages]],
     speaker_identification: [
       ['elevenlabs', 'ElevenLabs'],
       ['sherpa_onnx', 'Sherpa-ONNX · CAM++ INT8'],
@@ -187,6 +207,8 @@ export function SettingsForm({
       if (key === 'kilo_model' && !kiloSelected) return false
       if (key === 'gemini_model' && kiloSelected) return false
       if (routerModelFields.includes(key as Field) && key !== routerModel) return false
+      if (key === 'tts_provider') return savedTtsProvider !== value
+      if (usesPiper && (key === 'tts_model' || key === 'voice_id')) return false
       if (key === 'api_key') return needsElevenLabs && Boolean(value)
       return settings.values[key as Field] !== value
     }),
@@ -234,7 +256,8 @@ export function SettingsForm({
           <SelectField id={id} label={t[key]} description={props['aria-describedby']} value={value} disabled={disabled}
             options={options[key].map(([value, label, detail]) => ({
               value, label, detail,
-              icon: <ProviderIcon brand={key === 'tts_model' ? 'elevenlabs' : providerSelect ? value : undefined} />,
+              icon: providerSelect && <ProviderIcon brand={value} />,
+              tag: providerSelect ? locationTag(value) : undefined,
             }))} onChange={onChange} />
         ) : intentModel || writerModel ? (
           <ModelPicker id={id} provider={provider} capability={intentModel ? 'intent' : 'writer'}
@@ -352,8 +375,20 @@ export function SettingsForm({
             {field('speaker_identification')}
           </ServiceCard>
           <ServiceCard title={t.voiceOutput} description={t.voiceOutputHint} icon={<Volume2 size={18} />}>
-            {field('tts_model')}
-            {field('voice_id')}
+            <div className="setting-field">
+              <label htmlFor="setting-tts_model">{t.tts_model}</label>
+              <SelectField id="setting-tts_model" label={t.tts_model} value={voiceSelection}
+                description={usesPiper ? 'piper-voice-hint' : undefined}
+                disabled={busy || (ttsProviderLocked && usesPiper)} onChange={selectVoice}
+                options={[
+                  {value: 'eleven_v3', label: 'Eleven v3', detail: t.elevenV3Languages, icon: <ProviderIcon brand="elevenlabs" />, tag: locationTag('elevenlabs')},
+                  {value: 'eleven_v4', label: 'Eleven v4', detail: t.elevenV4Languages, icon: <ProviderIcon brand="elevenlabs" />, tag: locationTag('elevenlabs')},
+                  {value: 'piper', label: 'Piper', icon: <AudioLines size={16} aria-hidden="true" />, tag: locationTag('piper'), disabled: ttsProviderLocked && !usesPiper},
+                ]} />
+              {usesPiper && <small id="piper-voice-hint">{t.piperVoiceHint}</small>}
+              {ttsProviderLocked && <small><LockKeyhole size={12} /> {t.locked}</small>}
+            </div>
+            {!usesPiper && field('voice_id')}
             {field('windows_output_device')}
           </ServiceCard>
           <ServiceCard title={t.intentService} description={t.intentServiceHint} icon={<Brain size={18} />}>

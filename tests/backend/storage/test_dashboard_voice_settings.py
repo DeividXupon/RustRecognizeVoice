@@ -1,0 +1,53 @@
+"""Verify voice choices saved through the dashboard's configuration boundary."""
+
+import tempfile
+import unittest
+from pathlib import Path
+from unittest.mock import patch
+
+from xupon.bootstrap.providers import ProviderSettings
+from xupon.features.dashboard import settings
+from xupon.storage import configuration
+from xupon.storage.database import Database, activate
+from xupon.storage.migration import initialize
+
+
+class DashboardVoiceSettingsTests(unittest.TestCase):
+    """Use a private installation database with synthetic voice preferences."""
+
+    def test_switches_synthesizer_and_preserves_the_elevenlabs_voice(self) -> None:
+        """Given a saved ElevenLabs model and voice ID,
+        When the dashboard selects Piper and later switches back,
+        Then the worker loads each synthesizer and the saved ElevenLabs voice survives.
+
+        Source: docs/engineering/providers.md#local-piper-synthesis
+        """
+        directory = tempfile.TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        db = Database(Path(directory.name))
+        self.addCleanup(activate, None)
+        with patch.dict("os.environ", {}, clear=True):
+            initialize(db)
+            activate(db)
+            settings.save({"tts_model": "eleven_v3", "voice_id": "FixtureVoice"}, str)
+            self.assertIsNotNone(settings.save({"tts_provider": "piper"}, str))
+            self.assertEqual(ProviderSettings.load().tts, "piper")
+            payload = settings.settings(str, google_configured=False)
+            self.assertEqual(payload["tts_provider"], "piper")
+            settings.save({"tts_provider": "elevenlabs", "tts_model": "eleven_v4"}, str)
+            self.assertEqual(ProviderSettings.load().tts, "elevenlabs")
+            voice = configuration.profile("tts")
+            assert voice is not None
+            self.assertEqual(
+                (voice["model"], voice["voice_id"]), ("eleven_v4", "FixtureVoice")
+            )
+            with self.assertRaisesRegex(settings.InputError, "invalid_settings"):
+                settings.save({"tts_provider": "unknown"}, str)
+            with patch.dict("os.environ", {"XUPON_TTS_PROVIDER": "piper"}):
+                payload = settings.settings(str, google_configured=False)
+                self.assertEqual(payload["tts_provider"], "piper")
+                locked = payload["locked"]
+                assert isinstance(locked, list)
+                self.assertIn("tts_provider", locked)
+                with self.assertRaisesRegex(settings.InputError, "locked"):
+                    settings.save({"tts_provider": "elevenlabs"}, str)

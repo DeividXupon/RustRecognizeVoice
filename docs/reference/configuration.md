@@ -25,6 +25,7 @@ To set overrides, copy `.env.example` to `.env` at the installation root and ena
 | `XUPON_TTS_PROVIDER` | `elevenlabs` | Synthesis provider. Choose `piper` to use a [local Piper server](../guides/providers.md#use-piper-for-local-speech). |
 | `XUPON_TTS_VOICE_ID` | empty | ElevenLabs voice ID for spoken replies. Piper uses the model selected on its server. |
 | `XUPON_PIPER_PORT` | `5000` | Port of the Piper synthesis server on `127.0.0.1`. |
+| `XUPON_PIPER_MODEL` | `models/piper/pt_BR-cadu-medium.onnx` | Installed voice model used when Xupon starts Piper. Relative paths are resolved from the installation root. |
 | `GOOGLE_CLOUD_PROJECT` | project saved in the dashboard or `config/cloud.json` | Google inference project. An explicit `--cloud-project` takes precedence. |
 | `GOOGLE_APPLICATION_CREDENTIALS` | `data/dashboard/google/application_default_credentials.json` within the installation | Explicit ADC file for Google providers. |
 | `ELEVENLABS_API_KEY`, `ELEVENLABS_API_KEY_FILE` | key file from TTS configuration | Provide either a key or its file path. An explicit key takes precedence. |

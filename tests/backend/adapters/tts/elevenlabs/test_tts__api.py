@@ -12,6 +12,7 @@ from xupon.voice_interaction.speech_output.playback import play_wav
 from xupon.voice_interaction.speech_output.ports import Cancelled, VoiceError
 from xupon.adapters.tts.elevenlabs.voice import ElevenLabsVoice, TTS_ENDPOINT
 from xupon.adapters.auth.elevenlabs.credentials import load_api_key, validate_api_key
+from xupon.storage.provider_details import failure_response
 from tests.support.playback import wav, mock_audio
 
 
@@ -150,7 +151,7 @@ class ApiTests(unittest.TestCase):
     ) -> None:
         """Given a synthetic batch speech provider,
         When HTTP fails or times out,
-        Then secrets stay private and the provider is not retried.
+        Then the diagnostic keeps the response and masks credentials without retrying.
 
         Source: https://github.com/DeividXupon/RustRecognizeVoice/blob/5d88fa0ba9d681c17b6924c17508cea378e36016/tests/backend/test_tts.py#L111-L126
         """
@@ -158,10 +159,21 @@ class ApiTests(unittest.TestCase):
             post.reset_mock()
             http = mock_audio(post)
             http.status_code = status
+            http.iter_content.return_value = [
+                b'{"message":"Speech rejected","api_key":"secret-key"}'
+            ]
             with self.assertRaises(VoiceError) as error:
                 ElevenLabsVoice().synthesize("Olá.", threading.Event())
             self.assertNotIn("secret-key", str(error.exception))
-            http.iter_content.assert_not_called()
+            self.assertEqual(
+                failure_response(error.exception),
+                {
+                    "reason": "http_error",
+                    "http_status": status,
+                    "body": {"message": "Speech rejected", "api_key": "[REDACTED]"},
+                },
+            )
+            http.iter_content.assert_called_once()
             http.json.assert_not_called()
             post.assert_called_once()
         for exception in (

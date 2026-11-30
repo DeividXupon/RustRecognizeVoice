@@ -15,6 +15,7 @@ from unittest.mock import patch
 import httpx
 
 from xupon.adapters.tts.piper.voice import PiperVoice
+from xupon.storage.spans import provider_attempt
 from xupon.voice_interaction.speech_output.ports import Cancelled, VoiceError
 
 
@@ -28,6 +29,84 @@ def wav_at_native_rate() -> bytes:
 
 
 class PiperTests(unittest.IsolatedAsyncioTestCase):
+    async def test_http_error_body_survives_both_response_streams(self) -> None:
+        """Given Piper rejects synthesis with a streamed JSON error,
+        When streaming and legacy synthesis call the adapter,
+        Then both diagnostic records contain the exact error and HTTP status.
+
+        Source: docs/engineering/providers.md#provider-failure-diagnostics
+        """
+        body = {"error": "Voice model could not be loaded"}
+        statuses = (500, 500, 200, 200)
+        pending = iter(statuses)
+        transport = httpx.MockTransport(
+            lambda _: httpx.Response(
+                next(pending),
+                headers={"Content-Type": "application/json"},
+                stream=httpx.ByteStream(json.dumps(body).encode()),
+            )
+        )
+
+        async def source() -> AsyncGenerator[str, None]:
+            """Ask Piper to synthesize one synthetic sentence."""
+            yield "Teste."
+
+        with (
+            patch("httpx.Client", partial(httpx.Client, transport=transport)),
+            patch("httpx.AsyncClient", partial(httpx.AsyncClient, transport=transport)),
+            patch("xupon.storage.telemetry.active", return_value=object()),
+            patch("xupon.storage.telemetry.record_provider") as recorded,
+        ):
+            voice = PiperVoice()
+            for _ in range(2):
+                with self.assertRaises(VoiceError):
+                    voice.synthesize("Teste.", Event())
+                with self.assertRaises(VoiceError), provider_attempt("piper", "tts"):
+                    async with aclosing(voice.stream(source())) as audio:
+                        await anext(audio)
+        for status, call in zip(statuses, recorded.call_args_list, strict=True):
+            self.assertEqual(
+                call.kwargs["diagnostics"]["response"],
+                {
+                    "reason": "http_error" if status == 500 else "provider_error",
+                    "http_status": status,
+                    "body": body,
+                },
+            )
+
+    def test_transport_failure_keeps_the_available_reason(self) -> None:
+        """Given a connection refused before Piper can send an HTTP response,
+        When legacy synthesis fails,
+        Then the diagnostic contains the transport reason and the local error message.
+
+        Source: docs/engineering/providers.md#provider-failure-diagnostics
+        """
+
+        def refuse(request: httpx.Request) -> httpx.Response:
+            """Simulate the local server refusing the connection."""
+            raise httpx.ConnectError("Connection refused", request=request)
+
+        with (
+            patch(
+                "httpx.Client",
+                partial(httpx.Client, transport=httpx.MockTransport(refuse)),
+            ),
+            patch("xupon.storage.telemetry.active", return_value=object()),
+            patch("xupon.storage.telemetry.record_provider") as recorded,
+            self.assertRaises(VoiceError),
+        ):
+            PiperVoice().synthesize("Teste.", Event())
+        details = recorded.call_args.kwargs["diagnostics"]
+        self.assertEqual(
+            details["response"],
+            {
+                "reason": "connection_error",
+                "transport_error": "ConnectError",
+                "transport_message": "Connection refused",
+            },
+        )
+        self.assertTrue(details["local_error"])
+
     async def test_stream_starts_early_and_waits_for_consumer(self) -> None:
         """Given fragmented reply text with a performance direction and multiple sentences,
         When the stream receives its first complete sentence,

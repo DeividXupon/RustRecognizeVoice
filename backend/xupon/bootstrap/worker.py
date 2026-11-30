@@ -209,7 +209,7 @@ def _listen_legacy(args: WorkerOptions, lifecycle: contextlib.ExitStack) -> None
                 if not args.no_voice:
                     from xupon.voice_interaction.speech_output.legacy import VoiceWorker
 
-                    synth = providers.synthesizer(streaming=False)
+                    synth = providers.synthesizer(streaming=False, lifecycle=lifecycle)
                     voice = VoiceWorker(
                         synth,
                         emit,

@@ -6,6 +6,12 @@ import threading
 import time
 from collections.abc import Callable
 
+from xupon.storage.provider_details import (
+    ProviderDetails,
+    ProviderResponse,
+    error_message,
+    record_failure,
+)
 from xupon.storage.telemetry import active, record_provider
 from xupon.voice_interaction.events import EventPublisher
 from xupon.voice_interaction.speech_input.ports import (
@@ -29,12 +35,29 @@ class _Attempt:
         self.lock = threading.Lock()
         self.finished = False
 
-    def finish(self, outcome: str) -> None:
-        """Publish timing and coarse status without the transcript or provider payload."""
+    def finish(
+        self,
+        outcome: str,
+        *,
+        message: str = "",
+        response: ProviderResponse | None = None,
+        error: Exception | None = None,
+    ) -> None:
+        """Publish one attempt and retain the reason or response only for a failure."""
         with self.lock:
             if self.finished:
                 return
             self.finished = True
+        details: ProviderDetails = {"operation": "transcribe"}
+        if outcome == "error":
+            if response:
+                details["response"] = response
+            if "body" not in details.get("response", {}) and (
+                reason := error_message(message)
+            ):
+                details["local_error"] = reason
+            if error:
+                record_failure(details, error)
         record_provider(
             self.api.provider,
             "stt",
@@ -46,7 +69,7 @@ class _Attempt:
             None,
             self.turn,
             None,
-            diagnostics={"operation": "transcribe"},
+            diagnostics=details,
         )
 
 
@@ -61,13 +84,17 @@ class _Stream:
         """Forward PCM and observe a provider transport failure."""
         try:
             self.stream.send(pcm)
-        except Exception:
-            self.attempt.finish("error")
+        except Exception as error:
+            self.attempt.finish("error", error=error)
             raise
 
     def finish(self) -> None:
         """Request a final result from the selected recognition provider."""
-        self.stream.finish()
+        try:
+            self.stream.finish()
+        except Exception as error:
+            self.attempt.finish("error", error=error)
+            raise
 
     def cancel(self) -> None:
         """Abandon the stream and fence any late completion."""
@@ -106,14 +133,20 @@ class _Recognizer:
 
         def observed(result: RecognitionEvent) -> None:
             """Observe final or error events before forwarding the unchanged result."""
-            if result["kind"] in ("done", "error"):
-                attempt.finish(result["kind"])
+            if result["kind"] == "error":
+                result = result.copy()
+                response = result.pop("diagnostic", None)
+                attempt.finish(
+                    "error", message=result.get("message", ""), response=response
+                )
+            elif result["kind"] == "done":
+                attempt.finish("done")
             callback(result)
 
         try:
             return _Stream(self.api.open_stream(observed), attempt)
-        except Exception:
-            attempt.finish("error")
+        except Exception as error:
+            attempt.finish("error", error=error)
             raise
 
     def close(self) -> None:
