@@ -24,7 +24,7 @@ The Sessions page reads a local SQLite history of conversation dates, interactio
 
 The technical history covers the last 30 days. Service calls retain their operation, timing, result, internal code and numeric usage when available. The `provider_calls.diagnostics` column stores reported error bodies with credentials masked. The dashboard displays the returned JSON or text and marks bodies exceeding 64 KiB as truncated. HTTP status, provider code and retry delay appear when available. If no error body is available, the diagnostic record displays the available transport or local error message. Successful calls store selected fields such as the validated route or tool name and token counts. Request bodies and successful generated text are excluded from diagnostic capture. Older records display the details captured at the time of the call.
 
-Input audio levels are used for live display. The storage queue is bounded so a failure writing diagnostics can be reported without stalling audio capture. Turn timings are in milliseconds relative to the turn's start. Absolute timestamps are Unix seconds.
+The routing trace follows the retention of its parent turn. It records stage codes and the route and function identifiers observed at that stage. Input audio levels are used for live display. The storage queue is bounded so a failure writing diagnostics can be reported without stalling audio capture. Turn timings are in milliseconds relative to the turn's start. Absolute timestamps are Unix seconds.
 
 ## Upgrade an installation
 

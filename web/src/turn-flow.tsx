@@ -1,7 +1,8 @@
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from 'react'
 import { Maximize, ZoomIn, ZoomOut } from 'lucide-react'
 import { OrgChart } from 'd3-org-chart'
-import { duration, label, type Labels } from './api'
+import { duration, label, type Labels, type TurnDetails } from './api'
+import { IntentFlow, intentSteps } from './intent-flow'
 import { Status, TimeValue } from './observe'
 import { Button } from './ui/button'
 import { SelectField } from './ui/select'
@@ -15,11 +16,16 @@ function escapeHtml(text: string) {
   return text.replace(/[&<>"']/g, character => entities[character])
 }
 
-export default function TurnFlow({ steps, t }: { steps: FlowStep[]; t: Labels }) {
+export default function TurnFlow({ steps, data, t }: { steps: FlowStep[]; data: TurnDetails; t: Labels }) {
   const id = useId()
   const canvas = useRef<HTMLDivElement>(null)
   const chart = useRef<OrgChart<ChartNode> | null>(null)
+  const intentButton = useRef<HTMLButtonElement>(null)
   const [selection, setSelection] = useState<Phase>(steps[0].id)
+  const [view, setView] = useState<'overview' | 'intent'>('overview')
+  const routing = intentSteps(data, t)
+  const hasIntent = routing.length > 0
+  const showIntent = hasIntent && view === 'intent'
   const step = steps.find(item => item.id === selection) ?? steps[0]
   const selected = useRef(step.id)
   selected.current = step.id
@@ -32,6 +38,14 @@ export default function TurnFlow({ steps, t }: { steps: FlowStep[]; t: Labels })
     }
   }))
 
+  function selectStage(stage: Phase) {
+    setSelection(stage)
+    if (stage === 'routing' && hasIntent) {
+      setView('intent')
+      intentButton.current?.focus()
+    }
+  }
+
   function selectWithKeyboard(event: KeyboardEvent<HTMLDivElement>) {
     if (event.key !== 'Enter' && event.key !== ' ') return
     if (!(event.target instanceof HTMLElement)) return
@@ -41,7 +55,7 @@ export default function TurnFlow({ steps, t }: { steps: FlowStep[]; t: Labels })
     // Org Chart uses these keys to collapse branches. The card's button selects its details.
     event.preventDefault()
     event.stopPropagation()
-    setSelection(target.id)
+    selectStage(target.id)
   }
 
   function updateSelection(host: HTMLElement) {
@@ -66,7 +80,7 @@ export default function TurnFlow({ steps, t }: { steps: FlowStep[]; t: Labels })
       .neighbourMargin(() => 20)
       .duration(motion ? 180 : 0)
       .scaleExtent([0.18, 3])
-      .onNodeClick(node => setSelection(node.data.id))
+      .onNodeClick(node => selectStage(node.data.id))
       .nodeContent(({ data }) => `
         <button type="button" class="flow-node" data-flow-node="${data.id}" style="--trace-tone: ${phaseTone[data.id]}">
           <span class="flow-node-dot" aria-hidden="true"></span>
@@ -93,7 +107,7 @@ export default function TurnFlow({ steps, t }: { steps: FlowStep[]; t: Labels })
       host.replaceChildren()
       chart.current = null
     }
-  }, [id, nodes])
+  }, [id, nodes, hasIntent, showIntent])
 
   useEffect(() => {
     if (canvas.current) updateSelection(canvas.current)
@@ -104,49 +118,55 @@ export default function TurnFlow({ steps, t }: { steps: FlowStep[]; t: Labels })
       <div className="turn-flow-header">
         <div>
           <h2 id={id + '-title'}>{t.flowTitle}</h2>
-          <p>{t.flowHint}</p>
+          <p>{showIntent ? t.flowIntentHint : t.flowHint}</p>
         </div>
-        <div className="turn-flow-controls">
+        {hasIntent && <div className="turn-flow-views" role="group" aria-label={t.flowTitle}>
+          <Button variant="outline" size="sm" aria-pressed={!showIntent} onClick={() => setView('overview')}>{t.flowOverview}</Button>
+          <Button ref={intentButton} variant="outline" size="sm" aria-pressed={showIntent} onClick={() => setView('intent')}>{t.flowIntent}</Button>
+        </div>}
+        {!showIntent && <div className="turn-flow-controls">
           <Button variant="outline" size="icon" title={t.flowZoomOut} aria-label={t.flowZoomOut} onClick={() => chart.current?.zoomOut()}><ZoomOut size={16} /></Button>
           <Button variant="outline" size="icon" title={t.flowZoomIn} aria-label={t.flowZoomIn} onClick={() => chart.current?.zoomIn()}><ZoomIn size={16} /></Button>
           <Button variant="outline" size="icon" title={t.flowFit} aria-label={t.flowFit} onClick={() => chart.current?.fit()}><Maximize size={16} /></Button>
-        </div>
-      </div>
-      <div className="turn-flow-canvas" id={id} ref={canvas} onKeyDownCapture={selectWithKeyboard} />
-      <label className="flow-stage-picker">
-        {t.providerOperation}
-        <SelectField label={t.providerOperation} value={step.id} onChange={value => {
-          const target = steps.find(item => item.id === value)
-          if (target) setSelection(target.id)
-        }} options={steps.map(item => ({ value: item.id, label: t.flowPhases[item.id] }))} />
-      </label>
-      <div className="turn-flow-detail" aria-live="polite">
-        <div className="turn-flow-detail-title">
-          <span className="trace-dot" style={{ background: phaseTone[step.id] }} aria-hidden="true" />
-          <h3>{t.flowPhases[step.id]}</h3>
-          {step.outcome && <Status value={step.outcome} t={t} />}
-        </div>
-        {step.routes.length > 0 && <div className="flow-routes">
-          <strong>{t.flowRoute}</strong>
-          {step.routes.map(route => <code key={route}>{route}</code>)}
         </div>}
-        <ul className="flow-evidence">
-          {step.marks.map(mark => <li key={mark.id}><span>{label(t, mark.id)}</span><TimeValue ms={mark.at} /></li>)}
-          {step.calls.map(call => <li key={call.id}>
-            <span>
-              {call.provider}
-              {call.diagnostics?.operation && <small>{(t.providerOperations as Record<string, string>)[call.diagnostics.operation] ?? call.diagnostics.operation}</small>}
-            </span>
-            <Status value={call.outcome} t={t} />
-            <TimeValue ms={call.duration_ms} />
-          </li>)}
-          {step.tools.map(tool => <li key={tool.id}>
-            <span>{label(t, tool.tool)}</span>
-            <Status value={tool.outcome} t={t} />
-            <TimeValue ms={tool.duration_ms} />
-          </li>)}
-        </ul>
       </div>
+      {showIntent ? <IntentFlow steps={routing} start={data.turn.started_at} t={t} /> : <>
+        <div className="turn-flow-canvas" id={id} ref={canvas} onKeyDownCapture={selectWithKeyboard} />
+        <label className="flow-stage-picker">
+          {t.providerOperation}
+          <SelectField label={t.providerOperation} value={step.id} onChange={value => {
+            const target = steps.find(item => item.id === value)
+            if (target) selectStage(target.id)
+          }} options={steps.map(item => ({ value: item.id, label: t.flowPhases[item.id] }))} />
+        </label>
+        <div className="turn-flow-detail" aria-live="polite">
+          <div className="turn-flow-detail-title">
+            <span className="trace-dot" style={{ background: phaseTone[step.id] }} aria-hidden="true" />
+            <h3>{t.flowPhases[step.id]}</h3>
+            {step.outcome && <Status value={step.outcome} t={t} />}
+          </div>
+          {step.routes.length > 0 && <div className="flow-routes">
+            <strong>{t.flowRoute}</strong>
+            {step.routes.map(route => <code key={route}>{route}</code>)}
+          </div>}
+          <ul className="flow-evidence">
+            {step.marks.map(mark => <li key={mark.id}><span>{label(t, mark.id)}</span><TimeValue ms={mark.at} /></li>)}
+            {step.calls.map(call => <li key={call.id}>
+              <span>
+                {call.provider}
+                {call.diagnostics?.operation && <small>{(t.providerOperations as Record<string, string>)[call.diagnostics.operation] ?? call.diagnostics.operation}</small>}
+              </span>
+              <Status value={call.outcome} t={t} />
+              <TimeValue ms={call.duration_ms} />
+            </li>)}
+            {step.tools.map(tool => <li key={tool.id}>
+              <span>{label(t, tool.tool)}</span>
+              <Status value={tool.outcome} t={t} />
+              <TimeValue ms={tool.duration_ms} />
+            </li>)}
+          </ul>
+        </div>
+      </>}
     </section>
   )
 }

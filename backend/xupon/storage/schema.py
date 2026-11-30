@@ -1,6 +1,6 @@
 """Define the installation's versioned relational data model."""
 
-VERSION = 4
+VERSION = 5
 
 HOUSEHOLD = (
     """CREATE TABLE imports (
@@ -173,4 +173,13 @@ SESSION_HISTORY = (
     ) WITHOUT ROWID""",
     """CREATE INDEX session_history_started ON session_history(started_at,id)""",
     """CREATE INDEX session_history_expiry ON session_history(expires_at)""",
+)
+
+ROUTING_TRACE = (
+    """CREATE TABLE routing_trace (
+        id INTEGER PRIMARY KEY,
+        turn_id TEXT NOT NULL REFERENCES turn_metrics(id) ON DELETE CASCADE,
+        occurred_at REAL NOT NULL, stage TEXT NOT NULL, routes TEXT NOT NULL, tool TEXT
+    )""",
+    """CREATE INDEX routing_trace_turn ON routing_trace(turn_id,id)""",
 )

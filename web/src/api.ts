@@ -164,6 +164,13 @@ export type OverviewData = {
   services: Provider[]
   errors: Log[]
 }
+export type RoutingEvent = {
+  id: number
+  occurred_at: number
+  stage: keyof Labels['flowIntentStages']
+  routes: string[]
+  tool: string | null
+}
 export type TurnDetails = {
   turn: {
     id: string
@@ -175,7 +182,8 @@ export type TurnDetails = {
     marks_ms: Record<string, number>
   }
   providers: Provider[]
-  tools: { id: string; tool: string; step: number | null; outcome: string; duration_ms: number; error_code: string | null }[]
+  tools: { id: string; tool: string; step: number | null; occurred_at: number; outcome: string; duration_ms: number; error_code: string | null }[]
+  routing_trace?: RoutingEvent[]
   logs: Log[]
   sources: Source[]
   wake: { detector: string; score: number | null; threshold: number | null; recognized: number | null }[]

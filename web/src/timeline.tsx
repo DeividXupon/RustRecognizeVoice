@@ -106,7 +106,7 @@ export function TurnView({ id, t, zone }: { id: string; t: Labels; zone?: string
     <div className="stack"><a className="record-link" href="#timeline"><ArrowLeft size={15} /> {t.timeline}</a><QueryState error={error} refresh={refresh} t={t} /></div>
   )
   return (
-    <div className="stack">
+    <div className="stack turn-details">
       <a className="record-link" href="#timeline"><ArrowLeft size={15} /> {t.timeline}</a>
       <TurnPerformance key={id} data={data} t={t} zone={zone} />
       {data.tools.length > 0 && <Card>

@@ -128,6 +128,7 @@ class SessionHistoryTests(unittest.TestCase):
         session = memory.session_id
         with self.db.transaction() as conn:
             conn.execute("DROP TABLE session_history")
+            conn.execute("DROP TABLE routing_trace")
             conn.execute("ALTER TABLE provider_calls DROP COLUMN diagnostics")
             conn.execute("PRAGMA user_version = 1")
         initialize(self.db)
