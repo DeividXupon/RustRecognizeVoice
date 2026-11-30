@@ -212,7 +212,14 @@ class RouteCoordinatorTests(RouteCoordinatorFixture):
         self.router.decisions.append(TimeoutError())
         self.assertTrue(await self.run_turn("another request", 10))
         self.assertEqual(self.effects, [])
-        self.assertEqual(self.writes, [])
+        self.assertEqual(
+            self.writes,
+            [
+                ("uhm", None),
+                ("power on and light on", None),
+                ("power on and light on", None),
+            ],
+        )
 
     async def test_duplicate_after_failed_writer_or_cancel_does_not_call_device_again(
         self,

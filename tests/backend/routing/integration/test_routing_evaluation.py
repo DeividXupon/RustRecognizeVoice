@@ -27,6 +27,8 @@ class ScriptedRouter:
     async def classify(self, text, routes, context=()):
         if text == "Broken":
             raise RoutingError("synthetic failure")
+        if text == "Unclear":
+            return (RouteStep("clarify", text, "What do you mean?"),)
         return (
             RouteStep(
                 "needs_context" if text == "Yes" else "conversation.answer", text
@@ -150,7 +152,7 @@ class Driver(unittest.IsolatedAsyncioTestCase):
         ):
             one = await benchmark.run_variant("1", (dialogue,), "en", "test", False)
             two = await benchmark.run_variant("2", (dialogue,), "en", "test", False)
-        self.assertEqual(one[-1].routes, ("clarify",))
+        self.assertEqual(one[-1].routes, ("conversation.answer",))
         self.assertEqual(one[-1].calls, ())
         self.assertEqual(two[-1].routes, dialogue[-1].routes)
         self.assertEqual(two[-1].calls, dialogue[-1].calls)
@@ -161,7 +163,7 @@ class Driver(unittest.IsolatedAsyncioTestCase):
     ) -> None:
         """Given a synthetic evaluation dialogue,
         When the isolated-router variant recovers from a router error,
-        Then reference history and audio are used and recovery appears in the report.
+        Then generated fallback uses reference history, reaches audio and retains routing evidence.
 
         Source: docs/engineering/intent-routing.md#evaluate-the-router
         """
@@ -184,10 +186,19 @@ class Driver(unittest.IsolatedAsyncioTestCase):
             False,
         )
         missing = FixtureTurn(
-            "Yes", "Sim", "Clarify", "Esclareça", ("clarify",), (), True
+            "Yes", "Sim", "Reply", "Resposta", ("conversation.answer",), (), False
         )
         failed = FixtureTurn(
-            "Broken", "Falha", "Clarify", "Esclareça", ("clarify",), (), True
+            "Broken", "Falha", "Reply", "Resposta", ("conversation.answer",), (), False
+        )
+        unclear = FixtureTurn(
+            "Unclear",
+            "Ambíguo",
+            "Reply",
+            "Resposta",
+            ("conversation.answer",),
+            (),
+            False,
         )
         writer, voice = Writer(), Voice()
         fake = ScriptedRouter()
@@ -203,17 +214,20 @@ class Driver(unittest.IsolatedAsyncioTestCase):
         ):
             rows = await benchmark.run_variant(
                 "2",
-                ((first, second), (missing,), (failed,)),
+                ((first, second), (missing,), (failed,), (unclear,)),
                 "en",
                 "test-project",
                 True,
             )
-        self.assertEqual(writer.seen, [(), ("Hello", "Reference one")])
+        self.assertEqual(writer.seen, [(), ("Hello", "Reference one"), (), (), ()])
         self.assertEqual(rows[2].classified, (("needs_context",),))
-        self.assertEqual(rows[2].routes, ("clarify",))
-        self.assertTrue(rows[2].clarified)
+        self.assertEqual(rows[2].routes, ("conversation.answer",))
+        self.assertFalse(rows[2].clarified)
         self.assertEqual(rows[3].error, "RoutingError")
-        self.assertEqual(score(rows)["correct_turns"], 3)
+        self.assertEqual(rows[4].classified, (("clarify",),))
+        self.assertEqual(rows[4].routes, ("conversation.answer",))
+        self.assertFalse(rows[4].clarified)
+        self.assertEqual(score(rows)["correct_turns"], 4)
         self.assertTrue(voice.closed)
         self.assertTrue(all(row.first_audio_ms is not None for row in rows))
 

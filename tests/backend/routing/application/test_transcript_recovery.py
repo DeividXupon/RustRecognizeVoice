@@ -64,10 +64,12 @@ class TranscriptRecoveryTests(RouteCoordinatorFixture):
         self.assertEqual(self.writes, [(topic, None), (CORRECTED, None)])
         self.assertEqual([text for text, _ in self.router.inputs], [topic, ORIGINAL])
 
-    async def test_falls_back_without_repeating_recovery_or_guessing_a_change(self):
+    async def test_falls_back_to_the_writer_without_repeating_recovery_or_guessing_a_change(
+        self,
+    ):
         """Given an unclear or hesitant utterance and an uncertain or state-changing repair,
         When recovery returns no clear plan or would change device state,
-        Then the default question is spoken and no command or second repair is attempted.
+        Then the writer receives the original transcript and no command or second repair is attempted.
 
         Source: docs/engineering/intent-routing.md#recover-unclear-transcription
         """
@@ -80,11 +82,12 @@ class TranscriptRecoveryTests(RouteCoordinatorFixture):
             self.recover.return_value = candidate
             self.assertEqual(
                 await self.run_turn(ORIGINAL, turn, clarify=hesitation),
-                [spoken("clarify")],
+                ["reply"],
             )
         self.assertEqual(self.recover.await_count, 2)
         self.assertEqual(self.router.selections, [])
         self.assertEqual(self.effects, [])
+        self.assertEqual(self.writes, [(ORIGINAL, None), (ORIGINAL, None)])
 
     async def test_recovered_forecast_uses_validated_arguments_once(self):
         """Given a hesitant transcript with a clear read-only repair,
@@ -116,10 +119,10 @@ class TranscriptRecoveryTests(RouteCoordinatorFixture):
         self.assertEqual(self.writes[0][1]["result"], service_result)
         self.recover.assert_awaited_once()
 
-    async def test_invalid_recovered_tool_arguments_return_the_default_question(self):
+    async def test_invalid_recovered_tool_arguments_fall_back_to_the_writer(self):
         """Given a plausible repair and schema-valid but unusable forecast arguments,
         When the feature rejects those arguments during planning,
-        Then the default question is spoken and the forecast service is untouched.
+        Then the writer receives the original transcript and the forecast service is untouched.
 
         Source: docs/engineering/intent-routing.md#recover-unclear-transcription
         """
@@ -138,7 +141,8 @@ class TranscriptRecoveryTests(RouteCoordinatorFixture):
             turn_id=1,
             clarify=True,
         )
-        self.assertEqual([item async for item in stream], [spoken("clarify")])
+        self.assertEqual([item async for item in stream], ["reply"])
+        self.assertEqual(self.writes, [(ORIGINAL, None)])
         weather.forecast.assert_not_awaited()
 
     async def test_preserves_targeted_questions_and_router_unavailability(self):

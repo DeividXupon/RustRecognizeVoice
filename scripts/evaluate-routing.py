@@ -170,7 +170,7 @@ def effective_paths(
     text_seen: bool,
 ) -> tuple[str, ...]:
     """Resolve the observed route sequence using classification attempts, calls and fallback evidence."""
-    if attempts and attempts[-1] != ("needs_context",):
+    if attempts and attempts[-1][0] not in ("needs_context", "clarify"):
         return attempts[-1]
     # The combined model exposes tool calls and the responder's answer/clarify mode.
     # An unsolicited plain-text response is observable as text even without an intent callback.
