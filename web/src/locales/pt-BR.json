@@ -9,7 +9,9 @@
   "replyService": "Respostas",
   "replyServiceHint": "Escreve a resposta que você lê ou ouve.",
   "voiceOutput": "Saída de voz",
-  "voiceOutputHint": "Configure a voz do ElevenLabs e o dispositivo de reprodução.",
+  "voiceOutputHint": "Escolha a síntese de voz e o dispositivo de reprodução.",
+  "piperVoiceHint": "O Xupon inicia a voz instalada do Piper localmente ao aplicar esta opção.",
+  "serviceLocations": { "local": "Local", "cloud": "Nuvem", "remote": "Remoto" },
   "serviceCredentials": "Chaves de API",
   "serviceCredentialsHint": "Gerencie o acesso aos serviços selecionados nesta página.",
   "noServiceCredentials": "Os serviços selecionados dispensam chaves de API neste painel.",
@@ -32,6 +34,7 @@
   "providerNoResponse": "Este registro não tem detalhes da resposta.",
   "providerResponseUnknown": "O serviço informou uma falha.",
   "providerOperations": {
+    "startup": "Iniciar serviço",
     "classify": "Classificar intenção",
     "select": "Selecionar ferramenta",
     "write": "Redigir resposta",

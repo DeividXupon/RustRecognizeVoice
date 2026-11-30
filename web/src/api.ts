@@ -31,7 +31,7 @@ export type Field =
   | 'conversation_initial_minutes'
   | 'conversation_extension_minutes'
 export type Settings = {
-  values: Record<Field, string>
+  values: Record<Field, string> & { tts_provider?: string }
   tts_provider?: string
   key_configured: boolean
   kilo_key_configured: boolean

@@ -9,7 +9,9 @@
   "replyService": "Replies",
   "replyServiceHint": "Writes the answer you see or hear.",
   "voiceOutput": "Voice output",
-  "voiceOutputHint": "Set the ElevenLabs voice and the playback device.",
+  "voiceOutputHint": "Choose speech synthesis and the playback device.",
+  "piperVoiceHint": "Xupon starts the installed Piper voice locally when this option is applied.",
+  "serviceLocations": { "local": "Local", "cloud": "Cloud", "remote": "Remote" },
   "serviceCredentials": "API keys",
   "serviceCredentialsHint": "Manage access to the services selected on this page.",
   "noServiceCredentials": "The selected services need no API keys here.",
@@ -32,6 +34,7 @@
   "providerNoResponse": "This record has no saved response details.",
   "providerResponseUnknown": "The service reported an error.",
   "providerOperations": {
+    "startup": "Start service",
     "classify": "Classify intent",
     "select": "Select tool",
     "write": "Write reply",

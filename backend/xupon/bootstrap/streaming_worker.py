@@ -38,7 +38,7 @@ def listen_streaming(args: WorkerOptions) -> None:
     start_input(commands, calendar_browser.submit, ntfy_settings.submit)
     conversation = api = research = frames = reminders = None
     answers = voice = None
-    with AudioHost() as host:
+    with AudioHost() as host, contextlib.ExitStack() as lifecycle:
         try:
             if not args.no_transcription:
                 providers = Providers.from_config()
@@ -59,7 +59,7 @@ def listen_streaming(args: WorkerOptions) -> None:
                 voice = (
                     None
                     if args.no_answer or args.no_voice
-                    else providers.synthesizer(streaming=True)
+                    else providers.synthesizer(streaming=True, lifecycle=lifecycle)
                 )
                 conversation = Conversation(
                     emit,

@@ -2,7 +2,6 @@
 
 import asyncio
 import io
-import os
 import re
 import wave
 from collections.abc import AsyncGenerator, AsyncIterable, Iterator
@@ -14,6 +13,7 @@ import numpy as np
 import soxr
 from numpy.typing import NDArray
 
+from xupon.adapters.tts.piper.server import HOST, server_port
 from xupon.bootstrap.regional import message
 from xupon.storage.provider_details import (
     ProviderFailure,
@@ -37,10 +37,7 @@ _SENTENCE_END = re.compile(r"[.!?](?=\s)|\n")
 
 def _endpoint() -> str:
     """Resolve the local server port without allowing speech to leave loopback."""
-    port = os.getenv("XUPON_PIPER_PORT", "").strip() or "5000"
-    if not re.fullmatch(r"[0-9]{1,5}", port) or not 1 <= int(port) <= 65535:
-        raise VoiceError(message("tts.piper_port"))
-    return f"http://127.0.0.1:{int(port)}/synthesize"
+    return f"http://{HOST}:{server_port()}/synthesize"
 
 
 class _Segments:

@@ -24,7 +24,9 @@ Choose the contract for the capability you want to change. The feature owns the 
 
 ### Local Piper synthesis
 
-Select `piper` as the TTS provider independently of STT, reply writing and speaker identification. The adapter posts text to the separately installed Piper server on `127.0.0.1`, using its loaded voice. Set `XUPON_PIPER_PORT` when the server runs on a port other than 5000. [Setup](../guides/providers.md#use-piper-for-local-speech) · [Piper HTTP API](https://github.com/OHF-Voice/piper1-gpl/blob/main/docs/API_HTTP.md)
+Choose **Piper** under **Voice & services → Voice output → Voice model**. The selection saves `providers.tts` independently of STT, reply writing and speaker identification. Choosing Eleven v3 or v4 selects ElevenLabs and saves its model in the same revision. An explicit `XUPON_TTS_PROVIDER` locks the provider selection while retaining the model choices available for that provider.
+
+The voice worker checks the Piper server on `127.0.0.1` before reporting readiness. If absent, it starts the installed Piper environment and loads the configured voice. Worker shutdown and settings revisions close the lifetime pipe to an owned server. A reused server retains its independent lifetime. `XUPON_PIPER_PORT` selects the loopback port and `XUPON_PIPER_MODEL` selects the installed voice for an owned server. [Setup](../guides/providers.md#use-piper-for-local-speech) · [Piper HTTP API](https://github.com/OHF-Voice/piper1-gpl/blob/main/docs/API_HTTP.md)
 
 Both modes discard performance directions and synthesize bounded text segments. Streaming starts when the first sentence is available and requests the next segment only after the consumer takes the current PCM. Legacy assembles a complete WAV. Both convert the voice's native mono PCM16 to 24 kHz. Invalid or incomplete audio is rejected. Interruption discards pending audio and skips unsent segments. A segment already submitted can finish on the Piper server. [Offline adapter tests](../../tests/backend/adapters/tts/piper/test_piper.py)
 

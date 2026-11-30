@@ -23,6 +23,7 @@ if TYPE_CHECKING:
 import json
 import os
 from collections.abc import Callable, Mapping
+from contextlib import ExitStack
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Generic, Literal, Protocol, TypeVar, overload, runtime_checkable
@@ -375,15 +376,23 @@ class Providers:
         return factory.streaming(tools) if streaming else factory.batch(tools)
 
     @overload
-    def synthesizer(self, *, streaming: Literal[True]) -> SpeechSynthesizer: ...
+    def synthesizer(
+        self, *, streaming: Literal[True], lifecycle: ExitStack | None = None
+    ) -> SpeechSynthesizer: ...
     @overload
-    def synthesizer(self, *, streaming: Literal[False]) -> BatchSpeechSynthesizer: ...
+    def synthesizer(
+        self, *, streaming: Literal[False], lifecycle: ExitStack | None = None
+    ) -> BatchSpeechSynthesizer: ...
 
     def synthesizer(
-        self, *, streaming: bool
+        self, *, streaming: bool, lifecycle: ExitStack | None = None
     ) -> SpeechSynthesizer | BatchSpeechSynthesizer:
-        """Build the selected synthesis contract for batch or streaming playback."""
+        """Build synthesis and bind any owned local service to the worker lifecycle."""
         factory = selected(self.voices, self.settings.tts, "TTS")
+        if lifecycle is not None and self.settings.tts == "piper":
+            from xupon.adapters.tts.piper.server import piper_server
+
+            lifecycle.enter_context(piper_server())
         return factory.streaming() if streaming else factory.batch()
 
 

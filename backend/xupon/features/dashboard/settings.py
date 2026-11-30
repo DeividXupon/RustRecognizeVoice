@@ -32,6 +32,7 @@ PROFILES = {
     "kilo_model": "providers",
     "voice_id": "tts",
     "project_id": "cloud",
+    "tts_provider": "providers",
     "tts_model": "tts",
     "router": "providers",
     "router_model": "providers",
@@ -54,6 +55,7 @@ ENV = {
     "kilo_model": "XUPON_KILO_MODEL",
     "kilo_api_key": "KILO_API_KEY",
     "voice_id": "XUPON_TTS_VOICE_ID",
+    "tts_provider": "XUPON_TTS_PROVIDER",
     "project_id": "GOOGLE_CLOUD_PROJECT",
     "api_key": "ELEVENLABS_API_KEY",
     "router": "XUPON_ROUTER_PROVIDER",
@@ -66,6 +68,7 @@ ENV = {
     "speaker_identification": "XUPON_SPEAKER_IDENTIFICATION_PROVIDER",
 }
 STORE_KEY = {
+    "tts_provider": "tts",
     "tts_model": "model",
     "research_enabled": "enabled",
     "search_engines": "engines",
@@ -127,6 +130,10 @@ def settings(
         for key, section in PROFILES.items()
     }
     values["llm"] = values["llm"] or "gemini"
+    tts_provider = values["tts_provider"]
+    values["tts_provider"] = (
+        tts_provider.strip() if isinstance(tts_provider, str) else ""
+    ) or "elevenlabs"
     values["gemini_model"] = values["gemini_model"] or db_settings.DEFAULT_GEMINI_MODEL
     values["kilo_model"] = values["kilo_model"] or db_settings.DEFAULT_KILO_MODEL
     values["router"] = values["router"] or "gemini"
@@ -165,20 +172,13 @@ def settings(
         key_present = False
     if os.environ.get("GOOGLE_APPLICATION_CREDENTIALS"):
         locked.append("google")
-    tts_provider = os.environ.get(
-        "XUPON_TTS_PROVIDER", profiles["providers"].get("tts")
-    )
     database = current()
     return {
         "revisions": db_settings.revision_status(database) if database else [],
         "values": values,
         "locked": locked,
         "key_configured": key_present,
-        "tts_provider": (
-            tts_provider.strip()
-            if isinstance(tts_provider, str) and tts_provider.strip()
-            else "elevenlabs"
-        ),
+        "tts_provider": values["tts_provider"],
         **{
             field.replace("_api_key", "_key_configured"): field in locked
             or path.is_file()
@@ -336,6 +336,7 @@ def _parse_field(field: str, value: str) -> object:
     choices = (
         ("llm", ("gemini", "kilo")),
         ("router", ("gemini", "kilo", "groq", "openrouter")),
+        ("tts_provider", ("elevenlabs", "piper")),
         ("tts_model", ("eleven_v3", "eleven_v4")),
         ("speaker_identification", ("none", "elevenlabs", "sherpa_onnx")),
         ("research_enabled", ("true", "false")),
