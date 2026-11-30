@@ -153,7 +153,7 @@ class KiloIntentTests(unittest.IsolatedAsyncioTestCase):
     ) -> None:
         """Given the Kilo router and writer with independent model IDs,
         When a Portuguese weather turn goes through production composition,
-        Then the default ERNIE router selects a validated weather function and Kimi writes the result without Google auth.
+        Then the default ERNIE router requires a validated weather function and Kimi writes the result without Google auth.
 
         Source: docs/engineering/intent-routing.md#follow-a-request
         """
@@ -261,6 +261,7 @@ class KiloIntentTests(unittest.IsolatedAsyncioTestCase):
             [item["function"]["name"] for item in selection["tools"]],
             ["consultar_clima", "clarify_consultar_clima"],
         )
+        self.assertEqual(selection["tool_choice"], "required")
         self.assertFalse(selection["parallel_tool_calls"])
         self.assertNotIn("tools", writing)
         self.assertNotIn("writer-only fixture", json.dumps([classification, selection]))

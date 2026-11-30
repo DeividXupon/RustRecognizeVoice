@@ -37,6 +37,7 @@ from xupon.conversation.routing.recovery import (
     recovery_request,
 )
 from xupon.conversation.tools import ToolCall
+from xupon.storage.configuration import DEFAULT_KILO_ROUTER_MODEL
 from xupon.storage.provider_details import (
     ProviderDetails,
     ProviderFailure,
@@ -228,8 +229,10 @@ class KiloIntentRouter:
                 }
                 for spec in specs
             ]
-            # Auto is supported by Kimi's reasoning endpoints. Only one declared call can pass.
-            payload["tool_choice"] = "auto"
+            # ERNIE can finish with plain text in auto mode. Other endpoints, including Kimi, use auto.
+            payload["tool_choice"] = (
+                "required" if self.model == DEFAULT_KILO_ROUTER_MODEL else "auto"
+            )
             payload["parallel_tool_calls"] = False
             reply, usage = await self._complete(payload, "tool_calls", diagnostics)
             calls = reply.get("tool_calls")

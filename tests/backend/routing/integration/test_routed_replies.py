@@ -402,6 +402,10 @@ class RoutedReplyTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(len(fixture.writing), 1)
         _, payload = fixture.writing[0]
         self.assertNotIn("tools", payload)
+        self.assertIn(
+            "Never claim that internet access or a service is unavailable without current evidence",
+            json.dumps(payload["systemInstruction"]),
+        )
         self.assertEqual(
             payload["contents"],
             [
