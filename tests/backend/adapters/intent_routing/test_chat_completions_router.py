@@ -290,10 +290,10 @@ class ChatCompletionsRouterTests(unittest.IsolatedAsyncioTestCase):
                     with self.assertRaises(RoutingError):
                         await router.select(step, tools)
 
-    async def test_saved_key_and_rate_limit_do_not_expose_remote_error(self) -> None:
-        """Given a saved key and a service rate-limit rejection containing private text,
+    async def test_saved_key_and_rate_limit_preserve_the_error_body(self) -> None:
+        """Given a saved key and a service rate-limit rejection,
         When either router sends a request,
-        Then it supplies the key and reports only safe, localized status evidence.
+        Then it sends the key and retains the error body with credentials masked.
 
         Source: docs/engineering/providers.md#change-the-recognizer-writer-or-router
         """
@@ -310,14 +310,20 @@ class ChatCompletionsRouterTests(unittest.IsolatedAsyncioTestCase):
                 ):
 
                     def reject(request: httpx.Request) -> httpx.Response:
-                        """Return an error containing information that must stay private."""
+                        """Return an upstream reason, request ID and reflected credential."""
                         self.assertEqual(
                             request.headers["Authorization"], "Bearer fixture-saved-key"
                         )
                         return httpx.Response(
                             429,
                             headers={"Retry-After": "3"},
-                            json={"error": {"message": UTTERANCE}},
+                            json={
+                                "error": {
+                                    "message": "Upstream quota exhausted",
+                                    "request_id": "fixture-42",
+                                    "api_key": "fixture-saved-key",
+                                }
+                            },
                         )
 
                     router = adapter(model, "pt-BR", httpx.MockTransport(reject))
@@ -328,7 +334,18 @@ class ChatCompletionsRouterTests(unittest.IsolatedAsyncioTestCase):
                     self.assertEqual(str(error.exception), message(reason, spoken=True))
                     self.assertEqual(
                         failure_response(error.exception),
-                        {"reason": reason, "http_status": 429, "retry_after_s": 3},
+                        {
+                            "reason": reason,
+                            "http_status": 429,
+                            "retry_after_s": 3,
+                            "body": {
+                                "error": {
+                                    "message": "Upstream quota exhausted",
+                                    "request_id": "fixture-42",
+                                    "api_key": "[REDACTED]",
+                                }
+                            },
+                        },
                     )
                     self.assertNotIn(UTTERANCE, repr(error.exception.__cause__))
 

@@ -164,7 +164,7 @@ class InstallationTests(unittest.TestCase):
     ) -> None:
         """Given a v3 installation with an older service error and a new Kilo 429,
         When the database upgrades and the dashboard reads the turn,
-        Then it preserves the older record and shows bounded evidence for the new response.
+        Then it preserves the older record and shows the new response with credentials masked.
 
         Source: docs/engineering/storage.md#conversation-and-diagnostics
         """
@@ -195,10 +195,10 @@ class InstallationTests(unittest.TestCase):
                         headers={"Retry-After": "17"},
                         json={
                             "error": {
-                                "message": "Provider returned error",
+                                "message": "Upstream rate limit; check provider request fixture-123",
                                 "code": 429,
                                 "metadata": {
-                                    "raw": "private fixture response",
+                                    "raw": "Bearer synthetic-key: upstream temporarily unavailable",
                                     "limit_source": "upstream_provider_shared_pool",
                                 },
                             }
@@ -241,9 +241,10 @@ class InstallationTests(unittest.TestCase):
                     "body": {
                         "error": {
                             "code": 429,
-                            "message": "Provider returned error",
+                            "message": "Upstream rate limit; check provider request fixture-123",
                             "metadata": {
-                                "limit_source": "upstream_provider_shared_pool"
+                                "raw": "Bearer [REDACTED]: upstream temporarily unavailable",
+                                "limit_source": "upstream_provider_shared_pool",
                             },
                         }
                     },
@@ -251,7 +252,6 @@ class InstallationTests(unittest.TestCase):
             },
         )
         for private in (
-            "private fixture response",
             "Private fixture prompt",
             "synthetic-key",
         ):

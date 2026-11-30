@@ -33,7 +33,12 @@ from xupon.conversation.routing.recovery import (
     recovery_request,
 )
 from xupon.conversation.tools import ToolCall
-from xupon.storage.provider_details import ProviderFailure, ProviderResponse
+from xupon.storage.provider_details import (
+    ProviderFailure,
+    ProviderResponse,
+    read_error_response,
+    response_body,
+)
 from xupon.storage.spans import provider_attempt
 
 # Allow room for reasoning tokens and multi-request decisions in the same response.
@@ -107,7 +112,7 @@ class ChatCompletionsIntentRouter:
         )
 
     def _unavailable(self, kind: str, **details: Unpack[ProviderResponse]) -> NoReturn:
-        """Expose a localized error and retain only stable reason and numeric evidence."""
+        """Expose a localized error while retaining provider diagnostics separately."""
         reason = f"{self._provider}.{kind}"
         details["reason"] = reason
         raise RouterUnavailable(message(reason, spoken=True)) from ProviderFailure(
@@ -137,25 +142,25 @@ class ChatCompletionsIntentRouter:
             ],
         }
 
-    def _http_error(self, response: httpx.Response) -> NoReturn:
-        """Classify an unsuccessful status without accessing the remote error body."""
+    async def _http_error(self, response: httpx.Response) -> NoReturn:
+        """Classify an unsuccessful status and retain the provider error body."""
         kind = ERROR_KINDS.get(response.status_code, "unavailable")
-        details: ProviderResponse = {"http_status": response.status_code}
+        details = await read_error_response(response)
         retry_after = response.headers.get("Retry-After", "").strip()
         if re.fullmatch(r"[0-9]{1,6}", retry_after):
             details["retry_after_s"] = int(retry_after)
         self._unavailable(kind, **details)
 
-    def _completion_error(self, error: object) -> NoReturn:
-        """Recognize provider errors inside an HTTP 200 without exposing their messages."""
+    def _completion_error(
+        self, response: httpx.Response, raw: bytes, error: object
+    ) -> NoReturn:
+        """Keep provider errors sent within an HTTP 200 completion."""
+        details = response_body(response, raw)
         code: object = error.get("code") if isinstance(error, dict) else None
         if type(code) is int and 400 <= code <= 599:
-            self._unavailable(
-                ERROR_KINDS.get(code, "unavailable"),
-                http_status=200,
-                provider_code=code,
-            )
-        self._unavailable("unavailable", http_status=200)
+            details["provider_code"] = code
+            self._unavailable(ERROR_KINDS.get(code, "unavailable"), **details)
+        self._unavailable("unavailable", **details)
 
     async def _complete(
         self, payload: dict[str, object], finish_reason: str, usage: _Usage
@@ -172,8 +177,9 @@ class ChatCompletionsIntentRouter:
                 ) as response,
             ):
                 if response.status_code != 200:
-                    self._http_error(response)
-                data: object = json.loads(await response.aread())
+                    await self._http_error(response)
+                raw = await response.aread()
+                data: object = json.loads(raw)
         except (TimeoutError, httpx.TimeoutException):
             self._unavailable("timeout")
         except httpx.HTTPError:
@@ -183,13 +189,13 @@ class ChatCompletionsIntentRouter:
         if not isinstance(data, dict):
             raise RoutingError("Invalid intent provider response")
         if error := data.get("error"):
-            self._completion_error(error)
+            self._completion_error(response, raw, error)
         choices = data.get("choices")
         if not isinstance(choices, list) or len(choices) != 1:
             raise RoutingError("Expected one routing candidate")
         choice = choices[0]
         if isinstance(choice, dict) and (error := choice.get("error")):
-            self._completion_error(error)
+            self._completion_error(response, raw, error)
         if (
             not isinstance(choice, dict)
             or choice.get("finish_reason") != finish_reason

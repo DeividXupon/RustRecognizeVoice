@@ -305,6 +305,45 @@ class KiloIntentTests(unittest.IsolatedAsyncioTestCase):
                 with self.subTest(outcome=outcome), self.assertRaises(RoutingError):
                     await router.select(step, tools)
 
+    async def test_incomplete_candidate_keeps_local_validation_details(self) -> None:
+        """Given an HTTP 200 response containing a truncated Kilo completion,
+        When intent classification rejects the candidate,
+        Then diagnostics preserve the local error and both finish reasons.
+
+        Source: docs/engineering/storage.md#conversation-and-diagnostics
+        """
+        router = KiloIntentRouter(
+            KIMI,
+            "pt-BR",
+            httpx.MockTransport(
+                lambda _: completion("length", content="fixture private output")
+            ),
+        )
+        self.addAsyncCleanup(router.aclose)
+        with (
+            patch.dict("os.environ", {"KILO_API_KEY": "fixture"}, clear=True),
+            patch("xupon.storage.telemetry.active", return_value=object()),
+            patch("xupon.storage.telemetry.record_provider") as recorded,
+            self.assertRaises(RoutingError),
+        ):
+            await router.classify("Hello", [])
+        self.assertEqual(
+            recorded.call_args.kwargs["diagnostics"],
+            {
+                "operation": "classify",
+                "local_error": "Incomplete Kilo routing candidate",
+                "response": {
+                    "http_status": 200,
+                    "validation": {
+                        "expected_candidate_count": 1,
+                        "candidate_count": 1,
+                        "expected_finish_reason": "stop",
+                        "finish_reason": "length",
+                    },
+                },
+            },
+        )
+
     async def test_kimi_auth_error_hides_gateway_response(self) -> None:
         """Given a configured Kilo intent provider,
         When the gateway rejects its credential,

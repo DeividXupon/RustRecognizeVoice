@@ -1,6 +1,5 @@
 """Shared Kilo Gateway endpoint, credentials and status messages."""
 
-import json
 import os
 import re
 
@@ -8,11 +7,14 @@ import httpx
 
 from xupon.bootstrap.regional import message
 from xupon.storage import configuration
-from xupon.storage.provider_details import ProviderFailure, ProviderResponse
+from xupon.storage.provider_details import (
+    ProviderFailure,
+    ProviderResponse,
+    read_error_response,
+)
 
 URL = "https://ai-gateway.kilo.ai/api/v1/chat/completions"
 FREE_QUOTA_MESSAGE = "Rate limit exceeded for free models. Please try again later."
-ERROR_BODY_BYTES = 8192
 TOKEN_FIELDS = ("prompt_tokens", "completion_tokens", "total_tokens")
 
 
@@ -50,32 +52,16 @@ def http_error_key(status: int, error: object = None) -> str:
 
 
 def error_diagnostic(
-    http_status: int, error: object = None, *, retry_after: str = ""
+    details: ProviderResponse, error: object = None, *, retry_after: str = ""
 ) -> ProviderFailure:
-    """Project an HTTP or stream failure onto safe diagnostic fields."""
+    """Classify a Kilo failure while retaining the captured error body."""
+    http_status = details["http_status"]
     raw_code: object = error.get("code") if isinstance(error, dict) else None
     code = raw_code if type(raw_code) is int and 100 <= raw_code <= 599 else None
     status = code if http_status == 200 and code is not None else http_status
-    details: ProviderResponse = {
-        "reason": http_error_key(status, error),
-        "http_status": http_status,
-    }
+    details["reason"] = http_error_key(status, error)
     if code is not None:
         details["provider_code"] = code
-    if isinstance(error, dict):
-        selected: dict[str, object] = {}
-        if code is not None:
-            selected["code"] = code
-        raw_message: object = error.get("message")
-        if raw_message in (FREE_QUOTA_MESSAGE, "Provider returned error"):
-            selected["message"] = raw_message
-        metadata = error.get("metadata")
-        if isinstance(metadata, dict):
-            source: object = metadata.get("limit_source")
-            if source in ("upstream_provider_shared_pool", "upstream_provider_account"):
-                selected["metadata"] = {"limit_source": source}
-        if selected:
-            details["body"] = {"error": selected}
     retry_after = retry_after.strip()
     if len(retry_after) <= 6 and retry_after.isascii() and retry_after.isdigit():
         details["retry_after_s"] = int(retry_after)
@@ -109,20 +95,11 @@ def completion_diagnostic(
 
 
 async def response_failure(response: httpx.Response) -> ProviderFailure:
-    """Read a bounded error envelope and retain only the selected numeric evidence."""
-    error: object = None
-    body = bytearray()
-    try:
-        async for chunk in response.aiter_bytes(chunk_size=ERROR_BODY_BYTES):
-            if len(body) + len(chunk) > ERROR_BODY_BYTES:
-                break
-            body.extend(chunk)
-        else:
-            data: object = json.loads(body)
-            if isinstance(data, dict):
-                error = data.get("error")
-    except (ValueError, RecursionError, httpx.HTTPError):
-        pass
+    """Keep the error response and classify its gateway envelope if present."""
+    details = await read_error_response(response)
+    body = details.get("body")
     return error_diagnostic(
-        response.status_code, error, retry_after=response.headers.get("Retry-After", "")
+        details,
+        body.get("error") if isinstance(body, dict) else None,
+        retry_after=response.headers.get("Retry-After", ""),
     )
