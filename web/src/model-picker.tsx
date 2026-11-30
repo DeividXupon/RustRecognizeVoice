@@ -1,8 +1,9 @@
-import { useEffect, useId, useRef, useState, type KeyboardEvent } from 'react'
+import { useContext, useEffect, useId, useRef, useState, type KeyboardEvent } from 'react'
 import * as Popover from '@radix-ui/react-popover'
 import { Check, ChevronDown, Search } from 'lucide-react'
 import { message, type Labels } from './api'
 import { modelBrand, ProviderIcon } from './provider-icon'
+import { PickerContainer } from './ui/picker-container'
 import { Button } from './ui/button'
 import { Input } from './ui/input'
 
@@ -22,7 +23,8 @@ async function readCatalog<T>(filters: Record<string, string>, signal: AbortSign
 }
 
 function ModelFacts({ model, number, t }: { model: Model; number: Intl.NumberFormat; t: Labels }) {
-  const context = model.context_tokens
+  const inDialog = useContext(PickerContainer)
+  const context = inDialog ? undefined : model.context_tokens
   return <span className="model-facts">
     {context && <span title={t.modelCatalogContext.replace('{count}', context.toLocaleString(number.resolvedOptions().locale))}>
       {t.modelCatalogContext.replace('{count}', context >= 1_000_000 && context < 1_050_000 ? '+1M' : number.format(context))}
@@ -37,6 +39,7 @@ export function ModelPicker({ id, provider, capability, credentialsConfigured, l
   value: string; excluded?: string; disabled: boolean; onChange: (model: string) => void; t: Labels
   onAvailability?: (id: string, free: boolean) => void
 }) {
+  const container = useContext(PickerContainer)
   const [catalog, setCatalog] = useState<{ models: Model[]; state: 'loading' | 'ready' | 'error' }>({ models: [], state: 'loading' })
   const [retry, setRetry] = useState(0)
   const [open, setOpen] = useState(false)
@@ -136,7 +139,7 @@ export function ModelPicker({ id, provider, capability, credentialsConfigured, l
         </div>
       </Popover.Anchor>
       {current && <ModelFacts model={current} number={number} t={t} />}
-      <Popover.Portal>
+      <Popover.Portal container={container}>
         <Popover.Content className="dashboard-picker-surface model-picker-menu" align="start" sideOffset={6} collisionPadding={12} aria-label={t.modelCatalogSelect}>
           <div className="model-picker-search">
             <Search size={16} aria-hidden="true" />

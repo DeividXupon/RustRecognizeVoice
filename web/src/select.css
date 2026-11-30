@@ -1,16 +1,26 @@
+.dashboard-control {
+  width: 100%;
+  min-width: 0;
+  height: 2.25rem;
+  padding-inline: .75rem;
+  border: 1px solid var(--input);
+  border-radius: .45rem;
+  background-color: var(--muted);
+  color: var(--foreground);
+  font: inherit;
+  font-size: .875rem;
+}
+.dashboard-control:focus-visible {
+  border-color: var(--ring);
+  outline: 2px solid var(--ring);
+  outline-offset: 1px;
+}
+.dashboard-control:disabled { opacity: .5; cursor: not-allowed; }
 .dashboard-select-trigger {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: .65rem;
-  width: 100%;
-  min-width: 0;
-  height: 2.25rem;
-  padding: 0 .7rem;
-  border: 1px solid var(--input);
-  border-radius: .45rem;
-  background: var(--card);
-  color: var(--foreground);
   text-align: left;
   cursor: pointer;
 }
@@ -39,8 +49,6 @@
 .dark .provider-icon-mono { filter: invert(1); }
 
 .dashboard-select-trigger > svg { flex: none; color: var(--muted-foreground); }
-.dashboard-select-trigger:disabled { opacity: .5; cursor: default; }
-.dashboard-select-trigger:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
 .dashboard-select-trigger > .picker-option-tag { margin-inline-start: auto; }
 
 .dashboard-picker-surface {
@@ -97,13 +105,19 @@
 .picker-option-tag[data-tone='cloud'] { background: var(--secondary); color: var(--primary); }
 .picker-option-tag[data-tone='remote'] { background: #cc872421; color: light-dark(#765014, #f2c477); }
 
-.model-picker-input {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  gap: .35rem;
+.model-picker-input { position: relative; }
+.model-picker-input input { padding-inline-end: 2.9rem; }
+.model-picker-input button {
+  position: absolute;
+  inset-block: 1px;
+  inset-inline-end: 1px;
+  width: 2.5rem;
+  height: auto;
+  border: 0;
+  box-shadow: none;
+  background: transparent;
 }
-
-.model-picker-input button { width: 2.65rem; height: 2.65rem; }
+.model-picker-input button:hover { background: var(--accent); }
 .model-picker-input button[data-state='open'] svg { transform: rotate(180deg); }
 
 .model-picker-value { position: relative; min-width: 0; }

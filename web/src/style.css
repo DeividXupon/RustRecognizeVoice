@@ -513,8 +513,7 @@ dialog::backdrop {
   font-size: 0.875rem;
   font-weight: 400;
 }
-.fields input,
-.fields .dashboard-select-trigger {
+.fields .dashboard-control {
   height: 2.65rem;
   font-size: 1rem;
 }
