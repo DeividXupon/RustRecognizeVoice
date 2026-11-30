@@ -9,6 +9,7 @@ export type Field =
   | 'speech_language'
   | 'stt'
   | 'llm'
+  | 'gemini_model'
   | 'kilo_model'
   | 'voice_id'
   | 'project_id'
@@ -31,6 +32,7 @@ export type Field =
   | 'conversation_extension_minutes'
 export type Settings = {
   values: Record<Field, string>
+  tts_provider?: string
   key_configured: boolean
   kilo_key_configured: boolean
   groq_key_configured: boolean
@@ -131,12 +133,15 @@ export type Provider = {
   usage?: Record<string, number> | null
   diagnostics?: {
     operation?: string
+    local_error?: string
     response?: {
       reason?: string
       http_status?: number
       provider_code?: number
       retry_after_s?: number
-      body?: Record<string, unknown>
+      body?: unknown
+      truncated?: boolean
+      validation?: Record<string, unknown>
     }
   } | null
 }

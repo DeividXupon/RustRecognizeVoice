@@ -10,9 +10,7 @@ RouterFactory = Callable[[str | None, ProviderSettings], IntentRouter]
 
 def gemini_router(project: str | None, settings: ProviderSettings) -> IntentRouter:
     """Construct the dedicated Vertex intent model with its own prompt context."""
-    from xupon.adapters.llm.gemini.answers import MODEL
-
-    if settings.llm == "gemini" and settings.router_model == MODEL:
+    if settings.llm == "gemini" and settings.router_model == settings.gemini_model:
         raise ValueError("The router model must differ from the reply model")
     from xupon.adapters.auth.google.credentials import get_google_auth
     from xupon.adapters.auth.google.project import resolve_project

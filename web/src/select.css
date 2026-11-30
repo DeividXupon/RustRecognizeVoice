@@ -1,0 +1,136 @@
+.dashboard-select-trigger {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .65rem;
+  width: 100%;
+  min-width: 0;
+  height: 2.25rem;
+  padding: 0 .7rem;
+  border: 1px solid var(--input);
+  border-radius: .45rem;
+  background: var(--card);
+  color: var(--foreground);
+  text-align: left;
+  cursor: pointer;
+}
+
+.dashboard-select-trigger > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.dashboard-option-label,
+.model-option-label {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  gap: .5rem;
+}
+
+.dashboard-option-label > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.provider-icon { flex: none; width: 1rem; height: 1rem; }
+.dark .provider-icon-mono { filter: invert(1); }
+
+.dashboard-select-trigger > svg { flex: none; color: var(--muted-foreground); }
+.dashboard-select-trigger:disabled { opacity: .5; cursor: default; }
+.dashboard-select-trigger:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
+
+.dashboard-picker-surface {
+  z-index: 50;
+  min-width: var(--radix-select-trigger-width, auto);
+  max-width: calc(100vw - 1.5rem);
+  border: 1px solid var(--border);
+  border-radius: .65rem;
+  background: var(--popover);
+  color: var(--popover-foreground);
+  box-shadow: 0 12px 32px #0002, 0 2px 6px #0001;
+  font-size: .875rem;
+}
+
+.dashboard-select-options {
+  max-height: min(19rem, var(--radix-select-content-available-height));
+  padding: .25rem;
+  overflow: auto;
+}
+
+.dashboard-picker-option {
+  display: flex;
+  align-items: center;
+  gap: .75rem;
+  width: 100%;
+  min-width: 0;
+  padding: .45rem .55rem;
+  border-radius: .4rem;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+  outline: none;
+}
+
+.dashboard-picker-option:hover,
+.dashboard-picker-option:focus-visible,
+.dashboard-picker-option[data-highlighted] { background: var(--accent); color: var(--accent-foreground); }
+.picker-option-check { margin-left: auto; width: 1rem; flex: none; color: var(--primary); }
+.picker-option-detail { margin-left: auto; color: var(--muted-foreground); font-size: .75rem; white-space: nowrap; }
+.picker-option-detail + .picker-option-check { margin-left: 0; }
+
+.model-picker-input {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: .35rem;
+}
+
+.model-picker-input button { width: 2.65rem; height: 2.65rem; }
+.model-picker-input button[data-state='open'] svg { transform: rotate(180deg); }
+
+.model-picker-value { position: relative; min-width: 0; }
+.model-picker-value > .provider-icon {
+  position: absolute;
+  inset-inline-start: .75rem;
+  top: 50%;
+  transform: translateY(-50%);
+  pointer-events: none;
+}
+.model-picker-value.has-provider-icon > input { padding-inline-start: 2.25rem; }
+
+.model-picker-menu {
+  display: flex;
+  flex-direction: column;
+  width: min(max(27rem, var(--radix-popover-trigger-width)), var(--radix-popover-content-available-width));
+  max-height: min(23rem, var(--radix-popover-content-available-height));
+  padding: .4rem;
+}
+
+.model-picker-search {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: .45rem;
+  padding: .2rem .35rem .5rem;
+  color: var(--muted-foreground);
+}
+
+.model-picker-search input { color: var(--foreground); }
+.model-picker-options { min-height: 0; overflow: auto; overscroll-behavior: contain; }
+.model-picker-message { display: grid; gap: .5rem; justify-items: start; padding: .55rem; color: var(--muted-foreground); }
+.model-option { display: grid; grid-template-columns: minmax(0, 1fr) fit-content(57%) 1rem; }
+.model-option .model-facts { justify-content: flex-end; }
+.model-option-name { display: grid; min-width: 0; overflow-wrap: anywhere; }
+.model-option-name strong { font-weight: 600; }
+.model-option-name small { font-size: .72rem; color: var(--muted-foreground); }
+.model-facts { display: flex; flex-wrap: wrap; gap: .25rem; align-items: center; }
+.model-facts span { padding: .1rem .35rem; border-radius: .35rem; color: var(--muted-foreground); background: var(--muted); font-size: .7rem; white-space: nowrap; }
+.model-facts .model-free { color: var(--primary); background: var(--secondary); font-weight: 600; }
+
+@media (max-width: 520px) {
+  .model-option { grid-template-columns: minmax(0, 1fr) 1rem; gap: .25rem .65rem; }
+  .model-option .model-facts { grid-column: 1; grid-row: 2; justify-content: flex-start; }
+  .model-option .picker-option-check { grid-column: 2; grid-row: 1; }
+}

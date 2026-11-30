@@ -4,6 +4,7 @@ import { OrgChart } from 'd3-org-chart'
 import { duration, label, type Labels } from './api'
 import { Status, TimeValue } from './observe'
 import { Button } from './ui/button'
+import { SelectField } from './ui/select'
 import { phaseTone, type FlowStep, type Phase } from './turn-trace'
 
 type ChartNode = { id: Phase; parentId: Phase | null; title: string; subtitle: string }
@@ -114,12 +115,10 @@ export default function TurnFlow({ steps, t }: { steps: FlowStep[]; t: Labels })
       <div className="turn-flow-canvas" id={id} ref={canvas} onKeyDownCapture={selectWithKeyboard} />
       <label className="flow-stage-picker">
         {t.providerOperation}
-        <select value={step.id} onChange={event => {
-          const target = steps.find(item => item.id === event.target.value)
+        <SelectField label={t.providerOperation} value={step.id} onChange={value => {
+          const target = steps.find(item => item.id === value)
           if (target) setSelection(target.id)
-        }}>
-          {steps.map(item => <option key={item.id} value={item.id}>{t.flowPhases[item.id]}</option>)}
-        </select>
+        }} options={steps.map(item => ({ value: item.id, label: t.flowPhases[item.id] }))} />
       </label>
       <div className="turn-flow-detail" aria-live="polite">
         <div className="turn-flow-detail-title">

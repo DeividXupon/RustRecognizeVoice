@@ -6,6 +6,8 @@ from typing import TYPE_CHECKING
 
 from xupon.conversation.tools import Calendar, Forecast, Research
 from xupon.storage.configuration import (
+    DEFAULT_GEMINI_MODEL,
+    DEFAULT_GEMINI_ROUTER_MODEL,
     DEFAULT_GROQ_ROUTER_MODEL,
     DEFAULT_KILO_MODEL,
     DEFAULT_KILO_ROUTER_MODEL,
@@ -44,12 +46,13 @@ class ProviderSettings:
     llm: str = "gemini"
     tts: str = "elevenlabs"
     router: str = "gemini"
-    router_model: str = "gemini-3.5-flash-lite"
+    router_model: str = DEFAULT_GEMINI_ROUTER_MODEL
     speaker_identification: str = "elevenlabs"
     kilo_model: str = DEFAULT_KILO_MODEL
     kilo_router_model: str = DEFAULT_KILO_ROUTER_MODEL
     groq_router_model: str = DEFAULT_GROQ_ROUTER_MODEL
     openrouter_router_model: str = DEFAULT_OPENROUTER_ROUTER_MODEL
+    gemini_model: str = DEFAULT_GEMINI_MODEL
 
     @classmethod
     def load(
@@ -107,6 +110,7 @@ class ProviderSettings:
                 defaults.openrouter_router_model,
                 "OpenRouter",
             ),
+            read_model("gemini_model", defaults.gemini_model, "Gemini"),
         )
 
 

@@ -1,32 +1,21 @@
 """Discover OpenRouter intent models without an account or inference calls."""
 
-import re
-
 import httpx
+
+from xupon.adapters.intent_routing._chat_completions.catalog import (
+    ModelSuggestion,
+    parameters,
+    suggestion,
+    supports_text,
+    valid_id,
+)
 
 URL = "https://openrouter.ai/api/v1/models"
 SCHEMA = {"max_tokens", "response_format", "structured_outputs"}
 TOOLS = {"max_tokens", "tools", "tool_choice"}
 
 
-def valid_id(value: str) -> bool:
-    """Accept the model IDs supported by installation settings as literal path segments."""
-    return len(value) <= 128 and bool(
-        re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.-]*/[A-Za-z0-9][A-Za-z0-9_.:-]*", value)
-    )
-
-
-def _parameters(item: dict[str, object]) -> set[str]:
-    """Read only names from the provider's supported-parameter array."""
-    value = item.get("supported_parameters")
-    return (
-        {field for field in value if isinstance(field, str)}
-        if isinstance(value, list)
-        else set()
-    )
-
-
-def models() -> list[dict[str, str]]:
+def models() -> list[ModelSuggestion]:
     """List text models advertising the parameters for classification and selection."""
     required = SCHEMA | TOOLS
     response = httpx.get(
@@ -42,29 +31,25 @@ def models() -> list[dict[str, str]]:
         data := payload.get("data"), list
     ):
         raise ValueError("Invalid OpenRouter model catalog")
-    candidates: dict[str, str] = {}
+    candidates: dict[str, ModelSuggestion] = {}
     for item in data:
         if not isinstance(item, dict) or not isinstance(
             model_id := item.get("id"), str
         ):
             continue
-        architecture = item.get("architecture")
         if (
             valid_id(model_id)
-            and required <= _parameters(item)
-            and isinstance(architecture, dict)
-            and all(
-                isinstance(modalities := architecture.get(field), list)
-                and "text" in modalities
-                for field in ("input_modalities", "output_modalities")
-            )
+            and required <= parameters(item)
+            and supports_text(item.get("architecture"))
         ):
-            name = item.get("name")
-            candidates[model_id] = (
-                name[:160] if isinstance(name, str) and name.strip() else model_id
+            candidates[model_id] = suggestion(
+                model_id,
+                item.get("name"),
+                item.get("context_length"),
+                free=model_id.endswith(":free"),
             )
     ordered = sorted(candidates, key=lambda model: (not model.endswith(":free"), model))
-    return [{"id": model, "name": candidates[model]} for model in ordered]
+    return [candidates[model] for model in ordered]
 
 
 def compatible(model: str) -> bool:
@@ -83,11 +68,11 @@ def compatible(model: str) -> bool:
     schema = tool_call = False
     for endpoint in endpoints:
         if isinstance(endpoint, dict):
-            parameters = _parameters(endpoint)
+            supported = parameters(endpoint)
             choices = endpoint.get("supports_tool_choice")
-            schema |= SCHEMA <= parameters
+            schema |= SCHEMA <= supported
             tool_call |= (
-                TOOLS <= parameters
+                TOOLS <= supported
                 and isinstance(choices, dict)
                 and choices.get("required") is True
             )

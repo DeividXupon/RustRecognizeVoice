@@ -75,6 +75,16 @@ def activity(database: Database, filters: Mapping[str, str]) -> dict[str, object
                 raise ValueError("Invalid activity filter")
             where.append(f"{key}=? COLLATE NOCASE")
             parameters.append(value)
+    hide_generic_logs = filters.get("hide_generic_logs", "0")
+    if hide_generic_logs not in ("0", "1"):
+        raise ValueError("Invalid generic log filter")
+    if hide_generic_logs == "1":
+        where.append(
+            """NOT (kind='log' AND (
+                (status='warning' AND detail IN ('worker_stderr','audio_host_stderr','worker_notice'))
+                OR (status='info' AND detail IN ('worker_started','worker_ready','worker_stopped'))
+            ))"""
+        )
     if cursor := filters.get("cursor"):
         where.append("(at,kind,id)<(?,?,?)")
         parameters.extend(_cursor(cursor))

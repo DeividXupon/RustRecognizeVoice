@@ -9,10 +9,12 @@ import httpx
 from xupon.adapters.auth.google.credentials import CloudAuthError
 from xupon.bootstrap.regional import message
 from xupon.conversation.routing.contracts import RouterUnavailable, RoutingError
+from xupon.storage.provider_details import ProviderFailure, response_body
 
 
 class TokenSource(Protocol):
     """Supply credentials to the intent client independently of the text writer."""
+
     async def token(self) -> str:
         """Return a usable bearer token asynchronously."""
         ...
@@ -20,13 +22,21 @@ class TokenSource(Protocol):
 
 class VertexClient:
     """Run bounded non-streaming Vertex calls for classification and tool selection."""
-    def __init__(self, project: str, model: str, auth: TokenSource,
-                 transport: httpx.AsyncBaseTransport | None = None) -> None:
+
+    def __init__(
+        self,
+        project: str,
+        model: str,
+        auth: TokenSource,
+        transport: httpx.AsyncBaseTransport | None = None,
+    ) -> None:
         """Bind project, model, credentials and optional transport for the router alone."""
         if not re.fullmatch(r"[a-zA-Z0-9][a-zA-Z0-9._-]*", model):
             raise ValueError("Invalid Gemini router model ID")
-        self.url = (f"https://aiplatform.googleapis.com/v1/projects/{project}/locations/global/"
-                    f"publishers/google/models/{model}:generateContent")
+        self.url = (
+            f"https://aiplatform.googleapis.com/v1/projects/{project}/locations/global/"
+            f"publishers/google/models/{model}:generateContent"
+        )
         self.model = model
         self.project = project
         self.auth = auth
@@ -54,13 +64,27 @@ class VertexClient:
             async with asyncio.timeout(25):
                 http = self._http()
                 token = await self.auth.token()
-                response = await http.post(self.url, json=payload, headers={
-                    "Authorization": "Bearer " + token, "X-Goog-User-Project": self.project,
-                })
+                response = await http.post(
+                    self.url,
+                    json=payload,
+                    headers={
+                        "Authorization": "Bearer " + token,
+                        "X-Goog-User-Project": self.project,
+                    },
+                )
                 if response.status_code != 200:
-                    key = {400: "gemini.config", 401: "gemini.auth_expired", 403: "gemini.permission",
-                           404: "gemini.unknown_model", 429: "gemini.quota"}.get(response.status_code, "gemini.unavailable")
-                    raise RouterUnavailable(message(key, spoken=True, model=self.model))
+                    key = {
+                        400: "gemini.config",
+                        401: "gemini.auth_expired",
+                        403: "gemini.permission",
+                        404: "gemini.unknown_model",
+                        429: "gemini.quota",
+                    }.get(response.status_code, "gemini.unavailable")
+                    details = response_body(response, response.content)
+                    details["reason"] = key
+                    raise RouterUnavailable(
+                        message(key, spoken=True, model=self.model)
+                    ) from ProviderFailure(details)
                 data: object = response.json()
         except CloudAuthError:
             raise RouterUnavailable(message("gemini.login", spoken=True)) from None
@@ -70,16 +94,28 @@ class VertexClient:
             raise RouterUnavailable(message("gemini.connection", spoken=True)) from None
         except ValueError:
             raise RoutingError("Invalid routing service response") from None
-        if not isinstance(data, dict) or data.get("error"):
+        if not isinstance(data, dict):
             raise RoutingError("Invalid routing service response")
+        if data.get("error"):
+            details = response_body(response, response.content)
+            details["reason"] = "gemini.unavailable"
+            raise RoutingError("Invalid routing service response") from ProviderFailure(
+                details
+            )
         candidates = data.get("candidates")
-        if not isinstance(candidates, list) or len(candidates) != 1 or not isinstance(candidates[0], dict):
+        if (
+            not isinstance(candidates, list)
+            or len(candidates) != 1
+            or not isinstance(candidates[0], dict)
+        ):
             raise RoutingError("Expected one complete routing candidate")
         candidate = candidates[0]
         content = candidate.get("content")
         if candidate.get("finishReason") != "STOP" or not isinstance(content, dict):
             raise RoutingError("Incomplete routing candidate")
         parts = content.get("parts")
-        if not isinstance(parts, list) or not all(isinstance(part, dict) for part in parts):
+        if not isinstance(parts, list) or not all(
+            isinstance(part, dict) for part in parts
+        ):
             raise RoutingError("Invalid routing candidate content")
         return [part for part in parts if not part.get("thought")]

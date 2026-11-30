@@ -1,3 +1,4 @@
 [suites]
+"tests/backend/storage/test_dashboard_activity.py" = "backend/xupon/features/dashboard/activity.py"
 "tests/backend/storage/test_installation.py" = "backend/xupon/storage"
 "tests/backend/storage/test_sessions.py" = "backend/xupon/storage/session_history.py"

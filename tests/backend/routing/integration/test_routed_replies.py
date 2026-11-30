@@ -13,7 +13,7 @@ from xupon.adapters.intent_routing.gemini.client import VertexClient
 from xupon.adapters.intent_routing.gemini.router import GeminiIntentRouter
 from xupon.adapters.llm.gemini.text import GeminiTextWriter
 from xupon.bootstrap.providers import ProviderSettings, Providers, ReplyOptions
-from xupon.bootstrap.routed_replies import WriterBinding, routed_replies
+from xupon.bootstrap.routed_replies import WriterBinding, gemini_writer, routed_replies
 from xupon.conversation.ports import AnswerError
 from xupon.conversation.routing.batch import BatchRoutedAnswers
 from xupon.conversation.routing.catalogue import ROUTE_DESCRIPTIONS, tools_for
@@ -104,6 +104,21 @@ class Fixture:
 
 
 class RoutedReplyTests(unittest.IsolatedAsyncioTestCase):
+    async def test_gemini_writer_uses_configured_streaming_model(self) -> None:
+        """Given a selected Gemini reply model,
+        When the production writer is composed,
+        Then it streams text through the selected Vertex model.
+
+        Source: docs/guides/providers.md#choose-an-intent-or-reply-model
+        """
+        settings = ProviderSettings(gemini_model="gemini-3.5-flash")
+        options = ReplyOptions("test-project", False, None, None, None, None, settings)
+        with patch("xupon.adapters.llm.gemini.text.get_google_auth"):
+            writer = gemini_writer(options).writer
+        self.assertIsInstance(writer, GeminiTextWriter)
+        self.assertIn("/gemini-3.5-flash:streamGenerateContent", writer.url)
+        await writer.aclose()
+
     async def test_web_followup_prepares_a_query_with_the_session_summary(self) -> None:
         """Given a public topic from an unidentified conversation outside the recent window,
         When a follow-up retries with the topic summary,

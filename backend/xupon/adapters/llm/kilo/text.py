@@ -20,7 +20,11 @@ from xupon.bootstrap.regional import message, regional
 from xupon.conversation.ports import AnswerError, HistoryItem
 from xupon.conversation.routing.writing import writing_context
 from xupon.storage import configuration
-from xupon.storage.provider_details import ProviderDetails, ProviderFailure
+from xupon.storage.provider_details import (
+    ProviderDetails,
+    ProviderFailure,
+    response_body,
+)
 from xupon.storage.spans import provider_attempt
 from xupon.voice_interaction.speech_output.reactions import REACTION_INSTRUCTION
 
@@ -130,7 +134,9 @@ class KiloTextWriter:
                             if not isinstance(data, dict):
                                 raise AnswerError(invalid)
                             if error := data.get("error"):
-                                failure = error_diagnostic(response.status_code, error)
+                                failure = error_diagnostic(
+                                    response_body(response, event.encode()), error
+                                )
                                 raise AnswerError(
                                     message(failure.response["reason"])
                                 ) from failure

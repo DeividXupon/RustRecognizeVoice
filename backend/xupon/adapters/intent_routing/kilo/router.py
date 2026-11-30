@@ -2,6 +2,7 @@
 
 import asyncio
 import json
+import re
 from collections.abc import Sequence
 
 import httpx
@@ -36,7 +37,11 @@ from xupon.conversation.routing.recovery import (
     recovery_request,
 )
 from xupon.conversation.tools import ToolCall
-from xupon.storage.provider_details import ProviderFailure
+from xupon.storage.provider_details import (
+    ProviderDetails,
+    ProviderFailure,
+    response_body,
+)
 from xupon.storage.spans import provider_attempt
 
 
@@ -73,9 +78,12 @@ class KiloIntentRouter:
         }
 
     async def _complete(
-        self, payload: dict[str, object], finish_reason: str
+        self,
+        payload: dict[str, object],
+        finish_reason: str,
+        diagnostics: ProviderDetails,
     ) -> tuple[dict[str, object], dict[str, int]]:
-        """Require one complete candidate and sanitize errors from the gateway."""
+        """Require one complete candidate and record gateway failure evidence."""
         if self.client.is_closed:
             raise RoutingError("Intent router is closed")
         try:
@@ -93,6 +101,7 @@ class KiloIntentRouter:
                     raise RouterUnavailable(
                         message(failure.response["reason"], spoken=True)
                     ) from failure
+                diagnostics["response"] = {"http_status": 200}
                 data: object = response.json()
         except (TimeoutError, httpx.TimeoutException):
             raise RouterUnavailable(
@@ -102,19 +111,32 @@ class KiloIntentRouter:
             raise RouterUnavailable(
                 message("kilo.unavailable", spoken=True)
             ) from ProviderFailure({"reason": "kilo.unavailable"})
-        except ValueError:
+        except (ValueError, RecursionError):
             raise RoutingError("Invalid Kilo routing response") from None
         if not isinstance(data, dict):
             raise RoutingError("Invalid Kilo routing response")
         if error := data.get("error"):
-            failure = error_diagnostic(response.status_code, error)
+            failure = error_diagnostic(response_body(response, response.content), error)
             raise RouterUnavailable(
                 message(failure.response["reason"], spoken=True)
             ) from failure
         choices = data.get("choices")
+        validation: dict[str, object] = {"expected_candidate_count": 1}
+        diagnostics["response"]["validation"] = validation
+        if isinstance(choices, list):
+            validation["candidate_count"] = len(choices)
         if not isinstance(choices, list) or len(choices) != 1:
             raise RoutingError("Expected one Kilo routing candidate")
         choice = choices[0]
+        if isinstance(choice, dict) and (error := choice.get("error")):
+            failure = error_diagnostic(response_body(response, response.content), error)
+            raise RouterUnavailable(
+                message(failure.response["reason"], spoken=True)
+            ) from failure
+        actual = choice.get("finish_reason") if isinstance(choice, dict) else None
+        validation["expected_finish_reason"] = finish_reason
+        if isinstance(actual, str) and re.fullmatch(r"[a-zA-Z0-9_.-]{1,64}", actual):
+            validation["finish_reason"] = actual
         if (
             not isinstance(choice, dict)
             or choice.get("finish_reason") != finish_reason
@@ -130,6 +152,7 @@ class KiloIntentRouter:
         name: str,
         text: str,
         context: RouteContext,
+        diagnostics: ProviderDetails,
     ) -> tuple[str, dict[str, int]]:
         """Return one complete JSON message with no native function call."""
         payload = self._request(instruction, text, context)
@@ -137,7 +160,7 @@ class KiloIntentRouter:
             "type": "json_schema",
             "json_schema": {"name": name, "schema": schema},
         }
-        reply, usage = await self._complete(payload, "stop")
+        reply, usage = await self._complete(payload, "stop", diagnostics)
         encoded = reply.get("content")
         if reply.get("tool_calls") or not isinstance(encoded, str):
             raise RoutingError("Expected a structured route decision")
@@ -152,7 +175,7 @@ class KiloIntentRouter:
         ) as diagnostics:
             instruction, schema = classification_request(routes)
             encoded, usage = await self._structured(
-                instruction, schema, "route_decision", text, context
+                instruction, schema, "route_decision", text, context, diagnostics
             )
             steps = route_decision(encoded, schema, text, routes, context)
             diagnostics["response"] = completion_diagnostic(
@@ -171,7 +194,7 @@ class KiloIntentRouter:
         ) as diagnostics:
             instruction, schema = recovery_request(routes)
             encoded, usage = await self._structured(
-                instruction, schema, "transcript_recovery", text, context
+                instruction, schema, "transcript_recovery", text, context, diagnostics
             )
             recovery = read_recovery(encoded, text, routes, context)
             diagnostics["response"] = completion_diagnostic(
@@ -208,7 +231,7 @@ class KiloIntentRouter:
             # Auto is supported by Kimi's reasoning endpoints. Only one declared call can pass.
             payload["tool_choice"] = "auto"
             payload["parallel_tool_calls"] = False
-            reply, usage = await self._complete(payload, "tool_calls")
+            reply, usage = await self._complete(payload, "tool_calls", diagnostics)
             calls = reply.get("tool_calls")
             if not isinstance(calls, list) or len(calls) != 1:
                 raise RoutingError("The router must select exactly one leaf function")

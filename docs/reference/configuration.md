@@ -15,7 +15,8 @@ To set overrides, copy `.env.example` to `.env` at the installation root and ena
 | `XUPON_HOLIDAY_REGION` | empty | Optional holiday calendar. `BR` selects Brazilian national holidays. |
 | `XUPON_STT_PROVIDER` | `elevenlabs` | Speech recognition. Choose `google` or use `uncloseai` for [local Parakeet V3](../guides/providers.md#use-uncloseai-parakeet-v3-for-transcription). |
 | `XUPON_SPEAKER_IDENTIFICATION_PROVIDER` | `elevenlabs` | Speaker identity in both pipelines. Choose `sherpa_onnx` for [local CAM++ INT8 matching](../guides/providers.md#use-sherpa-onnx-for-local-speaker-identification), or `none` to skip identification. |
-| `XUPON_LLM_PROVIDER` | `gemini` | Reply writer. Gemini uses `gemini-3.1-flash-lite`. Select `kilo` to use Kilo Gateway. |
+| `XUPON_LLM_PROVIDER` | `gemini` | Reply writer. Select `kilo` to use Kilo Gateway. |
+| `XUPON_GEMINI_MODEL` | `gemini-3.1-flash-lite` | Gemini reply model. Choose a distinct `XUPON_ROUTER_MODEL` if Gemini also routes intent. |
 | `XUPON_KILO_MODEL`, `KILO_API_KEY` | `kilo-auto/free`, unset | Kilo model ID and optional API key. The key overrides the saved dashboard credential. |
 | `XUPON_ROUTER_PROVIDER`, `XUPON_ROUTER_MODEL` | `gemini`, `gemini-3.5-flash-lite` | Intent provider and the Vertex model used when Gemini is selected. Other providers are `kilo`, `groq` and `openrouter`. |
 | `XUPON_KILO_ROUTER_MODEL` | `baidu/ernie-5.5-flash-preview:free` | Kilo intent model. It needs structured output and function calling. |

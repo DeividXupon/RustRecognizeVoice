@@ -17,6 +17,7 @@ from xupon.bootstrap.regional import regional
 from xupon.conversation.ports import AnswerError
 from xupon.conversation.routing.batch import BatchRoutedAnswers
 from xupon.conversation.routing.replies import RoutedAnswers
+from xupon.storage.provider_details import failure_response
 
 
 class KiloWriterTests(unittest.IsolatedAsyncioTestCase):
@@ -187,6 +188,11 @@ class KiloWriterTests(unittest.IsolatedAsyncioTestCase):
                     AnswerError, "reported a rate limit"
                 ) as error:
                     await anext(writer.write("Question", ()))
+        diagnostics = failure_response(error.exception)
+        assert diagnostics is not None
+        self.assertEqual(
+            diagnostics["body"], {"error": {"message": "private provider body"}}
+        )
         self.assertNotIn("private provider body", str(error.exception))
         self.assertNotIn("200 requests", str(error.exception))
         self.assertEqual(requests, 1)
@@ -215,8 +221,11 @@ class KiloWriterTests(unittest.IsolatedAsyncioTestCase):
                     writer = KiloTextWriter(client=client)
                     with self.assertRaisesRegex(
                         AnswerError, "200 requests per hour per IP"
-                    ):
+                    ) as error:
                         await anext(writer.write("Question", ()))
+                    diagnostics = failure_response(error.exception)
+                    assert diagnostics is not None
+                    self.assertEqual(diagnostics["body"], body)
 
     async def test_closing_reply_releases_the_response(self) -> None:
         """Given a Kilo response that has started but is still open,
