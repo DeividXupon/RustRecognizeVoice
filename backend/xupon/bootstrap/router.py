@@ -10,7 +10,10 @@ RouterFactory = Callable[[str | None, ProviderSettings], IntentRouter]
 
 def gemini_router(project: str | None, settings: ProviderSettings) -> IntentRouter:
     """Construct the dedicated Vertex intent model with its own prompt context."""
-    if settings.llm == "gemini" and settings.router_model == settings.gemini_model:
+    if (
+        "gemini" in settings.chain("llm", settings.llm)
+        and settings.router_model == settings.gemini_model
+    ):
         raise ValueError("The router model must differ from the reply model")
     from xupon.adapters.auth.google.credentials import get_google_auth
     from xupon.adapters.auth.google.project import resolve_project
@@ -68,5 +71,19 @@ def build_router(
             "openrouter": openrouter_router,
         }
     )
+    names = config.chain("router", config.router)
+    if len(names) > 1:
+        from functools import partial
+        from xupon.conversation.routing.cascade import RouterCascade
+
+        return RouterCascade(
+            {
+                name: partial(
+                    selected(registry, name, "intent router"), project, config
+                )
+                for name in names
+            },
+            "routing",
+        )
     factory = selected(registry, config.router, "intent router")
     return factory(project, config)

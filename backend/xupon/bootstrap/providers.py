@@ -5,22 +5,14 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 from xupon.conversation.tools import Calendar, Forecast, Research
-from xupon.storage.configuration import (
-    DEFAULT_GEMINI_MODEL,
-    DEFAULT_GEMINI_ROUTER_MODEL,
-    DEFAULT_GROQ_ROUTER_MODEL,
-    DEFAULT_KILO_MODEL,
-    DEFAULT_KILO_ROUTER_MODEL,
-    DEFAULT_OPENROUTER_ROUTER_MODEL,
-)
-from xupon.storage.configuration import profile as stored_profile
+from xupon.bootstrap.voice_services import LocalVoiceService
+from xupon.bootstrap.provider_settings import ProviderSettings as ProviderSettings
 
 if TYPE_CHECKING:
     from xupon.adapters.tts.piper.voice import PiperVoice
     from xupon.features.people.identification import SpeakerRecognizer
     from xupon.features.people.workflow import PeopleWorkflow
 
-import json
 import os
 from collections.abc import Callable, Mapping
 from contextlib import ExitStack
@@ -37,82 +29,6 @@ from xupon.voice_interaction.speech_output.ports import (
     SpeechSynthesizer,
 )
 from xupon.voice_interaction.speech_output.waiting_audio import WaitingAudioBank
-
-
-@dataclass(frozen=True)
-class ProviderSettings:
-    """Provider names for each replaceable capability, resolved before opening a device."""
-
-    stt: str = "elevenlabs"
-    llm: str = "gemini"
-    tts: str = "elevenlabs"
-    router: str = "gemini"
-    router_model: str = DEFAULT_GEMINI_ROUTER_MODEL
-    speaker_identification: str = "elevenlabs"
-    kilo_model: str = DEFAULT_KILO_MODEL
-    kilo_router_model: str = DEFAULT_KILO_ROUTER_MODEL
-    groq_router_model: str = DEFAULT_GROQ_ROUTER_MODEL
-    openrouter_router_model: str = DEFAULT_OPENROUTER_ROUTER_MODEL
-    gemini_model: str = DEFAULT_GEMINI_MODEL
-
-    @classmethod
-    def load(
-        cls, directory: Path | None = None, env: Mapping[str, str] | None = None
-    ) -> "ProviderSettings":
-        """Read capability names from local configuration and environment overrides."""
-        env = os.environ if env is None else env
-        path = (
-            directory or Path(env.get("XUPON_CONFIG_DIR", "config"))
-        ) / "providers.json"
-        profile: object = stored_profile("providers") if directory is None else None
-        if profile is None:
-            profile = (
-                json.loads(path.read_text(encoding="utf8")) if path.is_file() else {}
-            )
-        if not isinstance(profile, dict):
-            raise ValueError("providers.json must contain an object")
-        defaults = cls()
-
-        def read(capability: str, fallback: str) -> str:
-            """Resolve one configured provider name using its capability-specific fallback."""
-            value = env.get(
-                f"XUPON_{capability.upper()}_PROVIDER",
-                profile.get(capability, fallback),
-            )
-            if not isinstance(value, str) or not value.strip():
-                raise ValueError(f"Invalid {capability} provider")
-            return value.strip()
-
-        model = env.get(
-            "XUPON_ROUTER_MODEL", profile.get("router_model", defaults.router_model)
-        )
-        if not isinstance(model, str) or not model.strip():
-            raise ValueError("Invalid intent router model")
-
-        def read_model(key: str, fallback: str, provider: str) -> str:
-            """Resolve a nonempty model ID from the capability setting or its override."""
-            value = env.get(f"XUPON_{key.upper()}", profile.get(key, fallback))
-            if not isinstance(value, str) or not value.strip():
-                raise ValueError(f"Invalid {provider} model for {key}")
-            return value.strip()
-
-        return cls(
-            read("stt", defaults.stt),
-            read("llm", defaults.llm),
-            read("tts", defaults.tts),
-            read("router", defaults.router),
-            model.strip(),
-            read("speaker_identification", defaults.speaker_identification),
-            read_model("kilo_model", defaults.kilo_model, "Kilo Gateway"),
-            read_model("kilo_router_model", defaults.kilo_router_model, "Kilo Gateway"),
-            read_model("groq_router_model", defaults.groq_router_model, "Groq"),
-            read_model(
-                "openrouter_router_model",
-                defaults.openrouter_router_model,
-                "OpenRouter",
-            ),
-            read_model("gemini_model", defaults.gemini_model, "Gemini"),
-        )
 
 
 @dataclass(frozen=True)
@@ -304,6 +220,18 @@ class Providers:
 
     def speaker_identifier(self) -> SpeakerRecognizer | None:
         """Build the selected identity provider, or omit identity processing when disabled."""
+        primary = self.settings.speaker_identification
+        names = self.settings.chain("speaker_identification", primary)
+        if primary != "none" and len(names) > 1:
+            from xupon.features.people.cascade import SpeakerCascade
+
+            return SpeakerCascade(
+                {
+                    name: selected(self.identifiers, name, "speaker identification")
+                    for name in names
+                },
+                "speaker",
+            )
         factory = selected(
             self.identifiers,
             self.settings.speaker_identification,
@@ -319,6 +247,20 @@ class Providers:
         emit: EventPublisher | None = None,
     ) -> SpeechRecognizer:
         """Build the selected recognizer for the requested worker mode."""
+        names = self.settings.chain("stt", self.settings.stt)
+        if len(names) > 1:
+            from functools import partial
+            from xupon.voice_interaction.speech_input.cascade import RecognitionCascade
+
+            return RecognitionCascade(
+                {
+                    name: partial(
+                        selected(self.recognizers, name, "STT"), project, streaming
+                    )
+                    for name in names
+                },
+                streaming,
+            )
         factory = selected(self.recognizers, self.settings.stt, "STT")
         if emit is not None and self.settings.stt == "uncloseai":
             emit("notice", message=localized("stt.uncloseai_preparing"), error=False)
@@ -388,12 +330,57 @@ class Providers:
         self, *, streaming: bool, lifecycle: ExitStack | None = None
     ) -> SpeechSynthesizer | BatchSpeechSynthesizer:
         """Build synthesis and bind any owned local service to the worker lifecycle."""
-        factory = selected(self.voices, self.settings.tts, "TTS")
-        if lifecycle is not None and self.settings.tts == "piper":
-            from xupon.adapters.tts.piper.server import piper_server
+        names = self.settings.chain("tts", self.settings.tts)
+        service = (
+            LocalVoiceService(lifecycle)
+            if lifecycle is not None and "piper" in names
+            else None
+        )
+        if len(names) > 1:
+            from functools import partial
+            from xupon.voice_interaction.speech_output.cascade import (
+                BatchVoiceCascade,
+                StreamingVoiceCascade,
+            )
 
-            lifecycle.enter_context(piper_server())
-        return factory.streaming() if streaming else factory.batch()
+            if streaming:
+                return StreamingVoiceCascade(
+                    {
+                        name: partial(
+                            self._voice_factory,
+                            name,
+                            service,
+                            selected(self.voices, name, "TTS").streaming,
+                        )
+                        for name in names
+                    },
+                    "tts",
+                )
+            return BatchVoiceCascade(
+                {
+                    name: partial(
+                        self._voice_factory,
+                        name,
+                        service,
+                        selected(self.voices, name, "TTS").batch,
+                    )
+                    for name in names
+                },
+                "tts",
+            )
+        factory = selected(self.voices, self.settings.tts, "TTS")
+        if streaming:
+            return self._voice_factory(self.settings.tts, service, factory.streaming)
+        return self._voice_factory(self.settings.tts, service, factory.batch)
+
+    @staticmethod
+    def _voice_factory(
+        name: str, service: LocalVoiceService | None, build: Callable[[], Factory]
+    ) -> Factory:
+        """Prepare a managed local voice only when its factory is used."""
+        if service is not None and name == "piper":
+            service.prepare()
+        return build()
 
 
 @runtime_checkable
@@ -407,4 +394,17 @@ class HasWaitingBank(Protocol):
 
 def waiting_bank(voice: object) -> WaitingAudioBank | None:
     """Look up optional voice-compatible clips without requiring every synthesizer to provide them."""
+    from xupon.voice_interaction.speech_output.cascade import (
+        BatchVoiceCascade,
+        StreamingVoiceCascade,
+    )
+
+    if isinstance(voice, (BatchVoiceCascade, StreamingVoiceCascade)):
+        if voice.names[0] != "elevenlabs":
+            return None
+        from xupon.adapters.tts.elevenlabs.voice import (
+            waiting_bank as elevenlabs_waiting_bank,
+        )
+
+        return elevenlabs_waiting_bank()
     return voice.waiting_bank() if isinstance(voice, HasWaitingBank) else None

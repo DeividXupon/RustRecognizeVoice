@@ -2,8 +2,9 @@
 
 import asyncio
 from collections.abc import AsyncGenerator
-from contextlib import aclosing
+from contextlib import aclosing, nullcontext
 
+from xupon.voice_interaction.speech_output.cascade import StreamingVoiceCascade
 from xupon.storage.spans import provider_attempt
 from xupon.voice_interaction.events import EventPublisher
 from xupon.voice_interaction.speech_output.output import AsyncOutput
@@ -63,11 +64,15 @@ async def stream_to_output(
             config = getattr(voice, "config", None)
             model = config.get("model") if isinstance(config, dict) else None
             identification = getattr(voice, "provider", "elevenlabs")
-            with provider_attempt(
-                identification,
-                "tts",
-                model if isinstance(model, str) else None,
-                operation="synthesize",
+            with (
+                nullcontext()
+                if isinstance(voice, StreamingVoiceCascade)
+                else provider_attempt(
+                    identification,
+                    "tts",
+                    model if isinstance(model, str) else None,
+                    operation="synthesize",
+                )
             ):
                 async with aclosing(source) as voice_stream:
                     async for audio in voice_stream:

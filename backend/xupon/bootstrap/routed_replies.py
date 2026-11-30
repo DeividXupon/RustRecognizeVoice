@@ -46,7 +46,23 @@ def routed_replies(
 ) -> RoutedAnswers:
     """Combine the independent router, writer and tools for batch or streaming delivery."""
     router = build_router(options.project, settings=options.settings)
-    binding = build_writer(options)
+    config = options.settings or ProviderSettings.load()
+    names = config.chain("llm", config.llm)
+    if len(names) > 1:
+        from xupon.conversation.routing.cascade import WriterCascade
+        from xupon.adapters.llm.gemini.structured import structured_reply
+
+        factories = {
+            "gemini": lambda: gemini_writer(options).writer,
+            "kilo": lambda: kilo_writer(options).writer,
+        }
+        binding = WriterBinding(
+            WriterCascade({name: factories[name] for name in names}, "writer"),
+            options.project,
+            structured_reply,
+        )
+    else:
+        binding = build_writer(options)
     services = ToolServices(options.research, options.weather, options.calendar)
     return RoutedAnswers(
         RouteCoordinator(router),

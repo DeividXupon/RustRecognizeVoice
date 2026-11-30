@@ -11,6 +11,14 @@ Choose the contract for the capability you want to change. The feature owns the 
 | Web research | [Research](../../backend/xupon/conversation/tools.py) | [DDGS and SearXNG](../../backend/xupon/adapters/research/) |
 | Text to speech | [SpeechSynthesizer and BatchSpeechSynthesizer](../../backend/xupon/voice_interaction/speech_output/ports.py) | [ElevenLabs](../../backend/xupon/adapters/tts/elevenlabs/) or [Piper](../../backend/xupon/adapters/tts/piper/) |
 
+## Provider cascades
+
+Under **Services**, each capability has a primary and an optional ordered list of backup adapters. Every operation begins at the primary. A failed provider initialization, credential check or API operation advances to the next configured adapter. The last failure reaches the caller. Each provider retains its own model, credentials and diagnostics.
+
+A streaming writer or synthesizer can switch until the first text or audio is delivered. After that point a failure ends the stream to prevent duplicate output. Batch speech retries the whole reply before playback. Speech recognition retains up to one capture (30 seconds of mono PCM16) and replays it on error. Cancellation discards the pending operation. An unknown speaker or an empty final transcript is a valid result. Intent fallback retries the model call that classifies or selects a tool. Tool execution stays outside the cascade.
+
+The providers profile stores ordered JSON arrays under `tts_fallbacks`, `stt_fallbacks`, `speaker_identification_fallbacks`, `router_fallbacks` and `llm_fallbacks`. Missing lists default to empty. Each new operation starts at the effective primary, including after a successful fallback.
+
 ## Replace ElevenLabs speech output
 
 1. Add an implementation under `backend/xupon/adapters/tts/<provider>/`. The streaming adapter takes an async sequence of text, yields mono PCM16 at 24 kHz and closes its client on shutdown. The batch adapter accepts text and a cancellation event, and returns a WAV for legacy playback. Honor cancellation before publishing further audio. The output and playback code handles device selection.
@@ -24,7 +32,7 @@ Choose the contract for the capability you want to change. The feature owns the 
 
 ### Local Piper synthesis
 
-Choose **Piper** under **Voice & services → Voice output → Voice model**. The selection saves `providers.tts` independently of STT, reply writing and speaker identification. Choosing Eleven v3 or v4 selects ElevenLabs and saves its model in the same revision. An explicit `XUPON_TTS_PROVIDER` locks the provider selection while retaining the model choices available for that provider.
+Choose **Piper** under **Services → Voice output → Voice model**. The selection saves `providers.tts` independently of STT, reply writing and speaker identification. Choosing Eleven v3 or v4 selects ElevenLabs and saves its model in the same revision. An explicit `XUPON_TTS_PROVIDER` locks the provider selection while retaining the model choices available for that provider.
 
 The voice worker checks the Piper server on `127.0.0.1` before reporting readiness. If absent, it starts the installed Piper environment and loads the configured voice. Worker shutdown and settings revisions close the lifetime pipe to an owned server. A reused server retains its independent lifetime. `XUPON_PIPER_PORT` selects the loopback port and `XUPON_PIPER_MODEL` selects the installed voice for an owned server. [Setup](../guides/providers.md#use-piper-for-local-speech) · [Piper HTTP API](https://github.com/OHF-Voice/piper1-gpl/blob/main/docs/API_HTTP.md)
 

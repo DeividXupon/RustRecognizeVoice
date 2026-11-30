@@ -73,7 +73,7 @@ class _Attempt:
         )
 
 
-class _Stream:
+class ObservedStream:
     """Relay recognition input and mark an abandoned provider attempt."""
 
     def __init__(self, stream: RecognitionStream, attempt: _Attempt) -> None:
@@ -102,7 +102,7 @@ class _Stream:
         self.stream.cancel()
 
 
-class _Recognizer:
+class ObservedRecognizer:
     """Attach measurement to the provider without changing capture or endpoint policy."""
 
     def __init__(self, api: SpeechRecognizer) -> None:
@@ -144,7 +144,7 @@ class _Recognizer:
             callback(result)
 
         try:
-            return _Stream(self.api.open_stream(observed), attempt)
+            return ObservedStream(self.api.open_stream(observed), attempt)
         except Exception as error:
             attempt.finish("error", error=error)
             raise
@@ -164,7 +164,13 @@ def transcriber(
     audio_ready: Callable[[int, bytes], None] | None = None,
 ) -> CommandTranscriber:
     """Construct the capture coordinator with diagnostics for installed voice workflows."""
-    observed = _Recognizer(api) if active() is not None else None
+    from xupon.voice_interaction.speech_input.cascade import RecognitionCascade
+
+    observed = (
+        ObservedRecognizer(api)
+        if active() is not None and not isinstance(api, RecognitionCascade)
+        else None
+    )
     command = CommandTranscriber(
         observed or api,
         emit,
@@ -175,4 +181,6 @@ def transcriber(
     )
     if observed is not None:
         observed.request = lambda: command.request_id
+    if isinstance(api, RecognitionCascade):
+        api.request = lambda: command.request_id
     return command
