@@ -2,6 +2,7 @@
 
 import asyncio
 import json
+import re
 from collections.abc import AsyncGenerator, AsyncIterable, Sequence
 from contextlib import aclosing
 
@@ -43,11 +44,15 @@ class GeminiTextWriter:
         project: str | None = None,
         voice_enabled: bool = True,
         *,
+        model: str = MODEL,
         auth: GoogleAuth | None = None,
         client: httpx.AsyncClient | None = None,
     ) -> None:
-        """Bind project, credentials, optional HTTP client and voice-aware instructions."""
+        """Bind project, model, credentials and voice-aware instructions."""
+        if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.-]{0,127}", model):
+            raise ValueError("Invalid Gemini reply model ID")
         self.project = resolve_project(project)
+        self.model = model
         self.auth = auth or get_google_auth()
         self.client = client
         self._owns_client = client is None
@@ -56,7 +61,7 @@ class GeminiTextWriter:
         )
         self.url = (
             f"https://aiplatform.googleapis.com/v1/projects/{self.project}/locations/global/"
-            f"publishers/google/models/{MODEL}:streamGenerateContent?alt=sse"
+            f"publishers/google/models/{model}:streamGenerateContent?alt=sse"
         )
         self.last_usage: dict[str, int] = {}
         self.last_finish_reason = ""
@@ -141,7 +146,7 @@ class GeminiTextWriter:
                     },
                 ) as response:
                     if response.status_code != 200:
-                        raise AnswerError(http_error(response.status_code))
+                        raise AnswerError(http_error(response.status_code, self.model))
                     async for event in sse_data(response.aiter_bytes()):
                         if event == "[DONE]":
                             break

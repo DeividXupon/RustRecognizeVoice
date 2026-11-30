@@ -2,6 +2,7 @@
   "stt": "elevenlabs",
   "speaker_identification": "elevenlabs",
   "llm": "gemini",
+  "gemini_model": "gemini-3.1-flash-lite",
   "kilo_model": "kilo-auto/free",
   "router": "gemini",
   "router_model": "gemini-3.5-flash-lite",

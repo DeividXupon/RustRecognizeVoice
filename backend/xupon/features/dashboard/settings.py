@@ -28,6 +28,7 @@ PROFILES = {
     **dict.fromkeys(REGIONAL, "regional"),
     "stt": "providers",
     "llm": "providers",
+    "gemini_model": "providers",
     "kilo_model": "providers",
     "voice_id": "tts",
     "project_id": "cloud",
@@ -49,6 +50,7 @@ ENV = {
     **{k: f"XUPON_{k.upper()}" for k in REGIONAL},
     "stt": "XUPON_STT_PROVIDER",
     "llm": "XUPON_LLM_PROVIDER",
+    "gemini_model": "XUPON_GEMINI_MODEL",
     "kilo_model": "XUPON_KILO_MODEL",
     "kilo_api_key": "KILO_API_KEY",
     "voice_id": "XUPON_TTS_VOICE_ID",
@@ -125,8 +127,12 @@ def settings(
         for key, section in PROFILES.items()
     }
     values["llm"] = values["llm"] or "gemini"
+    values["gemini_model"] = values["gemini_model"] or db_settings.DEFAULT_GEMINI_MODEL
     values["kilo_model"] = values["kilo_model"] or db_settings.DEFAULT_KILO_MODEL
     values["router"] = values["router"] or "gemini"
+    values["router_model"] = (
+        values["router_model"] or db_settings.DEFAULT_GEMINI_ROUTER_MODEL
+    )
     for field, default in (
         ("kilo_router_model", db_settings.DEFAULT_KILO_ROUTER_MODEL),
         ("groq_router_model", db_settings.DEFAULT_GROQ_ROUTER_MODEL),
@@ -159,12 +165,20 @@ def settings(
         key_present = False
     if os.environ.get("GOOGLE_APPLICATION_CREDENTIALS"):
         locked.append("google")
+    tts_provider = os.environ.get(
+        "XUPON_TTS_PROVIDER", profiles["providers"].get("tts")
+    )
     database = current()
     return {
         "revisions": db_settings.revision_status(database) if database else [],
         "values": values,
         "locked": locked,
         "key_configured": key_present,
+        "tts_provider": (
+            tts_provider.strip()
+            if isinstance(tts_provider, str) and tts_provider.strip()
+            else "elevenlabs"
+        ),
         **{
             field.replace("_api_key", "_key_configured"): field in locked
             or path.is_file()
@@ -274,6 +288,19 @@ def save(
         fields.setdefault(name, {})[key] = parsed
     if "regional" in profiles:
         load_settings(values=profiles["regional"])
+    if changes.keys() & {"llm", "router", "gemini_model", "router_model"}:
+        configured = profiles["providers"]
+        llm, router, writer, intent = (
+            os.environ.get(ENV[key]) or configured.get(key, default)
+            for key, default in (
+                ("llm", "gemini"),
+                ("router", "gemini"),
+                ("gemini_model", db_settings.DEFAULT_GEMINI_MODEL),
+                ("router_model", db_settings.DEFAULT_GEMINI_ROUTER_MODEL),
+            )
+        )
+        if llm == router == "gemini" and writer == intent:
+            raise InputError("gemini_models_must_differ")
     database = current()
     if database is None:
         for name, record in profiles.items():
@@ -337,7 +364,9 @@ def _parse_field(field: str, value: str) -> object:
             or any(char.isspace() for char in value)
         ):
             raise InputError("invalid_settings")
-    if field == "router_model" and not re.fullmatch(r"[A-Za-z0-9_.-]{1,128}", value):
+    if field in ("router_model", "gemini_model") and not re.fullmatch(
+        r"[A-Za-z0-9][A-Za-z0-9_.-]{0,127}", value
+    ):
         raise InputError("invalid_settings")
     if field in (
         "kilo_model",

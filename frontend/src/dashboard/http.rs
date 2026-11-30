@@ -91,7 +91,7 @@ fn handle(mut request: Request, feed: &Feed, admin: &Mutex<Option<Admin>>, args:
             return;
         }
         (&Method::Get, "/api/settings") => "read",
-        (&Method::Get, "/api/intent-models") => "intent_models",
+        (&Method::Get, "/api/models" | "/api/intent-models") => "models",
         (&Method::Get, "/api/overview") => "overview",
         (&Method::Get, "/api/activity") => "activity",
         (&Method::Get, "/api/conversation") => "conversation",
@@ -114,6 +114,7 @@ fn handle(mut request: Request, feed: &Feed, admin: &Mutex<Option<Admin>>, args:
                     Some("js") => "application/javascript",
                     Some("woff2") => "font/woff2",
                     Some("css") => "text/css",
+                    Some("svg") => "image/svg+xml",
                     Some("html") => "text/html; charset=utf-8",
                     _ => "text/plain",
                 };

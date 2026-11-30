@@ -17,7 +17,9 @@ class DashboardJourney(TerminalJourney):
     def test_configure_during_reply(self) -> None:
         """Given a fresh installation with synthetic audio, an active spoken reply and a separate Cloud SDK profile,
         When a browser selects Parakeet and Sherpa-ONNX during playback and configures Groq and OpenRouter for intent,
-        Then settings apply after the reply, key values remain private and Google is configured only after dashboard login.
+        Then settings apply after the reply, the active speech provider is visible, key values remain private,
+        bundled provider marks are served as SVG, and Activity can hide generic startup logs.
+        Google is configured only after dashboard login.
 
         Source: docs/engineering/frontend-worker.md#local-web-dashboard
         """
@@ -48,7 +50,11 @@ class DashboardJourney(TerminalJourney):
             address = urlsplit(url).netloc
 
             def request(
-                path: str, body: dict[str, str] | None = None, origin: str = url
+                path: str,
+                body: dict[str, str] | None = None,
+                origin: str = url,
+                *,
+                content_type: str | None = None,
             ) -> tuple[int, bytes]:
                 """Open a new connection to the displayed LAN address, as a browser would."""
                 client = HTTPConnection(address, timeout=3)
@@ -60,6 +66,10 @@ class DashboardJourney(TerminalJourney):
                         {"Origin": origin, "Content-Type": "application/json"},
                     )
                     response = client.getresponse()
+                    if content_type:
+                        self.assertEqual(
+                            response.getheader("Content-Type"), content_type
+                        )
                     if path == "/api/events":
                         return response.status, response.readline()
                     return response.status, response.read()
@@ -67,12 +77,18 @@ class DashboardJourney(TerminalJourney):
                     client.close()
 
             self.assertIn(b"app.js", request("/")[1])
+            status, raw = request(
+                "/provider-icons/groq.svg", content_type="image/svg+xml"
+            )
+            self.assertEqual(status, 200, raw)
+            self.assertIn(b"<title>Groq</title>", raw)
             status, raw = request("/api/sessions")
             self.assertEqual(status, 200, raw)
             self.assertEqual(json.loads(raw)["items"], [])
             status, raw = request("/api/settings")
             self.assertEqual(status, 200, raw)
             data = json.loads(raw)
+            self.assertEqual(data["tts_provider"], "elevenlabs")
             self.assertFalse(data["key_configured"])
             self.assertFalse(data["google_configured"])
             self.assertFalse(data["groq_key_configured"])
@@ -84,8 +100,24 @@ class DashboardJourney(TerminalJourney):
                 [model["id"] for model in json.loads(raw)["models"]],
             )
             self.assertEqual(request("/api/intent-models?provider=unknown")[0], 400)
+            status, raw = request("/api/models?provider=gemini&capability=writer")
+            self.assertEqual(status, 200, raw)
+            self.assertIn(
+                {
+                    "id": "gemini-3.1-flash-lite",
+                    "name": "Gemini 3.1 Flash-Lite",
+                    "context_tokens": 1_048_576,
+                },
+                json.loads(raw)["models"],
+            )
             self.assertEqual(data["values"]["llm"], "gemini")
             self.assertEqual(data["values"]["router"], "gemini")
+            self.assertEqual(data["values"]["gemini_model"], "gemini-3.1-flash-lite")
+            status, raw = request(
+                "/api/settings", {"gemini_model": "gemini-3.5-flash-lite"}
+            )
+            self.assertEqual(status, 400, raw)
+            self.assertEqual(json.loads(raw)["error"], "gemini_models_must_differ")
             self.assertEqual(
                 data["values"]["kilo_router_model"],
                 "baidu/ernie-5.5-flash-preview:free",
@@ -134,6 +166,11 @@ class DashboardJourney(TerminalJourney):
             self.assertIn(b"Resumo da sess", request("/app.js")[1])
             turns = json.loads(request("/api/activity?kind=turn&limit=1")[1])["items"]
             self.assertEqual(len(turns), 1)
+            logs_url = "/api/activity?kind=log"
+            self.assertIn(b"worker_started", request(logs_url)[1])
+            status, raw = request(logs_url + "&hide_generic_logs=1")
+            self.assertEqual(status, 200, raw)
+            self.assertNotIn(b"worker_started", raw)
             url_turn = "/api/turns/" + quote(turns[0]["id"], safe="")
             term.until(
                 "engine fallback recorded", lambda: b"searxng" in request(url_turn)[1]

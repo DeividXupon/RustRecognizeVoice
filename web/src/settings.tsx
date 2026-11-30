@@ -1,12 +1,14 @@
-import { useState, type FormEvent, type ReactNode } from 'react'
-import { ExternalLink, KeyRound, LockKeyhole, MessagesSquare, Mic, Volume2 } from 'lucide-react'
+import { useCallback, useState, type FormEvent, type ReactNode } from 'react'
+import { Brain, ExternalLink, KeyRound, LockKeyhole, MessagesSquare, Mic, Volume2 } from 'lucide-react'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from './ui/card'
 import { Input } from './ui/input'
 import { Button } from './ui/button'
 import { post, message, timestamp, type Field, type Settings, type Labels } from './api'
 
-import { IntentModelCatalog } from './intent-model-catalog'
+import { ModelPicker } from './model-picker'
 import { Status } from './observe'
+import { ProviderIcon } from './provider-icon'
+import { SelectField } from './ui/select'
 
 type FormProps = { settings: Settings; t: Labels; reload: () => Promise<void> }
 type ProviderKey = 'kilo_api_key' | 'groq_api_key' | 'openrouter_api_key'
@@ -123,6 +125,10 @@ export function SettingsForm({
   >({})
   const [notice, setNotice] = useState('')
   const [busy, setBusy] = useState(false)
+  const [kiloAvailability, setKiloAvailability] = useState(() => new Map<string, boolean>())
+  const rememberKiloAvailability = useCallback((id: string, free: boolean) => {
+    setKiloAvailability((current) => current.get(id) === free ? current : new Map(current).set(id, free))
+  }, [])
   const sections: Record<typeof area, Field[]> = {
     services: [],
     google: ['project_id'],
@@ -130,11 +136,21 @@ export function SettingsForm({
     prefs: ['ui_language', 'speech_language', 'timezone', 'holiday_region', 'weather_location', 'units',
       'conversation_initial_minutes', 'conversation_extension_minutes'],
   }
-  const kiloSelected = (draft.llm ?? settings.values.llm) === 'kilo'
+  const writer = draft.llm ?? settings.values.llm
+  const kiloSelected = writer === 'kilo'
   const router = draft.router ?? settings.values.router
   const routerModel = routerModels[router] ?? 'router_model'
   const usesKilo = kiloSelected || router === 'kilo'
-  const options: Partial<Record<Field, [string, string][]>> = {
+  const needsElevenLabs = (settings.tts_provider ?? 'elevenlabs') === 'elevenlabs'
+    || (draft.stt ?? settings.values.stt) === 'elevenlabs'
+    || (draft.speaker_identification ?? settings.values.speaker_identification) === 'elevenlabs'
+  const needsKiloKey = (kiloSelected && !kiloIsFree(draft.kilo_model ?? settings.values.kilo_model))
+    || (router === 'kilo' && !kiloIsFree(draft.kilo_router_model ?? settings.values.kilo_router_model))
+
+  function kiloIsFree(model: string) {
+    return kiloAvailability.get(model) ?? (model === 'kilo-auto/free' || model.endsWith(':free'))
+  }
+  const options: Partial<Record<Field, [string, string, string?][]>> = {
     ui_language: [
       ['en', 'English'],
       ['pt-BR', 'Português do Brasil'],
@@ -146,7 +162,7 @@ export function SettingsForm({
     ],
     llm: [['gemini', 'Gemini'], ['kilo', 'Kilo Gateway']],
     router: [['gemini', 'Gemini'], ['kilo', 'Kilo Gateway'], ['groq', 'Groq'], ['openrouter', 'OpenRouter']],
-    tts_model: [['eleven_v4', 'Eleven v4'], ['eleven_v3', 'Eleven v3']],
+    tts_model: [['eleven_v4', 'Eleven v4', t.elevenV4Languages], ['eleven_v3', 'Eleven v3', t.elevenV3Languages]],
     speaker_identification: [
       ['elevenlabs', 'ElevenLabs'],
       ['sherpa_onnx', 'Sherpa-ONNX · CAM++ INT8'],
@@ -169,8 +185,9 @@ export function SettingsForm({
       if (key === 'groq_api_key') return router === 'groq'
       if (key === 'openrouter_api_key') return router === 'openrouter'
       if (key === 'kilo_model' && !kiloSelected) return false
+      if (key === 'gemini_model' && kiloSelected) return false
       if (routerModelFields.includes(key as Field) && key !== routerModel) return false
-      if (key === 'api_key') return Boolean(value)
+      if (key === 'api_key') return needsElevenLabs && Boolean(value)
       return settings.values[key as Field] !== value
     }),
   )
@@ -195,31 +212,41 @@ export function SettingsForm({
     const id = 'setting-' + key
     const value = draft[key] ?? settings.values[key] ?? ''
     const locked = settings.locked.includes(key)
-    const isProviderModel = key !== 'router_model' && (
-      key === 'kilo_model' || routerModelFields.includes(key)
-    )
+    const intentModel = routerModelFields.includes(key)
+    const writerModel = key === 'kilo_model' || key === 'gemini_model'
+    const provider = intentModel ? router : writer
+    const otherModel = intentModel ? 'gemini_model' : 'router_model'
+    const disabled = locked || busy
+    const onChange = (next: string) => setDraft((current) => ({ ...current, [key]: next }))
     const showKiloLimit = (key === 'router' || key === 'llm') && value === 'kilo'
+    const providerSelect = key === 'router' || key === 'llm' || key === 'stt' || key === 'speaker_identification'
     const props = {
       id,
       'aria-describedby': showKiloLimit ? 'kilo-free-limit' : undefined,
       value,
-      disabled: locked || busy,
-      onChange: (event: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) =>
-        setDraft({ ...draft, [key]: event.target.value }),
+      disabled,
+      onChange: (event: React.ChangeEvent<HTMLInputElement>) => onChange(event.target.value),
     }
     return (
       <div className="setting-field" key={key}>
         <label htmlFor={id}>{t[key]}</label>
         {options[key] ? (
-          <select {...props}>
-            {options[key].map(([v, l]) => <option value={v} key={v}>{l}</option>)}
-          </select>
+          <SelectField id={id} label={t[key]} description={props['aria-describedby']} value={value} disabled={disabled}
+            options={options[key].map(([value, label, detail]) => ({
+              value, label, detail,
+              icon: <ProviderIcon brand={key === 'tts_model' ? 'elevenlabs' : providerSelect ? value : undefined} />,
+            }))} onChange={onChange} />
+        ) : intentModel || writerModel ? (
+          <ModelPicker id={id} provider={provider} capability={intentModel ? 'intent' : 'writer'}
+            language={settings.values.ui_language} value={value} disabled={disabled} onChange={onChange} t={t}
+            credentialsConfigured={provider === 'groq' && settings.groq_key_configured}
+            onAvailability={provider === 'kilo' ? rememberKiloAvailability : undefined}
+            excluded={router === 'gemini' && writer === 'gemini' ? (draft[otherModel] ?? settings.values[otherModel]) : undefined} />
         ) : (
           <Input
             {...props}
             spellCheck={false}
-            maxLength={isProviderModel ? 128 : 256}
-            required={isProviderModel}
+            maxLength={256}
             placeholder={key === 'searxng_url' ? t.managedSearxng : undefined}
           />
         )}
@@ -231,16 +258,21 @@ export function SettingsForm({
     )
   }
 
-  function credential(key: 'api_key' | ProviderKey, configured: boolean) {
+  function credential(key: 'api_key' | ProviderKey, configured: boolean, required: boolean) {
     const id = 'setting-' + key
     const locked = settings.locked.includes(key)
     return (
       <div className="setting-field">
         <div className="credential-label">
           <label htmlFor={id}>{t[key]}</label>
-          <span className={'status-pill ' + (configured ? 'success' : 'neutral')}>
-            {configured ? t.configured : t.missing}
-          </span>
+          <div className="credential-tags">
+            <span className={'status-pill credential-requirement ' + (required ? 'is-required' : '')}>
+              {required ? t.credentialRequired : t.credentialOptional}
+            </span>
+            <span className={'status-pill ' + (configured ? 'success' : 'neutral')}>
+              {configured ? t.configured : t.missing}
+            </span>
+          </div>
         </div>
         <Input
           id={id}
@@ -254,7 +286,7 @@ export function SettingsForm({
           })}
         />
         {locked ? <small><LockKeyhole size={12} /> {t.locked}</small>
-          : key === 'kilo_api_key' ? <small>{t.kiloKeyHint}</small>
+          : key === 'kilo_api_key' ? <small>{required ? t.kiloPaidKeyHint : t.kiloKeyHint}</small>
           : configured ? <small>{t.replace}</small>
           : key !== 'api_key' && <small>{t.apiKeyRequired}</small>}
         {key !== 'api_key' && draft[key] === '' && <small>{t.keyRemovalPending}</small>}
@@ -262,10 +294,10 @@ export function SettingsForm({
     )
   }
 
-  function providerCredential(key: ProviderKey, configured: boolean) {
+  function providerCredential(key: ProviderKey, configured: boolean, required = true) {
     return (
       <div className="fields service-field-group" key={key}>
-        {credential(key, configured)}
+        {credential(key, configured, required)}
         {configured && !settings.locked.includes(key) && (
           <Button
             type="button"
@@ -304,6 +336,13 @@ export function SettingsForm({
     </CardContent></Card>
   )
 
+  const kiloDetails = <>
+    <small id="kilo-free-limit">{t.kiloFreeLimit}</small>
+    <a className="auth-link" href="https://kilo.ai/models" target="_blank" rel="noopener noreferrer">
+      {t.kiloModels} <ExternalLink size={15} />
+    </a>
+  </>
+
   return (
     <form className="fields service-settings" onSubmit={save}>
       <div className="service-grid">
@@ -317,40 +356,26 @@ export function SettingsForm({
             {field('voice_id')}
             {field('windows_output_device')}
           </ServiceCard>
-        </div>
-        <div className="stack">
-          <ServiceCard title={t.languageServices} description={t.languageServicesHint} icon={<MessagesSquare size={18} />}>
-            <div className="fields service-field-group">
-              {field('router')}
-              {field(routerModel)}
-              {(router === 'groq' || router === 'openrouter') && (
-                <IntentModelCatalog
-                  key={router}
-                  provider={router}
-                  t={t}
-                  disabled={busy || settings.locked.includes(routerModel)}
-                  onSelect={(model) => setDraft((current) => ({ ...current, [routerModel]: model }))}
-                />
-              )}
-            </div>
-            <div className="fields service-field-group">
-              {field('llm')}
-              {kiloSelected && field('kilo_model')}
-            </div>
-            {usesKilo && <>
-              <small id="kilo-free-limit">{t.kiloFreeLimit}</small>
-              <a className="auth-link" href="https://kilo.ai/models" target="_blank" rel="noopener noreferrer">
-                {t.kiloModels} <ExternalLink size={15} />
-              </a>
-            </>}
+          <ServiceCard title={t.intentService} description={t.intentServiceHint} icon={<Brain size={18} />}>
+            {field('router')}
+            {field(routerModel)}
+            {router === 'kilo' && kiloDetails}
           </ServiceCard>
+          <ServiceCard title={t.replyService} description={t.replyServiceHint} icon={<MessagesSquare size={18} />}>
+            {field('llm')}
+            {field(kiloSelected ? 'kilo_model' : 'gemini_model')}
+            {kiloSelected && router !== 'kilo' && kiloDetails}
+          </ServiceCard>
+        </div>
+        <aside className="service-credentials">
           <ServiceCard title={t.serviceCredentials} description={t.serviceCredentialsHint} icon={<KeyRound size={18} />}>
-            {credential('api_key', settings.key_configured)}
-            {usesKilo && providerCredential('kilo_api_key', settings.kilo_key_configured)}
+            {needsElevenLabs && credential('api_key', settings.key_configured, true)}
+            {usesKilo && providerCredential('kilo_api_key', settings.kilo_key_configured, needsKiloKey)}
             {router === 'groq' && providerCredential('groq_api_key', settings.groq_key_configured)}
             {router === 'openrouter' && providerCredential('openrouter_api_key', settings.openrouter_key_configured)}
+            {!needsElevenLabs && !usesKilo && router !== 'groq' && router !== 'openrouter' && <small>{t.noServiceCredentials}</small>}
           </ServiceCard>
-        </div>
+        </aside>
       </div>
       {controls}
     </form>

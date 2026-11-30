@@ -110,7 +110,8 @@ function record(value: unknown): Record<string, unknown> | undefined {
 
 function chosenRoutes(calls: Provider[]): string[] {
   return [...new Set(calls.flatMap(call => {
-    const choices = call.diagnostics?.response?.body?.choices
+    if (call.outcome !== 'done') return []
+    const choices = record(call.diagnostics?.response?.body)?.choices
     if (!Array.isArray(choices)) return []
     const content = record(record(record(choices[0])?.message)?.content)
     const steps = content?.steps

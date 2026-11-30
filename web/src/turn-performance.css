@@ -313,15 +313,6 @@
     font-weight: 550;
   }
 
-  .flow-stage-picker select {
-    min-width: 0;
-    min-height: 2.3rem;
-    padding-inline: .45rem;
-    border: 1px solid var(--input);
-    border-radius: .45rem;
-    background: var(--card);
-  }
-
   .flow-node strong { font-size: .9rem; }
 
   .turn-performance [data-slot='card-header'],

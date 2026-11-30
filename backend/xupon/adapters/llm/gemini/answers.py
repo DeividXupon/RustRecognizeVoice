@@ -22,25 +22,26 @@ from xupon.conversation.ports import (
     ReplyContext,
 )
 from xupon.conversation.tools import Calendar, Forecast, Research
+from xupon.storage.configuration import DEFAULT_GEMINI_MODEL
 from xupon.voice_interaction.speech_output.reactions import REACTION_INSTRUCTION
 
 if TYPE_CHECKING:
     from xupon.features.people.workflow import PeopleWorkflow
 
-MODEL = "gemini-3.1-flash-lite"
+MODEL = DEFAULT_GEMINI_MODEL
 SYSTEM_INSTRUCTION = phrase(
     "assistant.prompt", spoken=True, language=regional().speech_language
 )
 
 
-def http_error(status: int) -> str:
+def http_error(status: int, model: str = MODEL) -> str:
     """Map a Vertex HTTP status to a local message without exposing the remote response."""
     if status == 401:
         return phrase("gemini.auth_expired")
     if status == 403:
         return phrase("gemini.permission")
     if status == 404:
-        return phrase("gemini.unknown_model", model=MODEL)
+        return phrase("gemini.unknown_model", model=model)
     if status == 429:
         return phrase("gemini.quota")
     if status == 400:

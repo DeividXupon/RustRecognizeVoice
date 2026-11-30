@@ -24,7 +24,10 @@ def gemini_writer(options: ReplyOptions) -> WriterBinding:
     """Construct a Gemini writer and its structured registration interpreter."""
     from xupon.adapters.llm.gemini.text import GeminiTextWriter
 
-    writer = GeminiTextWriter(options.project, voice_enabled=options.voice_enabled)
+    config = options.settings or ProviderSettings.load()
+    writer = GeminiTextWriter(
+        options.project, voice_enabled=options.voice_enabled, model=config.gemini_model
+    )
     return WriterBinding(writer, writer.project, writer.structured_reply)
 
 

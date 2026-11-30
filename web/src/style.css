@@ -3,6 +3,7 @@
 @import './dashboard.css';
 @import './services.css';
 @import './turn-performance.css';
+@import './select.css';
 @source './';
 
 @font-face {
@@ -513,15 +514,9 @@ dialog::backdrop {
   font-weight: 400;
 }
 .fields input,
-.fields select {
+.fields .dashboard-select-trigger {
   height: 2.65rem;
   font-size: 1rem;
-}
-.fields select {
-  background: var(--card);
-  border: 1px solid var(--input);
-  border-radius: 0.4rem;
-  padding: 0 0.55rem;
 }
 .fields p[role='alert'] {
   color: #992b23;

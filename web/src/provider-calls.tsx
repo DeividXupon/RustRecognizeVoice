@@ -56,15 +56,19 @@ export function ProviderCalls({ calls, t, zone }: { calls: Provider[]; t: Labels
 function ProviderCallDetails({ call, t, zone }: { call: Provider; t: Labels; zone?: string }) {
   const response = call.diagnostics?.response
   const operation = call.diagnostics?.operation
+  const localError = call.diagnostics?.local_error
+  const hasBody = response != null && Object.hasOwn(response, 'body')
+  const jsonTitle = hasBody ? t.providerResponseJson : t.providerRecordJson
   const descriptions: Readonly<Record<string, string>> = t.providerOperations
   const reasons: Readonly<Record<string, string>> = t.providerReasons
-  const json = response?.body ? response : {
+  const json = hasBody ? (call.outcome === 'error' ? response.body : response) : {
     provider: call.provider,
     model: call.model,
     operation,
     outcome: call.outcome,
     duration_ms: call.duration_ms,
     error_code: call.error_code,
+    local_error: localError,
     usage: call.usage,
     response,
   }
@@ -75,6 +79,7 @@ function ProviderCallDetails({ call, t, zone }: { call: Provider; t: Labels; zon
         {operation && <div><dt>{t.providerOperation}</dt><dd>{descriptions[operation] ?? operation}</dd></div>}
         {call.error_code && <div className="provider-internal"><dt>{t.providerInternalCode}</dt><dd><code>{call.error_code}</code></dd></div>}
       </dl>
+      {localError && <div className="provider-response"><h3>{t.providerLocalError}</h3><p>{localError}</p></div>}
       {response ? (
         <div className="provider-response">
           <h3>{t.providerResponse}</h3>
@@ -84,12 +89,13 @@ function ProviderCallDetails({ call, t, zone }: { call: Provider; t: Labels; zon
             {response.provider_code != null && <div><dt>{t.providerErrorCode}</dt><dd><code>{response.provider_code}</code></dd></div>}
             {response.retry_after_s != null && <div><dt>{t.providerRetryAfter}</dt><dd>{response.retry_after_s} s</dd></div>}
           </dl>
+          {response.truncated && <p>{t.providerResponseTruncated}</p>}
         </div>
-      ) : call.outcome === 'error' && <p className="provider-no-detail">{t.providerNoResponse}</p>}
+      ) : call.outcome === 'error' && !localError && <p className="provider-no-detail">{t.providerNoResponse}</p>}
       <div className="provider-json">
-        <h3>{response?.body ? t.providerResponseJson : t.providerRecordJson}</h3>
-        <pre tabIndex={0} aria-label={response?.body ? t.providerResponseJson : t.providerRecordJson}>
-          <code>{highlightJson(JSON.stringify(json, null, 2))}</code>
+        <h3>{jsonTitle}</h3>
+        <pre tabIndex={0} aria-label={jsonTitle}>
+          <code>{typeof json === 'string' ? json : highlightJson(JSON.stringify(json, null, 2) ?? '')}</code>
         </pre>
       </div>
     </div>

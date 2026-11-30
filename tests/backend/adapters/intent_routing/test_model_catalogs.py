@@ -6,7 +6,8 @@ from unittest.mock import patch
 import httpx
 
 from xupon.adapters.intent_routing.openrouter import catalog as openrouter_catalog
-from xupon.bootstrap.dashboard import intent_models
+from xupon.adapters.llm.kilo import catalog as kilo_catalog
+from xupon.bootstrap.dashboard import model_catalog
 from xupon.features.dashboard.settings import InputError
 
 PARAMETERS = [
@@ -45,6 +46,7 @@ class ModelCatalogTests(unittest.TestCase):
                         "name": "Complete",
                         "architecture": text,
                         "supported_parameters": PARAMETERS,
+                        "context_length": 131_072,
                     },
                     {
                         "id": "example/without_tools",
@@ -60,8 +62,17 @@ class ModelCatalogTests(unittest.TestCase):
             ),
         ) as request:
             self.assertEqual(
-                intent_models({"provider": "openrouter"}),
-                {"models": [{"id": "example/complete:free", "name": "Complete"}]},
+                model_catalog({"provider": "openrouter"}),
+                {
+                    "models": [
+                        {
+                            "id": "example/complete:free",
+                            "name": "Complete",
+                            "context_tokens": 131_072,
+                            "free": True,
+                        }
+                    ]
+                },
             )
         self.assertEqual(request.call_args.args, (openrouter_catalog.URL,))
         self.assertNotIn("headers", request.call_args.kwargs)
@@ -97,7 +108,7 @@ class ModelCatalogTests(unittest.TestCase):
                 ) as request,
             ):
                 self.assertEqual(
-                    intent_models(
+                    model_catalog(
                         {"provider": "openrouter", "model": "example/model:free"}
                     ),
                     {"compatible": required},
@@ -127,8 +138,17 @@ class ModelCatalogTests(unittest.TestCase):
             ) as request,
         ):
             self.assertEqual(
-                intent_models({"provider": "groq"}),
-                {"models": [{"id": "openai/gpt-oss-120b", "name": "GPT-OSS 120B"}]},
+                model_catalog({"provider": "groq"}),
+                {
+                    "models": [
+                        {
+                            "id": "openai/gpt-oss-120b",
+                            "name": "GPT-OSS 120B",
+                            "context_tokens": 131_072,
+                            "parameters": 116_800_000_000,
+                        }
+                    ]
+                },
             )
             self.assertEqual(
                 request.call_args.kwargs["headers"],
@@ -146,7 +166,57 @@ class ModelCatalogTests(unittest.TestCase):
             "httpx.get", side_effect=httpx.ConnectError("private details")
         ) as request:
             with self.assertRaisesRegex(InputError, "^invalid_filter$"):
-                intent_models({"provider": "openrouter", "model": "../unsafe"})
+                model_catalog({"provider": "openrouter", "model": "../unsafe"})
+            with self.assertRaisesRegex(InputError, "^invalid_filter$"):
+                model_catalog({"provider": "groq", "capability": "writer"})
             request.assert_not_called()
             with self.assertRaisesRegex(InputError, "^model_catalog_unavailable$"):
-                intent_models({"provider": "openrouter"})
+                model_catalog({"provider": "openrouter"})
+
+    def test_kilo_filters_models_by_role_from_one_public_catalog(self) -> None:
+        """Given text and audio models in the Kilo public catalog,
+        When the dashboard loads reply and intent suggestions,
+        Then only intent requires tool and schema support, and free labels and token limits are retained.
+
+        Source: docs/guides/providers.md#choose-an-intent-or-reply-model
+        """
+        text = {"input_modalities": ["text"], "output_modalities": ["text"]}
+        rows = [
+            {"id": "example/writer", "architecture": text, "context_length": 32_000},
+            {
+                "id": "example/assistant:free",
+                "architecture": text,
+                "supported_parameters": PARAMETERS,
+                "isFree": True,
+            },
+            {
+                "id": "example/speech",
+                "architecture": {**text, "output_modalities": ["audio"]},
+                "supported_parameters": PARAMETERS,
+            },
+        ]
+        kilo_catalog._catalog.cache_clear()
+        self.addCleanup(kilo_catalog._catalog.cache_clear)
+        available = {
+            "id": "example/assistant:free",
+            "name": "example/assistant:free",
+            "free": True,
+        }
+        writer = {
+            "id": "example/writer",
+            "name": "example/writer",
+            "context_tokens": 32_000,
+        }
+        with (
+            patch.object(kilo_catalog, "monotonic", return_value=600),
+            patch("httpx.get", return_value=response(rows)) as request,
+        ):
+            self.assertEqual(
+                model_catalog({"provider": "kilo", "capability": "writer"}),
+                {"models": [available, writer]},
+            )
+            self.assertEqual(
+                model_catalog({"provider": "kilo", "capability": "intent"}),
+                {"models": [available]},
+            )
+            request.assert_called_once_with(kilo_catalog.URL, timeout=4)

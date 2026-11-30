@@ -2,6 +2,10 @@
 
 import httpx
 
+from xupon.adapters.intent_routing._chat_completions.catalog import (
+    ModelSuggestion,
+    suggestion,
+)
 from xupon.adapters.intent_routing._chat_completions.router import api_key
 from xupon.storage import configuration
 
@@ -16,7 +20,7 @@ SUPPORTED = {
 }
 
 
-def models() -> list[dict[str, str]]:
+def models() -> list[ModelSuggestion]:
     """Use documented models before setup and restrict them to active IDs with a key."""
     active = set(SUPPORTED)
     if key := api_key("groq", configuration.GROQ_API_KEY_FILE):
@@ -34,5 +38,7 @@ def models() -> list[dict[str, str]]:
             and item.get("active", True) is True
         }
     return [
-        {"id": key, "name": name} for key, name in SUPPORTED.items() if key in active
+        suggestion(key, name, 131_072)
+        for key, name in SUPPORTED.items()
+        if key in active
     ]

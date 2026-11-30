@@ -12,6 +12,8 @@ from typing import cast
 from xupon.storage.database import Database, current
 
 DEFAULT_KILO_MODEL = "kilo-auto/free"
+DEFAULT_GEMINI_MODEL = "gemini-3.1-flash-lite"
+DEFAULT_GEMINI_ROUTER_MODEL = "gemini-3.5-flash-lite"
 DEFAULT_KILO_ROUTER_MODEL = "baidu/ernie-5.5-flash-preview:free"
 DEFAULT_GROQ_ROUTER_MODEL = "openai/gpt-oss-20b"
 DEFAULT_OPENROUTER_ROUTER_MODEL = "baidu/ernie-5.5-flash-preview:free"
@@ -33,6 +35,7 @@ FIELDS = {
         "stt",
         "speaker_identification",
         "llm",
+        "gemini_model",
         "kilo_model",
         "router",
         "router_model",

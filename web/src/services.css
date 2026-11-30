@@ -4,9 +4,17 @@
 
 .service-grid {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
   align-items: start;
   gap: 1rem;
+}
+
+.service-credentials {
+  position: sticky;
+  top: 1rem;
+  min-width: 0;
+  max-height: calc(100dvh - 5rem);
+  overflow-y: auto;
 }
 
 .service-card {
@@ -55,6 +63,22 @@
   align-items: center;
   justify-content: space-between;
   gap: .4rem;
+}
+
+.credential-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .3rem;
+}
+
+.credential-requirement {
+  background: var(--muted);
+  color: var(--muted-foreground);
+}
+
+.credential-requirement.is-required {
+  background: var(--secondary);
+  color: var(--primary);
 }
 
 .service-actions {
@@ -236,5 +260,10 @@
 @media (max-width: 850px) {
   .service-grid {
     grid-template-columns: minmax(0, 1fr);
+  }
+  .service-credentials {
+    position: static;
+    max-height: none;
+    overflow: visible;
   }
 }

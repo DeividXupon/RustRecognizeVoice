@@ -84,10 +84,12 @@ function App() {
         onToggle={() => setCollapsed(!collapsed)}
       />
       <Main>
-        <div className="page-title">
-          <h1>{turnId ? t.turnDetails : overview ? t.overview : t[page]}</h1>
-          {overview && <Button asChild size="sm"><a href="#timeline">{t.timeline}</a></Button>}
-        </div>
+        {page === 'timeline' && !turnId ? <h1 className="sr-only">{t.timeline}</h1> : (
+          <div className="page-title">
+            <h1>{turnId ? t.turnDetails : overview ? t.overview : t[page]}</h1>
+            {overview && <Button asChild size="sm"><a href="#timeline">{t.timeline}</a></Button>}
+          </div>
+        )}
         {live.apply && live.apply !== 'idle' && <p className="notice" role="status">{t[live.apply]}</p>}
         {overview && <Overview live={live} t={t} zone={zone} />}
         {page === 'timeline' && (turnId ? <TurnView id={turnId} t={t} zone={zone} /> : <Timeline t={t} zone={zone} />)}
