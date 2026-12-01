@@ -1,7 +1,3 @@
-.services-page {
-  max-width: 72rem;
-}
-
 .service-grid {
   display: grid;
   grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);

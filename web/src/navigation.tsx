@@ -121,7 +121,7 @@ export function Navigation({ page, t, online, onToggle }: NavProps) {
           aria-label={t.menu}
           title={t.menu}
           onClick={() => {
-            if (window.matchMedia('(max-width: 767px)').matches)
+            if (window.matchMedia('(max-width: 1024px)').matches)
               menu.current?.showModal()
             else onToggle()
           }}

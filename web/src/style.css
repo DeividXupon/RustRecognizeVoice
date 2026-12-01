@@ -222,9 +222,7 @@ kbd {
 main[data-layout] {
   grid-area: 2/2/3/3;
   width: 100%;
-  max-width: 80rem;
   min-width: 0;
-  margin: 0 auto;
   padding: 1.5rem 1rem;
 }
 .page-title {
@@ -497,9 +495,6 @@ dialog::backdrop {
 .notice {
   margin-bottom: 1rem;
 }
-.form-column {
-  max-width: 44rem;
-}
 .fields label {
   display: grid;
   gap: 0.4rem;
@@ -536,8 +531,50 @@ dialog::backdrop {
   text-underline-offset: 3px;
   color: var(--primary);
 }
-.form-column {
+.settings-panels {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 28rem), 1fr));
+  align-items: start;
   margin-top: 1.4rem;
+}
+.personality-layout {
+  grid-template-columns: minmax(0, 1fr);
+}
+.personality-profile-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
+  gap: 1rem;
+}
+.personality-editor,
+.personality-profile-fields > * {
+  min-width: 0;
+}
+@container (min-width: 52rem) {
+  .personality-layout {
+    flex: 1;
+    grid-template-columns: clamp(15rem, 24%, 21rem) minmax(0, 1fr);
+    grid-template-rows: 1fr;
+  }
+  .personality-layout > :first-child {
+    align-self: start;
+  }
+  .personality-layout > p {
+    grid-column: 1 / -1;
+  }
+  .personality-editor .fields {
+    flex: 1;
+    grid-template-rows: auto 1fr auto auto;
+  }
+  .personality-prompt {
+    grid-template-rows: auto 1fr;
+  }
+  .personality-prompt textarea {
+    align-self: stretch;
+  }
+}
+main:has(.personality-layout) {
+  container-type: inline-size;
+  display: flex;
+  flex-direction: column;
 }
 .actions,
 .auth-link {
@@ -559,7 +596,7 @@ dialog::backdrop {
     min-height: auto;
   }
 }
-@media (max-width: 767px) {
+@media (max-width: 1024px) {
   .shell,
   .shell.collapsed {
     grid-template-columns: minmax(0, 1fr);
@@ -592,6 +629,8 @@ dialog::backdrop {
   kbd {
     display: none;
   }
+}
+@media (max-width: 767px) {
   .metric {
     font-size: 1.45rem;
   }

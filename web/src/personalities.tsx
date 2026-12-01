@@ -54,7 +54,7 @@ function ProfileForm({ initial, t }: { initial: Library; t: Labels }) {
   }
 
   return (
-    <div className="stack form-column">
+    <div className="stack personality-layout">
       <Card>
         <CardHeader>
           <CardTitle>{t.activePersonality}</CardTitle>
@@ -66,23 +66,27 @@ function ProfileForm({ initial, t }: { initial: Library; t: Labels }) {
             onChange={id => void change({ action: 'activate', id })} />
         </CardContent>
       </Card>
-      <Card>
+      <Card className="personality-editor">
         <CardHeader><CardTitle>{t.personalityProfiles}</CardTitle></CardHeader>
-        <CardContent>
+        <CardContent className="flex flex-1 flex-col">
           <form className="fields" onSubmit={save}>
-            <label htmlFor="edit-personality">{t.editPersonality}</label>
-            <SelectField id="edit-personality" label={t.editPersonality} value={draft.id} disabled={busy || dirty}
-              options={[{ value: '', label: t.newPersonality }, ...options]}
-              onChange={id => {
-                setDraft(library.profiles.find(p => p.id === id) ?? blank)
-                setError('')
-                setNotice('')
-              }} />
-            <label>{t.personalityName}
-              <Input required maxLength={80} value={draft.name} disabled={busy}
-                onChange={e => setDraft({ ...draft, name: e.target.value })} />
-            </label>
-            <div className="setting-field">
+            <div className="personality-profile-fields">
+              <div className="setting-field">
+                <label htmlFor="edit-personality">{t.editPersonality}</label>
+                <SelectField id="edit-personality" label={t.editPersonality} value={draft.id} disabled={busy || dirty}
+                  options={[{ value: '', label: t.newPersonality }, ...options]}
+                  onChange={id => {
+                    setDraft(library.profiles.find(p => p.id === id) ?? blank)
+                    setError('')
+                    setNotice('')
+                  }} />
+              </div>
+              <label>{t.personalityName}
+                <Input required maxLength={80} value={draft.name} disabled={busy}
+                  onChange={e => setDraft({ ...draft, name: e.target.value })} />
+              </label>
+            </div>
+            <div className="setting-field personality-prompt">
               <label htmlFor="personality-text">{t.personalityText}</label>
               <textarea id="personality-text" className="dashboard-control" rows={7} maxLength={8000} value={draft.text} disabled={busy}
                 onChange={e => setDraft({ ...draft, text: e.target.value })} />
