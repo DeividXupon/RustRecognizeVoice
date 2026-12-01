@@ -4,6 +4,9 @@ import pt from './locales/pt-BR.json'
 export type Labels = typeof en
 export const catalog = (language: string): Labels =>
   language.toLowerCase().startsWith('pt') ? pt : en
+export type Capability = 'tts' | 'stt' | 'speaker_identification' | 'llm' | 'router'
+export type FallbackKey = `${Capability}_fallbacks`
+
 export type Field =
   | 'ui_language'
   | 'speech_language'
@@ -31,8 +34,9 @@ export type Field =
   | 'conversation_initial_minutes'
   | 'conversation_extension_minutes'
 export type Settings = {
-  values: Record<Field, string> & { tts_provider?: string }
+  values: Record<Field, string> & { tts_provider?: string } & Partial<Record<FallbackKey, string>>
   tts_provider?: string
+  piper_model?: string
   key_configured: boolean
   kilo_key_configured: boolean
   groq_key_configured: boolean
@@ -164,6 +168,13 @@ export type OverviewData = {
   services: Provider[]
   errors: Log[]
 }
+export type RoutingEvent = {
+  id: number
+  occurred_at: number
+  stage: keyof Labels['flowIntentStages']
+  routes: string[]
+  tool: string | null
+}
 export type TurnDetails = {
   turn: {
     id: string
@@ -175,7 +186,8 @@ export type TurnDetails = {
     marks_ms: Record<string, number>
   }
   providers: Provider[]
-  tools: { id: string; tool: string; step: number | null; outcome: string; duration_ms: number; error_code: string | null }[]
+  tools: { id: string; tool: string; step: number | null; occurred_at: number; outcome: string; duration_ms: number; error_code: string | null }[]
+  routing_trace?: RoutingEvent[]
   logs: Log[]
   sources: Source[]
   wake: { detector: string; score: number | null; threshold: number | null; recognized: number | null }[]

@@ -130,8 +130,8 @@ class DashboardJourney(TerminalJourney):
             app_script = request("/app.js")[1]
             self.assertIn(b"Provedor de inten", app_script)
             self.assertIn(b"UncloseAI (Parakeet V3)", app_script)
-            self.assertIn(b"Groq intent model ID", app_script)
-            self.assertIn(b"OpenRouter intent model ID", app_script)
+            self.assertIn(b'"Groq intent model"', app_script)
+            self.assertIn(b'"OpenRouter intent model"', app_script)
             self.assertIn(b"CAM++ INT8", app_script)
             self.assertIn(b"Interaction flowchart", app_script)
             flow_bundle = re.search(rb"assets/turn-flow-[\w-]+\.js", app_script)

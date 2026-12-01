@@ -30,6 +30,7 @@ from xupon.conversation.routing.steps import (
 from xupon.conversation.tools import ToolCall
 from xupon.features.people.workflow import NOTIFICATION_FUNCTION, PeopleTurn
 from xupon.storage import telemetry
+from xupon.storage.routing_trace import trace
 
 RECOVERY_TIMEOUT_SECONDS = 8
 
@@ -84,6 +85,7 @@ async def plan_turn(
     steps = validate_steps(text, await router.classify(text, paths, context), paths)
     if not lease.active:
         raise asyncio.CancelledError
+    trace("decision", (step.path for step in steps))
     identity = people.pending_identity_path() if people else None
     short_reply = text.casefold().strip(" \t.!?,") in {"yes", "no", "sim", "não", "nao"}
     pending = state.current_pending(lease)
@@ -156,6 +158,7 @@ async def plan_turn(
         if summary:
             context = (*context, {SUMMARY_FIELD: summary})
         if context:
+            trace("context_retry")
             result = await router.classify(text, paths, context)
             if summary:
                 telemetry.log(
@@ -166,6 +169,8 @@ async def plan_turn(
                     telemetry.turn.get(),
                 )
             steps = validate_steps(text, result, paths)
+            if lease.active:
+                trace("decision", (step.path for step in steps))
         if steps[0].path == "needs_context":
             raise RoutingError("The referent is unresolved")
     if not lease.active:
@@ -194,6 +199,7 @@ async def recover_turn(
         context = (*context, {SUMMARY_FIELD: summary})
     if not lease.active:
         raise asyncio.CancelledError
+    trace("recovery_started")
     try:
         async with asyncio.timeout(RECOVERY_TIMEOUT_SECONDS):
             candidate = await router.recover_transcript(text, paths, context)
@@ -228,4 +234,5 @@ async def recover_turn(
         "Transcript repaired before routing.",
         telemetry.turn.get(),
     )
+    trace("recovery_accepted", (step.path for step in steps))
     return ready, steps

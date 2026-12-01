@@ -108,19 +108,28 @@ function record(value: unknown): Record<string, unknown> | undefined {
   return value && typeof value === 'object' ? value as Record<string, unknown> : undefined
 }
 
-function chosenRoutes(calls: Provider[]): string[] {
-  return [...new Set(calls.flatMap(call => {
-    if (call.outcome !== 'done') return []
-    const choices = record(call.diagnostics?.response?.body)?.choices
-    if (!Array.isArray(choices)) return []
-    const content = record(record(record(choices[0])?.message)?.content)
-    const steps = content?.steps
-    if (!Array.isArray(steps)) return []
-    return steps.flatMap(step => {
-      const path = record(step)?.path
-      return typeof path === 'string' && /^[\w.-]{1,100}$/.test(path) ? [path] : []
-    })
-  }))]
+function recordedMessage(call: Provider) {
+  if (call.outcome !== 'done') return undefined
+  const choices = record(call.diagnostics?.response?.body)?.choices
+  return Array.isArray(choices) ? record(record(choices[0])?.message) : undefined
+}
+
+function identifier(value: unknown): string | undefined {
+  return typeof value === 'string' && /^[\w.-]{1,100}$/.test(value) ? value : undefined
+}
+
+export function recordedRoutes(call: Provider): string[] {
+  const steps = record(recordedMessage(call)?.content)?.steps
+  if (!Array.isArray(steps)) return []
+  return steps.flatMap(step => {
+    const path = identifier(record(step)?.path)
+    return path ? [path] : []
+  })
+}
+
+export function recordedTool(call: Provider): string | undefined {
+  const calls = recordedMessage(call)?.tool_calls
+  return Array.isArray(calls) ? identifier(record(record(calls[0])?.function)?.name) : undefined
 }
 
 export function turnFlow(data: TurnDetails, milestones: Milestone[]): FlowStep[] {
@@ -130,11 +139,15 @@ export function turnFlow(data: TurnDetails, milestones: Milestone[]): FlowStep[]
     const phaseMarks = milestones.filter(mark => mark.phase === id)
     const calls = data.providers.filter(call => capabilities[id].includes(call.capability))
     const tools = id === 'tool' ? data.tools : []
-    if (!phaseMarks.length && !calls.length && !tools.length) return false
+    const routeEvents = id === 'routing' ? data.routing_trace ?? [] : []
+    if (!phaseMarks.length && !calls.length && !tools.length && !routeEvents.length) return false
+    const routes = routeEvents.length
+      ? routeEvents.filter(event => event.stage === 'dispatch').flatMap(event => event.routes)
+      : id === 'routing' ? calls.flatMap(recordedRoutes) : []
     steps.push({
       id, parentId, marks: phaseMarks, calls, tools,
-      routes: id === 'routing' ? chosenRoutes(calls) : [],
-      outcome: tools.at(-1)?.outcome ?? calls.at(-1)?.outcome,
+      routes: [...new Set(routes)],
+      outcome: tools.at(-1)?.outcome ?? (routeEvents.length ? undefined : calls.at(-1)?.outcome),
     })
     return true
   }

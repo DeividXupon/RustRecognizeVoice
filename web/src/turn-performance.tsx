@@ -15,7 +15,7 @@ export function TurnPerformance({ data, t, zone }: { data: TurnDetails; t: Label
     .map((mark, index, events) => ({ ...mark, from: events[index - 1]?.at ?? 0 }))
   return (
     <>
-      <Card>
+      <Card className="turn-flow-card">
         <CardHeader>
           <CardTitle>{t.turnNumber} {data.turn.worker_turn_id}</CardTitle>
           <CardDescription>{timestamp(data.turn.started_at, zone)} · {label(t, data.turn.trigger)}</CardDescription>
@@ -29,7 +29,7 @@ export function TurnPerformance({ data, t, zone }: { data: TurnDetails; t: Label
         </CardContent>
         {steps.length > 0 && <CardContent>
           <Suspense fallback={<p role="status">{t.loadingData}</p>}>
-            <TurnFlow steps={steps} t={t} />
+            <TurnFlow steps={steps} data={data} t={t} />
           </Suspense>
         </CardContent>}
       </Card>

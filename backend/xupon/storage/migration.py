@@ -38,6 +38,9 @@ def initialize(database: Database) -> None:
             )
         if version < 4:
             conn.execute("ALTER TABLE provider_calls ADD COLUMN diagnostics TEXT")
+        if version < 5:
+            for statement in schema.ROUTING_TRACE:
+                conn.execute(statement)
         for section in FIELDS:
             ensure_section(conn, database, section)
         if version == 0:

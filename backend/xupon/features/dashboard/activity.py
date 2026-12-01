@@ -207,6 +207,13 @@ def turn_details(database: Database, ident: str) -> dict[str, object] | None:
         )
         logs = rows("runtime_logs", "id,occurred_at,component,severity,code,message")
         wakes = rows("wake_events", "detector,score,threshold,recognized,occurred_at")
+        routing_trace = [
+            {**dict(row), "routes": json.loads(row["routes"])}
+            for row in conn.execute(
+                "SELECT id,occurred_at,stage,routes,tool FROM routing_trace WHERE turn_id=? ORDER BY id LIMIT 200",
+                (ident,),
+            )
+        ]
         sources = [
             dict(row)
             for row in conn.execute(
@@ -223,4 +230,5 @@ def turn_details(database: Database, ident: str) -> dict[str, object] | None:
         "logs": logs,
         "wake": wakes,
         "sources": sources,
+        "routing_trace": routing_trace,
     }
