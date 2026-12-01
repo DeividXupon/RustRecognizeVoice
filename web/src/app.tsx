@@ -84,7 +84,7 @@ function App() {
         online={online}
         onToggle={() => setCollapsed(!collapsed)}
       />
-      <Main fluid>
+      <Main>
         {page === 'timeline' && !turnId ? <h1 className="sr-only">{t.timeline}</h1> : (
           <div className="page-title">
             <h1>{turnId ? t.turnDetails : overview ? t.overview : t[page]}</h1>
@@ -104,7 +104,7 @@ function App() {
             {failed && <Button onClick={refresh}>{t.retry}</Button>}
           </CardContent></Card>
         ) : (
-          <div className={page === 'services' ? 'stack' : 'stack settings-panels'}>
+          <div className={page === 'services' ? 'stack services-page' : 'stack form-column'}>
             <SettingsForm key={page} area={page} settings={settings} t={t} reload={reload} />
             {page === 'google' && <GoogleAccount settings={settings} t={t} reload={reload} />}
             <SettingsHistory settings={settings} t={t} zone={zone} />

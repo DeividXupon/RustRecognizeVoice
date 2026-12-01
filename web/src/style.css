@@ -222,7 +222,9 @@ kbd {
 main[data-layout] {
   grid-area: 2/2/3/3;
   width: 100%;
+  max-width: 80rem;
   min-width: 0;
+  margin: 0 auto;
   padding: 1.5rem 1rem;
 }
 .page-title {
@@ -495,6 +497,9 @@ dialog::backdrop {
 .notice {
   margin-bottom: 1rem;
 }
+.form-column {
+  max-width: 44rem;
+}
 .fields label {
   display: grid;
   gap: 0.4rem;
@@ -531,9 +536,8 @@ dialog::backdrop {
   text-underline-offset: 3px;
   color: var(--primary);
 }
-.settings-panels {
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 28rem), 1fr));
-  align-items: start;
+.form-column,
+.personality-layout {
   margin-top: 1.4rem;
 }
 .personality-layout {
@@ -596,7 +600,7 @@ main:has(.personality-layout) {
     min-height: auto;
   }
 }
-@media (max-width: 1024px) {
+@media (max-width: 767px) {
   .shell,
   .shell.collapsed {
     grid-template-columns: minmax(0, 1fr);
@@ -629,8 +633,6 @@ main:has(.personality-layout) {
   kbd {
     display: none;
   }
-}
-@media (max-width: 767px) {
   .metric {
     font-size: 1.45rem;
   }
