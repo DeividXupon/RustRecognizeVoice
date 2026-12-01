@@ -8,11 +8,17 @@ import { Button } from './ui/button'
 import { PickerContainer } from './ui/picker-container'
 import { SelectField, type ServiceLocation } from './ui/select'
 
-const localIcons = new Map([['piper', AudioLines], ['uncloseai', Mic], ['sherpa_onnx', UserRound]])
+const adapterIcons = new Map([
+  ['piper', AudioLines], ['uncloseai', Mic], ['sherpa_onnx', UserRound],
+])
 
-function AdapterIcon({ name }: { name: string }) {
-  const Icon = localIcons.get(name)
-  return Icon ? <Icon size={16} aria-hidden="true" /> : <ProviderIcon brand={name} />
+function AdapterIcon({ name, fallbackLabel }: { name: string; fallbackLabel?: string }) {
+  const Icon = adapterIcons.get(name)
+  return Icon ? <Icon size={16} aria-hidden="true" /> : <ProviderIcon brand={name} fallbackLabel={fallbackLabel} />
+}
+
+export function backupsAfterPrimaryChange(primary: string, backups: string[], next: string) {
+  return backups.map(name => name === next ? primary : name).filter(name => name && name !== 'none')
 }
 
 export type FallbackProps = {
@@ -24,9 +30,9 @@ export type FallbackProps = {
   busy: boolean
   onChange: (order: string[]) => void
   settings: (name: string) => ReactNode
-  model: (name: string) => string | undefined
-  costLabel: (name: string, model: string) => string | undefined
-  location: (name: string) => { label: string; tone: ServiceLocation } | undefined
+  model?: (name: string) => string | undefined
+  costLabel?: (name: string, model: string) => string | undefined
+  location?: (name: string) => { label: string; tone: ServiceLocation } | undefined
 }
 
 export function FallbackOrder({ t, title, providers, selected, primary, busy, onChange, settings, model, costLabel, location }: FallbackProps) {
@@ -43,9 +49,9 @@ export function FallbackOrder({ t, title, providers, selected, primary, busy, on
   }
 
   function preview(name: string) {
-    const modelId = model(name)
-    const cost = costLabel(name, modelId ?? '')
-    const tag = location(name)
+    const modelId = model?.(name)
+    const cost = costLabel?.(name, modelId ?? '')
+    const tag = location?.(name)
     const tone = tag?.tone === 'cloud' ? 'remote' : tag?.tone
     return <span key={name} className="cascade-step">
       <span className="cascade-name"><AdapterIcon name={name} /><strong>{labels.get(name)}</strong>
@@ -65,7 +71,7 @@ export function FallbackOrder({ t, title, providers, selected, primary, busy, on
       <span className="cascade-logos" aria-hidden="true">
         {order.map((name, index) => <Fragment key={name}>
           {index > 0 && <ArrowRight className="cascade-arrow" size={13} />}
-          <span title={labels.get(name)}><AdapterIcon name={name} /></span>
+          <span title={labels.get(name)}><AdapterIcon name={name} fallbackLabel={labels.get(name)} /></span>
         </Fragment>)}
       </span>
     </button>
@@ -96,7 +102,7 @@ export function FallbackOrder({ t, title, providers, selected, primary, busy, on
             </div>
           </li>)}</ol>
           {available.length > 0 && <SelectField label={t.addFallback + ' · ' + title} value="" placeholder={t.addFallback} disabled={busy}
-            options={available.map(([value, label]) => ({ value, label, icon: <AdapterIcon name={value} />, tag: location(value) }))}
+            options={available.map(([value, label]) => ({ value, label, icon: <AdapterIcon name={value} />, tag: location?.(value) }))}
             onChange={name => onChange([...selected, name])} />}
         </div>
       </PickerContainer.Provider>

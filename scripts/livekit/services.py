@@ -99,6 +99,28 @@ async def write_kilo(case: Probe) -> None:
     await check_writer(KiloTextWriter(voice_enabled=False))
 
 
+async def write_claude(case: Probe) -> None:
+    """Given a fictional station name supplied as current tool evidence,
+    When Claude streams the response to a synthetic question,
+    Then the visible reply names that station.
+    Source: docs/guides/providers.md#claude
+    """
+    from xupon.adapters.llm.claude.text import ClaudeTextWriter
+
+    await check_writer(ClaudeTextWriter(voice_enabled=False))
+
+
+async def write_openai(case: Probe) -> None:
+    """Given a fictional station name supplied as evidence,
+    When the OpenAI Responses writer streams a reply,
+    Then its visible text names the station.
+    Source: docs/guides/providers.md#openai
+    """
+    from xupon.adapters.llm.openai.text import OpenAITextWriter
+
+    await check_writer(OpenAITextWriter(voice_enabled=False))
+
+
 async def check_writer(writer: TextWriter) -> None:
     """Require the visible stream to name the station supplied as tool evidence."""
     try:

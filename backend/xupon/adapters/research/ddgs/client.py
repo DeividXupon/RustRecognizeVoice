@@ -19,9 +19,9 @@ class DdgsSearch:
     @measure("ddgs", "research")
     async def search(self, query: str) -> dict[str, object]:
         """Run blocking vendor I/O off the voice loop and return bounded evidence."""
-        language, *subtags = regional().speech_language.lower().split("-")
-        region = subtags[-1] if subtags and len(subtags[-1]) == 2 else ""
-        locale = f"{region}-{language}" if region else "wt-wt"
+        settings = regional()
+        country = settings.speech_country
+        locale = f"{country.lower()}-{settings.speech_code}" if country else "wt-wt"
 
         async def fetch(page: int) -> object:
             """Run one page off the voice loop and map vendor failures."""

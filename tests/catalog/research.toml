@@ -1,6 +1,9 @@
 [suites]
+"tests/backend/adapters/research/exa/test_exa_search.py" = "backend/xupon/adapters/research/exa"
 "tests/backend/research/domain/test_search_query.py" = "backend/xupon/features/research/query.py"
 "tests/backend/research/integration/test_direct_search.py" = "backend/xupon/features/research/direct.py"
 "tests/backend/research/integration/test_answers_research.py" = "backend/xupon/conversation/tool_dispatch.py"
 "tests/backend/research/integration/test_research_routing__dispatch.py" = "backend/xupon/conversation/tool_dispatch.py"
 "tests/backend/research/integration/test_research_routing__results.py" = "backend/xupon/conversation/tool_dispatch.py"
+"tests/backend/adapters/research/openai/test_openai_search.py" = "backend/xupon/adapters/research/openai"
+"tests/backend/adapters/research/claude/test_claude_search.py" = "backend/xupon/adapters/research/claude"

@@ -1,4 +1,11 @@
 {
+  "claude_model": "claude-sonnet-5-5",
+  "claude_router_model": "claude-haiku-5-5",
+  "openai_model": "gpt-5.4-mini",
+  "openai_router_model": "gpt-5.4-nano",
+  "openai_stt_model": "gpt-transcribe",
+  "openai_tts_model": "gpt-realtime-2.1-mini",
+  "openai_voice": "marin",
   "stt": "elevenlabs",
   "speaker_identification": "elevenlabs",
   "llm": "gemini",

@@ -10,6 +10,7 @@ from xupon.adapters.intent_routing.gemini.client import VertexClient
 from xupon.adapters.intent_routing.gemini.router import GeminiIntentRouter
 from xupon.adapters.intent_routing.groq.router import GroqIntentRouter
 from xupon.adapters.intent_routing.kilo.router import KiloIntentRouter
+from xupon.adapters.intent_routing.openai.router import OpenAIIntentRouter
 from xupon.adapters.intent_routing.openrouter.router import OpenRouterIntentRouter
 from xupon.conversation.routing.contracts import SUMMARY_FIELD, RouteStep
 from xupon.conversation.routing.recovery import TranscriptRecovery
@@ -51,6 +52,7 @@ class TranscriptRecoveryWireTests(unittest.IsolatedAsyncioTestCase):
             GeminiIntentRouter,
             KiloIntentRouter,
             GroqIntentRouter,
+            OpenAIIntentRouter,
             OpenRouterIntentRouter,
         ):
             with self.subTest(provider=kind.__name__):
@@ -106,6 +108,7 @@ class TranscriptRecoveryWireTests(unittest.IsolatedAsyncioTestCase):
                         "KILO_API_KEY": "fixture",
                         "GROQ_API_KEY": "fixture",
                         "OPENROUTER_API_KEY": "fixture",
+                        "OPENAI_API_KEY": "fixture",
                     },
                 ):
                     try:

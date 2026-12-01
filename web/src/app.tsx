@@ -18,7 +18,6 @@ const settingsLayout = {
   services: 'services-page',
   prefs: 'preferences-page',
   google: 'google-page',
-  websearch: 'form-column',
 }
 
 function decodeTurn(value: string) {
@@ -80,7 +79,7 @@ function App() {
     : ''
   const zone = settings?.values.timezone
   const overview = page === 'activity'
-  const setup = page === 'services' || page === 'prefs' || page === 'google' || page === 'websearch'
+  const setup = page === 'services' || page === 'prefs' || page === 'google'
   useEffect(() => {
     if (setup) refresh()
   }, [setup, page, live.apply, refresh])

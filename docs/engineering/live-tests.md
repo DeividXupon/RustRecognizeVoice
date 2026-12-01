@@ -15,6 +15,14 @@ The full command attempts every hosted network case once and returns failure if 
 
 | Selector | Remote work per run | Local environment |
 | --- | --- | --- |
+| `stt.openai` | One final transcription of a synthetic English appointment request | `OPENAI_API_KEY` |
+| `intent_routing.claude` | Classify a Lisbon forecast request and select the weather tool | `ANTHROPIC_API_KEY` |
+| `llm.claude` | Stream a reply naming a fictional station from supplied evidence | `ANTHROPIC_API_KEY` |
+| `research.claude` | Run one hosted web search and verify a cited public source | `ANTHROPIC_API_KEY` |
+| `intent_routing.openai` | Classify a Lisbon forecast request and select the weather tool | `OPENAI_API_KEY` |
+| `llm.openai` | Stream a reply that identifies a fictional station from supplied evidence | `OPENAI_API_KEY` |
+| `tts.openai` | Request a whispered sentence in both modes and verify non-silent 24 kHz streaming PCM and batch WAV | `OPENAI_API_KEY`, optional `XUPON_OPENAI_TTS_MODEL` to select the speech model |
+| `research.openai` | Run hosted web search for Python documentation and require a public citation | `OPENAI_API_KEY` |
 | `stt.elevenlabs` | One realtime transcription of the public synthetic appointment request | `ELEVENLABS_API_KEY` |
 | `stt.groq` | One final transcription of the synthetic English command with Whisper Large V3 | `GROQ_API_KEY` |
 | `stt.google` | One streaming transcription of the same English PCM | `GOOGLE_CLOUD_PROJECT`, `GOOGLE_APPLICATION_CREDENTIALS` |
@@ -38,21 +46,26 @@ The deterministic offline tests still cover malformed replies, timeouts, cancell
 
 ### Intent provider contracts
 
-These explicit probes send a synthetic weather question and validate that the router selects the weather tool with Lisbon as the location. The probe ends at tool selection. Kilo uses anonymous access. Export the corresponding API key for Groq or OpenRouter. The probes use each adapter's default model. Run them individually from the checkout.
+These explicit probes send a synthetic weather question and validate that the router selects the weather tool with Lisbon as the location. The probe ends at tool selection. Kilo uses anonymous access. Export the corresponding API key for Claude, Groq, OpenAI or OpenRouter. The probes use each adapter's default model. Run them individually from the checkout.
 
 ```sh
 make test-live CASE=intent_routing.kilo
 make test-live CASE=intent_routing.groq
 make test-live CASE=intent_routing.openrouter
+make test-live CASE=intent_routing.openai
+make test-live CASE=intent_routing.claude
 ```
 
 ### Direct research contracts
 
-DDGS and SearXNG probes query public information about Python through the production adapters and require relevant excerpts and sources. Run them from the intended user's network. The SearXNG probe uses the dependency prepared by setup. Set `XUPON_LIVE_SEARXNG_URL` to exercise an external JSON endpoint instead. Both cases run without a model account. [Direct search setup](../guides/providers.md#direct-search)
+The research probes query public information about Python through the production adapters and require relevant excerpts and sources. Run them from the intended user's network. DDGS and managed SearXNG require no account. To exercise an external SearXNG endpoint, set `XUPON_LIVE_SEARXNG_URL`. The Exa probe requires an exported `EXA_API_KEY` and makes one billable Lite request. [Direct search setup](../guides/providers.md#direct-search)
 
 ```sh
 make test-live CASE=research.ddgs
 make test-live CASE=research.searxng
+make test-live CASE=research.exa
+make test-live CASE=research.openai
+make test-live CASE=research.claude
 ```
 
 ## GitHub configuration

@@ -9,6 +9,8 @@ from unittest.mock import patch
 from xupon.adapters.llm.gemini.answers import GoogleAnswers
 from xupon.adapters.llm.gemini.text import GeminiTextWriter
 from xupon.adapters.llm.kilo.text import KiloTextWriter
+from xupon.adapters.llm.claude.text import ClaudeTextWriter
+from xupon.adapters.llm.openai.text import OpenAITextWriter
 from xupon.bootstrap.regional import regional
 from xupon.features.dashboard import personalities
 from xupon.storage import configuration
@@ -37,7 +39,7 @@ class PersonalityTests(unittest.TestCase):
     ) -> None:
         """Given a household with the original Xupon personality and no selection,
         When it creates, activates, switches, edits and clears profiles across worker restarts,
-        Then Gemini and Kilo receive only the active text and speech-only directions, and drafts persist.
+        Then each writer uses the active text, limits voice directions to spoken replies and keeps drafts inactive.
 
         Source: docs/reference/configuration.md#personality-profiles
         """
@@ -86,6 +88,8 @@ class PersonalityTests(unittest.TestCase):
             GoogleAnswers("test-project", False),
             GeminiTextWriter("test-project", voice_enabled=False),
             KiloTextWriter(voice_enabled=False),
+            ClaudeTextWriter(voice_enabled=False),
+            OpenAITextWriter(voice_enabled=False),
         ):
             self.assertIn(draft["text"], writer.instruction)
             self.assertNotIn(draft["voice"], writer.instruction)
@@ -94,7 +98,8 @@ class PersonalityTests(unittest.TestCase):
         self.assertIsNotNone(personalities.change(self.db, replacement)["revision"])
         configuration.pin(self.db)
         self.assertIn(replacement["text"], KiloTextWriter().instruction)
-        self.assertIn(draft["voice"], KiloTextWriter().instruction)
+        for writer in (KiloTextWriter(), ClaudeTextWriter(), OpenAITextWriter()):
+            self.assertIn(draft["voice"], writer.instruction)
         self.assertIsNotNone(select("")["revision"])
         initialize(self.db)
         configuration.pin(self.db)

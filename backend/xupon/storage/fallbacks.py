@@ -3,10 +3,10 @@
 from collections.abc import Mapping
 
 PROVIDER_OPTIONS = {
-    "tts": ("elevenlabs", "piper"),
-    "stt": ("elevenlabs", "google", "groq", "uncloseai"),
-    "router": ("gemini", "kilo", "groq", "openrouter"),
-    "llm": ("gemini", "kilo"),
+    "tts": ("elevenlabs", "piper", "openai"),
+    "stt": ("elevenlabs", "google", "groq", "uncloseai", "openai"),
+    "router": ("gemini", "kilo", "groq", "openrouter", "openai", "claude"),
+    "llm": ("gemini", "kilo", "openai", "claude"),
     "speaker_identification": ("elevenlabs", "sherpa_onnx"),
 }
 FALLBACK_FIELDS = {name + "_fallbacks": name for name in PROVIDER_OPTIONS}

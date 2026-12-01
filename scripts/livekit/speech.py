@@ -136,6 +136,32 @@ async def synthesize_piper(case: Probe) -> None:
         await stream.aclose()
 
 
+async def synthesize_openai(case: Probe) -> None:
+    """Given a short sentence marked for whispered delivery and an OpenAI project key,
+    When the production voice renders it in streaming and legacy modes,
+    Then both outputs contain non-silent 24 kHz mono PCM.
+    Source: docs/guides/providers.md#openai
+    """
+    os.environ["XUPON_TTS_PROVIDER"] = "openai"
+    providers = Providers.from_config()
+    text = "[whispers] The morning sky is clear."
+    check_wav(
+        providers.synthesizer(streaming=False).synthesize(text, threading.Event())
+    )
+
+    async def fragments() -> AsyncGenerator[str, None]:
+        """Split the direction across the streaming text boundary."""
+        yield text[:4]
+        yield text[4:]
+
+    stream = providers.synthesizer(streaming=True)
+    try:
+        async with aclosing(stream.stream(fragments())) as audio:
+            check_pcm(b"".join([chunk async for chunk in audio]))
+    finally:
+        await stream.aclose()
+
+
 async def identify(case: Probe) -> None:
     """Given a test enrollment for a different voice and public synthetic speech,
     When the production speaker library identifies the clip,

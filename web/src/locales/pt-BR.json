@@ -21,7 +21,8 @@
   "serviceGroups": {
     "audio": "Áudio",
     "people": "Pessoas",
-    "language": "Interpretação e resposta"
+    "language": "Interpretação e resposta",
+    "tools": "Ferramentas"
   },
   "fallbackOrder": "Ordem da cascata",
   "noFallbacks": "Sem adaptadores de reserva",
@@ -85,6 +86,9 @@
     "recover_transcript": "Tentar corrigir a transcrição"
   },
   "providerReasons": {
+    "missing_key": "Este serviço precisa de uma chave de API válida.",
+    "invalid_response": "O serviço retornou uma resposta ilegível ou em formato inesperado.",
+    "no_sources": "A pesquisa não encontrou fontes públicas utilizáveis.",
     "http_error": "O serviço retornou um erro HTTP.",
     "connection_error": "A chamada falhou na conexão ou no transporte.",
     "timeout": "O serviço demorou para responder.",
@@ -172,6 +176,18 @@
   "kilo_model": "Modelo de respostas do Kilo Gateway",
   "kilo_api_key": "Chave de API do Kilo Gateway",
   "groq_api_key": "Chave de API da Groq",
+  "claude_model": "Modelo de resposta do Claude",
+  "claude_router_model": "Modelo de intenção do Claude",
+  "claude_search_model": "Modelo de pesquisa web do Claude",
+  "anthropic_api_key": "Chave de API da Anthropic",
+  "openai_model": "Modelo de resposta da OpenAI",
+  "openai_router_model": "Modelo de intenção da OpenAI",
+  "openai_search_model": "Modelo de pesquisa web da OpenAI",
+  "openai_stt_model": "Modelo de transcrição da OpenAI",
+  "openai_tts_model": "Modelo de síntese da OpenAI",
+  "openai_voice": "Voz da OpenAI",
+  "openai_api_key": "Chave de API da OpenAI",
+  "exa_api_key": "Chave de API da Exa",
   "openrouter_api_key": "Chave de API do OpenRouter",
   "kiloFreeLimit": "Kilo Gateway: os modelos gratuitos permitem 200 requisições por hora por IP.",
   "kiloKeyHint": "A chave é opcional para modelos gratuitos.",
@@ -239,6 +255,7 @@
   "agenda": "Agenda",
   "people": "Pessoas",
   "websearch": "Pesquisa web",
+  "websearchHint": "Cada pesquisa começa pelo buscador principal. Se ele falhar ou não encontrar fontes utilizáveis, o Xupon tenta os demais na ordem escolhida.",
   "hideGenericLogs": "Ocultar logs genéricos",
   "activityHints": {
     "worker": "O processo de voz detecta a frase de ativação, reconhece a fala e gera respostas.",
@@ -371,7 +388,9 @@
   "elevenV3Languages": "Mais de 70 idiomas",
   "windows_output_device": "Dispositivo de saída no Windows",
   "research_enabled": "Permitir pesquisa web",
-  "search_engines": "Ordem dos motores de busca",
+  "search_engines": "Buscador principal",
+  "exa_model": "Modo de busca da Exa",
+  "legacySearchMode": "Legado",
   "searxng_url": "Endereço externo do SearXNG",
   "managedSearxng": "Automático (gerenciado pelo Xupon)",
   "holiday_region": "Região dos feriados",

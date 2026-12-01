@@ -4,12 +4,12 @@ Choose the contract for the capability you want to change. The feature owns the 
 
 | Capability | Contract | Current implementation |
 | --- | --- | --- |
-| Speech to text | [SpeechRecognizer and RecognitionStream](../../backend/xupon/voice_interaction/speech_input/ports.py) | [ElevenLabs, Google, Groq or UncloseAI](../../backend/xupon/adapters/stt/) |
+| Speech to text | [SpeechRecognizer and RecognitionStream](../../backend/xupon/voice_interaction/speech_input/ports.py) | [ElevenLabs, Google, Groq, OpenAI or UncloseAI](../../backend/xupon/adapters/stt/) |
 | Speaker identification | [SpeakerRecognizer](../../backend/xupon/features/people/identification.py) | [ElevenLabs](../../backend/xupon/adapters/speaker_identification/elevenlabs/), [Sherpa-ONNX](../../backend/xupon/adapters/speaker_identification/sherpa_onnx/) or `none` |
-| Intent classification and function selection | [IntentRouter](../../backend/xupon/conversation/routing/contracts.py) | [Gemini, Kilo Gateway, Groq and OpenRouter](../../backend/xupon/adapters/intent_routing/) |
-| Reply text | [TextWriter](../../backend/xupon/conversation/routing/replies.py) | [Gemini](../../backend/xupon/adapters/llm/gemini/text.py) or [Kilo Gateway](../../backend/xupon/adapters/llm/kilo/text.py) |
-| Web research | [Research](../../backend/xupon/conversation/tools.py) | [DDGS and SearXNG](../../backend/xupon/adapters/research/) |
-| Text to speech | [SpeechSynthesizer and BatchSpeechSynthesizer](../../backend/xupon/voice_interaction/speech_output/ports.py) | [ElevenLabs](../../backend/xupon/adapters/tts/elevenlabs/) or [Piper](../../backend/xupon/adapters/tts/piper/) |
+| Intent classification and function selection | [IntentRouter](../../backend/xupon/conversation/routing/contracts.py) | [Claude, Gemini, Kilo Gateway, Groq, OpenAI and OpenRouter](../../backend/xupon/adapters/intent_routing/) |
+| Reply text | [TextWriter](../../backend/xupon/conversation/routing/replies.py) | [Claude, Gemini, Kilo Gateway or OpenAI](../../backend/xupon/adapters/llm/) |
+| Web research | [Research](../../backend/xupon/conversation/tools.py) | [DDGS, SearXNG, Exa, Claude and OpenAI](../../backend/xupon/adapters/research/) |
+| Text to speech | [SpeechSynthesizer and BatchSpeechSynthesizer](../../backend/xupon/voice_interaction/speech_output/ports.py) | [ElevenLabs, Piper or OpenAI](../../backend/xupon/adapters/tts/) |
 
 ## Provider cascades
 
@@ -17,7 +17,7 @@ Under **Services**, each capability has a primary and an optional ordered list o
 
 A streaming writer or synthesizer can switch until the first text or audio is delivered. After that point a failure ends the stream to prevent duplicate output. Batch speech retries the whole reply before playback. Speech recognition retains up to one capture (30 seconds of mono PCM16) and replays it on error. Cancellation discards the pending operation. An unknown speaker or an empty final transcript is a valid result. Intent fallback retries the model call that classifies or selects a tool. Tool execution stays outside the cascade.
 
-The providers profile stores ordered JSON arrays under `tts_fallbacks`, `stt_fallbacks`, `speaker_identification_fallbacks`, `router_fallbacks` and `llm_fallbacks`. Missing lists default to empty. Each new operation starts at the effective primary, including after a successful fallback.
+The providers profile stores ordered JSON arrays under `tts_fallbacks`, `stt_fallbacks`, `speaker_identification_fallbacks`, `router_fallbacks` and `llm_fallbacks`. Missing provider fallback lists default to empty. Web research stores its primary and backups together in the research profile’s `engines` array, which defaults to `["ddgs", "searxng"]`. Each new operation starts at the effective primary, including after a successful fallback.
 
 ## Replace ElevenLabs speech output
 

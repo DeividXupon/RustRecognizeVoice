@@ -1,4 +1,4 @@
-"""Exercise the two Chat Completions routing adapters with synthetic responses."""
+"""Exercise the Chat Completions routing adapters with synthetic responses."""
 
 import json
 import unittest
@@ -11,6 +11,7 @@ from unittest.mock import AsyncMock, Mock, patch
 import httpx
 
 from xupon.adapters.intent_routing.groq.router import GroqIntentRouter
+from xupon.adapters.intent_routing.openai.router import OpenAIIntentRouter
 from xupon.adapters.intent_routing.openrouter.router import OpenRouterIntentRouter
 from xupon.bootstrap.providers import ProviderSettings, ReplyOptions
 from xupon.bootstrap.regional import message
@@ -32,6 +33,12 @@ PROVIDERS = (
         "groq",
         "openai/gpt-oss-20b",
         "https://api.groq.com/openai/v1/chat/completions",
+    ),
+    (
+        OpenAIIntentRouter,
+        "openai",
+        "gpt-5.4-nano",
+        "https://api.openai.com/v1/chat/completions",
     ),
     (
         OpenRouterIntentRouter,
@@ -74,7 +81,7 @@ class ChatCompletionsRouterTests(unittest.IsolatedAsyncioTestCase):
     """Verify transport, evidence, selection and failure at the provider boundaries."""
 
     async def test_configured_provider_handles_portuguese_weather_turn(self) -> None:
-        """Given either configured intent provider and a synthetic weather service,
+        """Given a configured intent provider and a synthetic weather service,
         When a Portuguese weather request goes through production composition,
         Then the selected route dispatches one validated forecast and passes its result to the writer.
 
@@ -141,7 +148,7 @@ class ChatCompletionsRouterTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_route_and_select_use_separate_requests(self) -> None:
         """Given a Portuguese weather request and eligible context,
-        When either adapter classifies and selects a tool,
+        When each adapter classifies and selects a tool,
         Then it makes a JSON Schema request and a branch-local native function request.
 
         Source: docs/engineering/intent-routing.md#follow-a-request
@@ -199,7 +206,7 @@ class ChatCompletionsRouterTests(unittest.IsolatedAsyncioTestCase):
                             "recent_records": list(context),
                         },
                     )
-                    if provider == "groq":
+                    if provider in ("groq", "openai"):
                         self.assertIn("max_completion_tokens", body)
                         self.assertNotIn("provider", body)
                     else:
@@ -292,7 +299,7 @@ class ChatCompletionsRouterTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_saved_key_and_rate_limit_preserve_the_error_body(self) -> None:
         """Given a saved key and a service rate-limit rejection,
-        When either router sends a request,
+        When each router sends a request,
         Then it sends the key and retains the error body with credentials masked.
 
         Source: docs/engineering/providers.md#change-the-recognizer-writer-or-router
@@ -351,7 +358,7 @@ class ChatCompletionsRouterTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_rejects_missing_key_and_incomplete_classification(self) -> None:
         """Given a missing credential or truncated decision,
-        When either router attempts classification,
+        When each router attempts classification,
         Then it reports missing authentication locally and rejects incomplete replies.
 
         Source: docs/engineering/intent-routing.md#follow-a-request

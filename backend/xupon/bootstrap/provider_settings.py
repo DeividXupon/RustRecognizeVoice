@@ -5,6 +5,7 @@ import json
 from pathlib import Path
 from collections.abc import Mapping
 from dataclasses import dataclass, field
+from xupon.storage import claude_settings, openai_settings
 from xupon.storage.fallbacks import load_fallbacks
 from xupon.storage.configuration import (
     DEFAULT_GEMINI_MODEL,
@@ -34,6 +35,15 @@ class ProviderSettings:
     gemini_model: str = DEFAULT_GEMINI_MODEL
 
     fallbacks: Mapping[str, tuple[str, ...]] = field(default_factory=dict)
+
+    openai_model: str = openai_settings.TEXT_MODEL
+    openai_router_model: str = openai_settings.ROUTER_MODEL
+    openai_stt_model: str = openai_settings.TRANSCRIBE_MODEL
+    openai_tts_model: str = openai_settings.SPEECH_MODEL
+    openai_voice: str = openai_settings.VOICE
+
+    claude_model: str = claude_settings.TEXT_MODEL
+    claude_router_model: str = claude_settings.ROUTER_MODEL
 
     def chain(self, capability: str, primary: str) -> tuple[str, ...]:
         """Start each operation with the effective primary, including environment overrides."""
@@ -100,4 +110,19 @@ class ProviderSettings:
             ),
             read_model("gemini_model", defaults.gemini_model, "Gemini"),
             load_fallbacks(profile),
+            claude_model=read_model("claude_model", defaults.claude_model, "Claude"),
+            claude_router_model=read_model(
+                "claude_router_model", defaults.claude_router_model, "Claude"
+            ),
+            openai_model=read_model("openai_model", defaults.openai_model, "OpenAI"),
+            openai_router_model=read_model(
+                "openai_router_model", defaults.openai_router_model, "OpenAI"
+            ),
+            openai_stt_model=read_model(
+                "openai_stt_model", defaults.openai_stt_model, "OpenAI"
+            ),
+            openai_tts_model=read_model(
+                "openai_tts_model", defaults.openai_tts_model, "OpenAI"
+            ),
+            openai_voice=read_model("openai_voice", defaults.openai_voice, "OpenAI"),
         )

@@ -36,6 +36,12 @@ class RegionalSettings:
         return self.speech_language.split("-")[0]
 
     @property
+    def speech_country(self) -> str | None:
+        """Return the optional two-letter country for region-aware web searches."""
+        _, separator, country = self.speech_language.rpartition("-")
+        return country if separator and len(country) == 2 else None
+
+    @property
     def speech_catalog(self) -> Language:
         """Select the available catalog for spoken messages independently of the UI language."""
         return "pt-BR" if self.speech_code == "pt" else "en"

@@ -29,17 +29,31 @@ export type Field =
   | 'openrouter_router_model'
   | 'research_enabled'
   | 'search_engines'
+  | 'exa_model'
+  | 'claude_model'
+  | 'claude_router_model'
+  | 'claude_search_model'
+  | 'openai_model'
+  | 'openai_router_model'
+  | 'openai_search_model'
+  | 'openai_stt_model'
+  | 'openai_tts_model'
+  | 'openai_voice'
   | 'searxng_url'
   | 'windows_output_device'
   | 'conversation_initial_minutes'
   | 'conversation_extension_minutes'
 export type Settings = {
   values: Record<Field, string> & { tts_provider?: string } & Partial<Record<FallbackKey, string>>
+  exa_models: [string, string][]
   tts_provider?: string
   piper_model?: string
   key_configured: boolean
   kilo_key_configured: boolean
   groq_key_configured: boolean
+  anthropic_key_configured: boolean
+  openai_key_configured: boolean
+  exa_key_configured: boolean
   openrouter_key_configured: boolean
   google_configured: boolean
   locked: string[]

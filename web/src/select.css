@@ -47,6 +47,7 @@
 
 .provider-icon { flex: none; width: 1rem; height: 1rem; }
 .dark .provider-icon-mono { filter: invert(1); }
+.dark .provider-icon:is([data-brand="exa"], [data-brand="searxng"]) { filter: brightness(1.5); }
 
 .dashboard-select-trigger > svg { flex: none; color: var(--muted-foreground); }
 .dashboard-select-trigger > .picker-option-tag { margin-inline-start: auto; }

@@ -98,7 +98,7 @@ fn research_status_stays_visible_with_answer_context_speaker_and_scroll() {
 fn completed_research_shows_the_search_engine_and_source_links() {
     crate::i18n::use_portuguese_for_test();
     for width in [36, 80] {
-        for engine in ["DDGS", "SearXNG"] {
+        for engine in ["DDGS", "SearXNG", "Exa", "OpenAI", "Claude"] {
             let mut app = App::new(&crate::cli::Args::parse_from(["xupon", "--no-voice"]));
             app.speech_phase = TranscriptionPhase::Done;
             app.transcript = "Pesquise isso.".into();

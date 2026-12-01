@@ -1,4 +1,5 @@
 [suites]
+"tests/tooling/test_model_downloads.py" = "scripts/download-models.py"
 "tests/tooling/test_commit_messages.py" = "scripts/check-commit-msg.py"
 "tests/tooling/test_benchmark_comparison.py" = "scripts/benchkit/comparison.py"
 "tests/tooling/test_benchmarks.py" = "scripts/benchkit"

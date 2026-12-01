@@ -27,16 +27,31 @@ _STYLES = {
     "normal": "neutral tone",
 }
 _EVENTS = {
-    "risada": "chuckles", "gargalhada": "laughing", "suspiro": "sighs",
-    "pausa curta": "short pause", "pausa": "short pause", "pausa longa": "long pause",
-    "laugh": "laughing", "chuckle": "chuckles", "sigh": "sighs",
-    "gasp": "gasps", "breath": "inhales deeply", "cough": "coughs",
-    "throat-clearing": "clears throat", "short pause": "short pause", "long pause": "long pause",
+    "risada": "chuckles",
+    "gargalhada": "laughing",
+    "suspiro": "sighs",
+    "pausa curta": "short pause",
+    "pausa": "short pause",
+    "pausa longa": "long pause",
+    "laugh": "laughing",
+    "chuckle": "chuckles",
+    "sigh": "sighs",
+    "gasp": "gasps",
+    "breath": "inhales deeply",
+    "cough": "coughs",
+    "throat-clearing": "clears throat",
+    "short pause": "short pause",
+    "long pause": "long pause",
 }
 _ALIASES = {
-    "laughing": "laugh", "laughs": "laugh",
-    "whispering": "sussurro", "shouting": "enfase", "grito": "enfase",
-    "medium pause": "pausa", "idle": "neutral", "irritated": "annoyed",
+    "laughing": "laugh",
+    "laughs": "laugh",
+    "whispering": "sussurro",
+    "shouting": "enfase",
+    "grito": "enfase",
+    "medium pause": "pausa",
+    "idle": "neutral",
+    "irritated": "annoyed",
 }
 _TAG = re.compile(r"(?<!\\)\[([^\]\r\n]{1,32})\]")
 
@@ -44,8 +59,9 @@ _TAG = re.compile(r"(?<!\\)\[([^\]\r\n]{1,32})\]")
 def _normalize(value: str) -> str:
     """Normalize accents and case before looking up a stage direction."""
     normalized = unicodedata.normalize("NFD", value.casefold())
-    normalized = " ".join("".join(char for char in normalized
-                                   if not unicodedata.combining(char)).split())
+    normalized = " ".join(
+        "".join(char for char in normalized if not unicodedata.combining(char)).split()
+    )
     return normalized
 
 
@@ -57,8 +73,13 @@ _catalog_path = next(
 )
 _catalog = json.loads(_catalog_path.read_text(encoding="utf8"))
 _EYES = {**_catalog["moods"], **_catalog["reactions"]}
-_LABELS: dict[str, str] = {_normalize(entry["label"]): tag for tag, entry in _EYES.items()}
-REACTION_INSTRUCTION += message("assistant.eyes", spoken=True, expressions=", ".join(_EYES))
+_LABELS: dict[str, str] = {
+    _normalize(entry["label"]): tag for tag, entry in _EYES.items()
+}
+REACTION_INSTRUCTION += message(
+    "assistant.eyes", spoken=True, expressions=", ".join(_EYES)
+)
+
 
 def _name(value: str) -> str:
     """Resolve a recognized alias or localized label to the canonical tag name."""
@@ -76,22 +97,44 @@ def _direction(name: str) -> str | None:
 
 # Descriptive directions already sent to ElevenLabs by the project.
 _NATIVE_EYES = {
-    _STYLES["ameaca"]: "mysterious", _STYLES["proclamacao"]: "proud",
-    _STYLES["ofendido"]: "angry", _STYLES["encantado"]: "curious",
-    _STYLES["triunfo"]: "excited", _STYLES["resmungo"]: "muttering",
-    _STYLES["sussurro"]: "whispers", _STYLES["enfase"]: "loudly",
+    _STYLES["ameaca"]: "mysterious",
+    _STYLES["proclamacao"]: "proud",
+    _STYLES["ofendido"]: "angry",
+    _STYLES["encantado"]: "curious",
+    _STYLES["triunfo"]: "excited",
+    _STYLES["resmungo"]: "muttering",
+    _STYLES["sussurro"]: "whispers",
+    _STYLES["enfase"]: "loudly",
     _STYLES["normal"]: "neutral",
-    "laughing": "laughs", "mischievous": "mischievously", "dryly": "deadpan",
-    "delighted": "happy", "pleased": "happy", "intrigued": "curious",
-    "inhales softly": "inhales deeply", "warm": "affectionate",
+    "laughing": "laughs",
+    "mischievous": "mischievously",
+    "dryly": "deadpan",
+    "delighted": "happy",
+    "pleased": "happy",
+    "intrigued": "curious",
+    "inhales softly": "inhales deeply",
+    "warm": "affectionate",
     "conversational": "friendly",
 }
 _GESTURES = {
-    "laughs": 1.4, "chuckles": .8, "giggles": 1., "sighs": 1.3,
-    "gasps": .65, "gulps": .7, "clears throat": .75, "yawns": 1.7,
-    "crying": 2., "sobbing": 1.8, "coughs": .8, "inhales deeply": 1.3, "exhales sharply": .7,
-    "sigh of relief": 1.5, "short pause": .45, "long pause": 1.2,
-    "nodding": 1.1, "shaking": 1.1,
+    "laughs": 1.4,
+    "chuckles": 0.8,
+    "giggles": 1.0,
+    "sighs": 1.3,
+    "gasps": 0.65,
+    "gulps": 0.7,
+    "clears throat": 0.75,
+    "yawns": 1.7,
+    "crying": 2.0,
+    "sobbing": 1.8,
+    "coughs": 0.8,
+    "inhales deeply": 1.3,
+    "exhales sharply": 0.7,
+    "sigh of relief": 1.5,
+    "short pause": 0.45,
+    "long pause": 1.2,
+    "nodding": 1.1,
+    "shaking": 1.1,
 }
 _NATIVE_TAG = re.compile(r"\[([^\]\r\n]+)\]")
 
@@ -110,9 +153,19 @@ def _native_eye(direction: str) -> str | None:
     return None
 
 
+def speech_direction(tag: str) -> tuple[str, bool] | None:
+    """Resolve a writer tag or prepared direction and identify one-shot gestures."""
+    # Prepared theatrical directions can be longer than the writer's original tags.
+    direction = tag if tag in _STYLES.values() else _direction(_name(tag))
+    if direction is None:
+        return None
+    return direction, _native_eye(direction) in _GESTURES
+
+
 @dataclass
 class _EyeCue:
     """Locate one expression change in synthesized text and optionally in aligned audio."""
+
     offset: int
     estimate: float
     tag: str
@@ -127,11 +180,11 @@ class ExpressionTrack:
         """Initialize timing estimates and index any speech already available."""
         self.cues: list[_EyeCue] = []
         self.letters = ""
-        self.estimate = 0.
+        self.estimate = 0.0
         self.duration = duration
         self._aligned = 0
         self._bracket: str | None = None
-        self._bracket_time = 0.
+        self._bracket_time = 0.0
         self._last_cue = -1
         self._restored = False
         self.style = "friendly"
@@ -142,11 +195,13 @@ class ExpressionTrack:
         # Incremental parsing keeps each tag intact across LLM deltas.
         start = 0
         for match in _NATIVE_TAG.finditer(speech):
-            self._words(speech[start:match.start()])
+            self._words(speech[start : match.start()])
             start = match.end()
             tag = _native_eye(match[1])
             if tag:
-                self.cues.append(_EyeCue(len(self.letters), self.estimate, tag, self.style))
+                self.cues.append(
+                    _EyeCue(len(self.letters), self.estimate, tag, self.style)
+                )
                 if tag in _GESTURES:
                     self.estimate += _GESTURES[tag]
                 else:
@@ -157,19 +212,30 @@ class ExpressionTrack:
         """Estimate elapsed speech time from letters and punctuation between cues."""
         letters = "".join(c.lower() for c in words if c.isalnum())
         self.letters += letters
-        self.estimate += len(letters) / 14. + sum(words.count(c) for c in ",.!?;:") * .12
+        self.estimate += (
+            len(letters) / 14.0 + sum(words.count(c) for c in ",.!?;:") * 0.12
+        )
 
     def align(self, data: object, chunk_start: float) -> None:
         """Bind cues to provider character timestamps relative to chunk_start seconds. Stop on alignment divergence."""
         if self._aligned < 0 or not isinstance(data, dict):
             return
         chars, times = data.get("chars"), data.get("char_start_times_ms")
-        if not isinstance(chars, list) or not isinstance(times, list) or len(chars) != len(times):
+        if (
+            not isinstance(chars, list)
+            or not isinstance(times, list)
+            or len(chars) != len(times)
+        ):
             return
         for token, ms in zip(chars, times):
-            if not isinstance(token, str) or type(ms) not in (int, float) or not math.isfinite(ms) or ms < 0:
+            if (
+                not isinstance(token, str)
+                or type(ms) not in (int, float)
+                or not math.isfinite(ms)
+                or ms < 0
+            ):
                 continue
-            when = chunk_start + ms / 1000.
+            when = chunk_start + ms / 1000.0
             for char in token:
                 if char == "[":
                     self._bracket, self._bracket_time = "", when
@@ -177,24 +243,34 @@ class ExpressionTrack:
                     if char == "]":
                         tag = _native_eye(self._bracket)
                         for cue in self.cues:
-                            if cue.offset == self._aligned and cue.tag == tag and cue.aligned is None:
+                            if (
+                                cue.offset == self._aligned
+                                and cue.tag == tag
+                                and cue.aligned is None
+                            ):
                                 cue.aligned = self._bracket_time
                                 break
                         self._bracket = None
                     else:
                         self._bracket += char
                 elif char.isalnum():
-                    if self.letters[self._aligned:self._aligned+1] != char.lower():
+                    if self.letters[self._aligned : self._aligned + 1] != char.lower():
                         # Spelling out numbers can change the word sequence.
                         self._aligned = -1
                         return
                     # Some packets contain only spoken words. Anchor the intent to the next word
                     # and estimate the duration of any vocalization omitted by the provider.
                     for cue in self.cues:
-                        if (cue.offset == self._aligned and cue.aligned is None
-                                and cue.estimate > 0 and cue.tag not in _GESTURES
-                                and not any(other.offset == cue.offset and other.tag in _GESTURES
-                                            for other in self.cues)):
+                        if (
+                            cue.offset == self._aligned
+                            and cue.aligned is None
+                            and cue.estimate > 0
+                            and cue.tag not in _GESTURES
+                            and not any(
+                                other.offset == cue.offset and other.tag in _GESTURES
+                                for other in self.cues
+                            )
+                        ):
                             cue.aligned = when
                     self._aligned += 1
 
@@ -202,11 +278,15 @@ class ExpressionTrack:
         """Return a changed eye expression for the playback position or None when no update is due."""
         if not self.cues:
             return None
-        scale = self.duration / self.estimate if self.duration and self.estimate else 1.
+        scale = (
+            self.duration / self.estimate if self.duration and self.estimate else 1.0
+        )
         latest = self._last_cue
         for i in range(latest + 1, len(self.cues)):
             cue = self.cues[i]
-            if seconds < (cue.aligned if cue.aligned is not None else cue.estimate * scale):
+            if seconds < (
+                cue.aligned if cue.aligned is not None else cue.estimate * scale
+            ):
                 break
             latest = i
         if latest < 0:
@@ -240,19 +320,22 @@ def prepare_speech(text: str) -> tuple[str, str]:
         direction = _direction(name)
         if direction is None:
             continue
-        append_words(text[position:match.start()])
+        append_words(text[position : match.start()])
         visible.append(" ")
         speech.append(f" [{direction}] ")
         position = match.end()
     append_words(text[position:])
+
     def normalize(value: list[str]) -> str:
         """Collapse horizontal whitespace while retaining visible paragraph boundaries."""
         return re.sub(r"[^\S\n]+", " ", "".join(value)).strip()
+
     return normalize(visible), normalize(speech)
 
 
 class _IncrementalWhitespace:
     """Retain whitespace between deltas until the next visible character arrives."""
+
     def __init__(self) -> None:
         """Begin at the left edge of a new text stream."""
         self.started = False
@@ -305,16 +388,25 @@ class IncrementalSpeechParser:
             if self.pending[0] == "[" and self.previous != "\\":
                 close = self.pending.find("]")
                 prefix = self.pending[1:close] if close >= 0 else self.pending[1:]
-                if close < 0 and len(prefix) <= 32 and not any(c in prefix for c in "\r\n"):
+                if (
+                    close < 0
+                    and len(prefix) <= 32
+                    and not any(c in prefix for c in "\r\n")
+                ):
                     break
                 if 1 <= close <= 33 and not any(c in prefix for c in "\r\n"):
                     name = _name(prefix)
                     direction = _direction(name)
-                    value, self.pending = self.pending[:close + 1], self.pending[close + 1:]
+                    value, self.pending = (
+                        self.pending[: close + 1],
+                        self.pending[close + 1 :],
+                    )
                     if direction is not None:
                         self._append(" ", f" [{direction}] ", output)
                     else:
-                        self._append(value, value.replace("[", "(").replace("]", ")"), output)
+                        self._append(
+                            value, value.replace("[", "(").replace("]", ")"), output
+                        )
                     self.previous = "]"
                     continue
             value, self.pending = self.pending[0], self.pending[1:]
@@ -330,7 +422,13 @@ class IncrementalSpeechParser:
         if self.pending:
             value = self.pending
             name = _name(value[1:]) if value.startswith("[") else ""
-            known = tuple(_STYLES) + tuple(_EVENTS) + tuple(_ALIASES) + tuple(_EYES) + tuple(_LABELS)
+            known = (
+                tuple(_STYLES)
+                + tuple(_EVENTS)
+                + tuple(_ALIASES)
+                + tuple(_EYES)
+                + tuple(_LABELS)
+            )
             # Discard a direction truncated by the token limit before it can become literal speech.
             if not (name and any(tag.startswith(name) for tag in known)):
                 self._append(value, value.replace("[", "(").replace("]", ")"), output)

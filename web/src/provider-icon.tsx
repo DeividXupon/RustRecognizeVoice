@@ -4,6 +4,7 @@ const logos = {
   cohere: 'cohere-color',
   deepseek: 'deepseek-color',
   elevenlabs: 'elevenlabs',
+  exa: 'exa-color',
   gemini: 'gemini-color',
   google: 'google-color',
   groq: 'groq',
@@ -16,6 +17,7 @@ const logos = {
   openai: 'openai',
   openrouter: 'openrouter',
   qwen: 'qwen-color',
+  searxng: 'searxng-color',
   xai: 'xai',
   zai: 'zai',
 }
@@ -37,14 +39,15 @@ export function modelBrand(id: string): Brand | undefined {
   if (model.includes('/')) return publishers.get(model.split('/', 1)[0])
   if (model.startsWith('gemma-')) return 'google'
   if (model.startsWith('llama-')) return 'meta'
-  if (model.startsWith('gpt-oss-')) return 'openai'
+  if (model.startsWith('claude-')) return 'claude'
+  if (model.startsWith('gpt-')) return 'openai'
   return undefined
 }
 
-export function ProviderIcon({ brand }: { brand?: string }) {
-  if (!brand || !Object.hasOwn(logos, brand)) return null
+export function ProviderIcon({ brand, fallbackLabel }: { brand?: string; fallbackLabel?: string }) {
+  if (!brand || !Object.hasOwn(logos, brand)) return fallbackLabel ?? null
   const name = logos[brand as Brand]
   const monochrome = name.endsWith('-color') ? '' : ' provider-icon-mono'
-  return <img className={'provider-icon' + monochrome} src={`/provider-icons/${name}.svg`}
+  return <img className={'provider-icon' + monochrome} data-brand={brand} src={`/provider-icons/${name}.svg`}
     alt="" width={16} height={16} />
 }

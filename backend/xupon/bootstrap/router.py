@@ -53,6 +53,22 @@ def openrouter_router(project: str | None, settings: ProviderSettings) -> Intent
     )
 
 
+def claude_router(project: str | None, settings: ProviderSettings) -> IntentRouter:
+    """Bind Claude tool use to the independent intent model."""
+    from xupon.adapters.intent_routing.claude.router import ClaudeIntentRouter
+    from xupon.bootstrap.regional import regional
+
+    return ClaudeIntentRouter(settings.claude_router_model, regional().speech_language)
+
+
+def openai_router(project: str | None, settings: ProviderSettings) -> IntentRouter:
+    """Bind native tool selection to the installation's OpenAI routing model."""
+    from xupon.adapters.intent_routing.openai.router import OpenAIIntentRouter
+    from xupon.bootstrap.regional import regional
+
+    return OpenAIIntentRouter(settings.openai_router_model, regional().speech_language)
+
+
 def build_router(
     project: str | None,
     *,
@@ -69,6 +85,8 @@ def build_router(
             "kilo": kilo_router,
             "groq": groq_router,
             "openrouter": openrouter_router,
+            "claude": claude_router,
+            "openai": openai_router,
         }
     )
     names = config.chain("router", config.router)

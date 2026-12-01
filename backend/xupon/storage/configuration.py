@@ -9,6 +9,7 @@ import time
 from pathlib import Path
 from typing import cast
 
+from xupon.storage import claude_settings, openai_settings
 from xupon.storage.fallbacks import FALLBACK_FIELDS
 from xupon.storage.database import Database, current
 
@@ -19,8 +20,17 @@ DEFAULT_KILO_ROUTER_MODEL = "baidu/ernie-5.5-flash-preview:free"
 DEFAULT_GROQ_ROUTER_MODEL = "openai/gpt-oss-20b"
 DEFAULT_OPENROUTER_ROUTER_MODEL = "baidu/ernie-5.5-flash-preview:free"
 KILO_API_KEY_FILE = Path("data/dashboard/kilo/api-key")
+ANTHROPIC_API_KEY_FILE = Path("data/dashboard/anthropic/api-key")
+OPENAI_API_KEY_FILE = Path("data/dashboard/openai/api-key")
+EXA_API_KEY_FILE = Path("data/dashboard/exa/api-key")
 GROQ_API_KEY_FILE = Path("data/dashboard/groq/api-key")
 OPENROUTER_API_KEY_FILE = Path("data/dashboard/openrouter/api-key")
+
+PROVIDER_DEFAULTS = (
+    openai_settings.PROVIDER_DEFAULTS | claude_settings.PROVIDER_DEFAULTS
+)
+SEARCH_DEFAULTS = openai_settings.SEARCH_DEFAULTS | claude_settings.SEARCH_DEFAULTS
+MODEL_DEFAULTS = PROVIDER_DEFAULTS | SEARCH_DEFAULTS
 
 FIELDS = {
     "audio": ("windows_output_device", "windows_output_name"),
@@ -35,6 +45,7 @@ FIELDS = {
     ),
     "providers": (
         *FALLBACK_FIELDS,
+        *PROVIDER_DEFAULTS,
         "stt",
         "speaker_identification",
         "llm",
@@ -55,7 +66,13 @@ FIELDS = {
         "weather_location",
         "units",
     ),
-    "research": ("enabled", "engines", "searxng_url"),
+    "research": (
+        "enabled",
+        "engines",
+        "searxng_url",
+        "exa_model",
+        *SEARCH_DEFAULTS,
+    ),
     "speakers": ("enabled", "model"),
     "tts": (
         "provider",
@@ -71,6 +88,18 @@ FIELDS = {
 Profile = dict[str, object]
 Profiles = dict[str, Profile]
 _pinned: Profiles | None = None
+
+
+def provider_key_paths() -> dict[str, Path]:
+    """Locate the private credentials edited by the Services form."""
+    return {
+        "kilo_api_key": KILO_API_KEY_FILE,
+        "groq_api_key": GROQ_API_KEY_FILE,
+        "anthropic_api_key": ANTHROPIC_API_KEY_FILE,
+        "openai_api_key": OPENAI_API_KEY_FILE,
+        "exa_api_key": EXA_API_KEY_FILE,
+        "openrouter_api_key": OPENROUTER_API_KEY_FILE,
+    }
 
 
 def read_object(path: Path, *, optional: bool = False) -> Profile:

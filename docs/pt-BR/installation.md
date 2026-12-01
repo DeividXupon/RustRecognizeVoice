@@ -12,7 +12,7 @@ sudo apt install build-essential curl python3-venv libportaudio2 libspeexdsp1 pu
 bash scripts/setup.sh
 ```
 
-Instale Rust pelo [rustup](https://rustup.rs/) se o comando `cargo` ainda não estiver disponível. O setup compila a interface, cria `.venv`, instala o openWakeWord com o runtime ONNX e baixa os extratores de áudio, Silero VAD e Smart Turn com verificação SHA-256. Também prepara o SearXNG integrado em um ambiente Python próprio. A aplicação usa a CPU para detecção local. [Dependências do worker](../../backend/requirements.txt) · [Busca na web](integrations.md#busca-direta-com-ddgs-e-searxng)
+Instale Rust pelo [rustup](https://rustup.rs/) se o comando `cargo` ainda não estiver disponível. O setup compila a interface, cria `.venv`, instala o openWakeWord com o runtime ONNX e baixa os extratores de áudio, Silero VAD e Smart Turn com verificação SHA-256. Também prepara o SearXNG integrado em um ambiente Python próprio. A aplicação usa a CPU para detecção local. [Dependências do worker](../../backend/requirements.txt) · [Busca na web](integrations.md#busca-direta)
 
 Para desenvolver, rode `make setup` depois de instalar os pacotes do sistema. Ele prepara o ambiente Python e as ferramentas Rust e ativa as verificações de commit neste clone. [Comandos de desenvolvimento](../../AGENTS.md#verify-a-change)
 

@@ -1,5 +1,8 @@
 {
   "enabled": false,
   "engines": ["ddgs", "searxng"],
-  "searxng_url": ""
+  "searxng_url": "",
+  "claude_search_model": "claude-sonnet-5-5",
+  "openai_search_model": "gpt-5.4-mini",
+  "exa_model": "lite"
 }
