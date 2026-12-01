@@ -13,6 +13,7 @@ from xupon.bootstrap.regional import load_settings
 from xupon.conversation.memory import DEFAULT_CONTEXT_MINUTES
 from xupon.features.research.settings import external_searxng_url
 from xupon.storage import configuration as db_settings
+from xupon.storage.fallbacks import FALLBACK_FIELDS, parse_fallbacks
 from xupon.storage.database import current
 from xupon.voice_interaction.speech_output.ports import VoiceError
 
@@ -25,6 +26,7 @@ REGIONAL = (
     "holiday_region",
 )
 PROFILES = {
+    **dict.fromkeys(FALLBACK_FIELDS, "providers"),
     **dict.fromkeys(REGIONAL, "regional"),
     "stt": "providers",
     "llm": "providers",
@@ -111,7 +113,7 @@ def locked_fields() -> list[str]:
 
 
 def _provider_key_paths() -> dict[str, Path]:
-    """Locate the private credentials edited by the voice and services form."""
+    """Locate the private credentials edited by the Services form."""
     return {
         "kilo_api_key": db_settings.KILO_API_KEY_FILE,
         "groq_api_key": db_settings.GROQ_API_KEY_FILE,
@@ -129,6 +131,9 @@ def settings(
         or profiles[section].get(STORE_KEY.get(key, key), "")
         for key, section in PROFILES.items()
     }
+    for key in FALLBACK_FIELDS:
+        chain = profiles["providers"].get(key, [])
+        values[key] = ",".join(parse_fallbacks(FALLBACK_FIELDS[key], chain))
     values["llm"] = values["llm"] or "gemini"
     tts_provider = values["tts_provider"]
     values["tts_provider"] = (
@@ -288,7 +293,14 @@ def save(
         fields.setdefault(name, {})[key] = parsed
     if "regional" in profiles:
         load_settings(values=profiles["regional"])
-    if changes.keys() & {"llm", "router", "gemini_model", "router_model"}:
+    if changes.keys() & {
+        "llm",
+        "router",
+        "gemini_model",
+        "router_model",
+        "llm_fallbacks",
+        "router_fallbacks",
+    }:
         configured = profiles["providers"]
         llm, router, writer, intent = (
             os.environ.get(ENV[key]) or configured.get(key, default)
@@ -299,7 +311,12 @@ def save(
                 ("router_model", db_settings.DEFAULT_GEMINI_ROUTER_MODEL),
             )
         )
-        if llm == router == "gemini" and writer == intent:
+        writers = (llm, *parse_fallbacks("llm", configured.get("llm_fallbacks", [])))
+        routers = (
+            router,
+            *parse_fallbacks("router", configured.get("router_fallbacks", [])),
+        )
+        if "gemini" in writers and "gemini" in routers and writer == intent:
             raise InputError("gemini_models_must_differ")
     database = current()
     if database is None:
@@ -333,6 +350,15 @@ def save(
 
 def _parse_field(field: str, value: str) -> object:
     """Validate the configurable capability value without opening a network connection."""
+    if field in FALLBACK_FIELDS:
+        try:
+            return list(
+                parse_fallbacks(
+                    FALLBACK_FIELDS[field], value.split(",") if value else []
+                )
+            )
+        except ValueError as error:
+            raise InputError("invalid_settings") from error
     choices = (
         ("llm", ("gemini", "kilo")),
         ("router", ("gemini", "kilo", "groq", "openrouter")),

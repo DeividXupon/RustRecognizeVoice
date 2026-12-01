@@ -6,7 +6,7 @@ Use `XUPON_SPEAKER_IDENTIFICATION_PROVIDER=none` to turn off identification inde
 
 ## Connect ElevenLabs
 
-1. In your ElevenLabs workspace, choose a voice you can access and copy its voice ID. Enter the ID under **Voice and services** in the web dashboard. The launcher also accepts `XUPON_TTS_VOICE_ID`. If you set that only in the launcher's `.env`, export it in the shell before running a Python setup utility directly. [Voice configuration template](../../config/tts.example.json)
+1. In your ElevenLabs workspace, choose a voice you can access and copy its voice ID. Enter the ID under **Services** in the web dashboard. The launcher also accepts `XUPON_TTS_VOICE_ID`. If you set that only in the launcher's `.env`, export it in the shell before running a Python setup utility directly. [Voice configuration template](../../config/tts.example.json)
 2. Create a key in the same workspace. Enable **Speech to Text** for transcription and speaker identification, **Text to Speech** for spoken replies and **Voices: Read** to run the voice-access check. Restrict the key to the capabilities you use. [ElevenLabs authentication](https://elevenlabs.io/docs/api-reference/authentication)
 3. From the repository root, enter the key at the hidden prompt. The utility checks access to that voice, then saves the key with mode `0600` at `api_key_file`. To check an existing key without generating audio, use the second command.
 
@@ -21,13 +21,13 @@ Speaker identification is an optional additional ElevenLabs request per utteranc
 
 ## Use Sherpa-ONNX for local speaker identification
 
-In **Voice & services → Voice input**, select **Sherpa-ONNX · CAM++ INT8** under **Identify who is speaking** and save. Xupon compares each utterance with approved recordings from its [voice enrollment](features.md#people-calendar-and-reminders). Finish enrollment for anyone whose profile still lacks local recordings. The equivalent installation override is `XUPON_SPEAKER_IDENTIFICATION_PROVIDER=sherpa_onnx`.
+In **Services → People → Identify the speaker**, select **Sherpa-ONNX · CAM++ INT8** and save. Xupon compares each utterance with approved recordings from its [voice enrollment](features.md#people-calendar-and-reminders). Finish enrollment for anyone whose profile still lacks local recordings. The equivalent installation override is `XUPON_SPEAKER_IDENTIFICATION_PROVIDER=sherpa_onnx`.
 
 With enrollment in place, Xupon downloads the public model, about 8.6 MB, when identification first needs it. The worker runs the model on the CPU with a local cache. The downloadable model and local inference require no API key. Audio and voice embeddings stay on the device for this capability. [CAM++ INT8 model](https://huggingface.co/Luigi/campplus-zh-en-onnx)
 
 ## Use UncloseAI Parakeet V3 for transcription
 
-In the Xupon dashboard, open **Voice & services** and select **UncloseAI (Parakeet V3)** under **Understand my speech**. You can also select it with `XUPON_STT_PROVIDER=uncloseai`. On the first start with Parakeet selected, Xupon downloads about 2.5 GB of model files into the installation's `models/` directory. Allow the model to finish loading before speaking.
+In the Xupon dashboard, open **Services** and select **UncloseAI (Parakeet V3)** under **Understand my speech**. You can also select it with `XUPON_STT_PROVIDER=uncloseai`. On the first start with Parakeet selected, Xupon downloads about 2.5 GB of model files into the installation's `models/` directory. Allow the model to finish loading before speaking.
 
 The worker runs the model itself on the CPU. Once the files are cached, transcription can run offline and requires no API key. Parakeet automatically detects the spoken language, including Portuguese, and displays the transcript at the end of the utterance. [Parakeet model card](https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3)
 
@@ -42,7 +42,7 @@ mkdir -p models/piper
 .runtime/piper/bin/python -m piper.download_voices --download-dir models/piper pt_BR-cadu-medium
 ```
 
-In **Voice & services → Voice output → Voice model**, choose **Piper · Local** and save. Xupon starts the server at startup and when applying a switch to Piper. It stops its server when switching away or exiting. An already running Piper server on the configured loopback port is reused. To select Piper at launch, set `XUPON_TTS_PROVIDER=piper`. This override takes precedence over the dashboard choice. Set `XUPON_SPEECH_LANGUAGE=pt-BR` to match the example voice.
+In **Services → Voice output → Voice model**, choose **Piper · Local** and save. Xupon starts the server at startup and when applying a switch to Piper. It stops its server when switching away or exiting. An already running Piper server on the configured loopback port is reused. To select Piper at launch, set `XUPON_TTS_PROVIDER=piper`. This override takes precedence over the dashboard choice. Set `XUPON_SPEECH_LANGUAGE=pt-BR` to match the example voice.
 
 Set `XUPON_PIPER_MODEL` to use another installed voice and `XUPON_PIPER_PORT` to change the loopback port. An existing server uses its own loaded voice. Piper needs no ElevenLabs key for synthesis. Transcription, speaker identification and reply writing use their configured providers. Piper reads the reply without the ElevenLabs performance cues. [Piper HTTP server](https://github.com/OHF-Voice/piper1-gpl/blob/main/docs/API_HTTP.md) · [Voice licensing](https://github.com/OHF-Voice/piper1-gpl/blob/main/docs/LICENSING.md)
 
@@ -58,7 +58,7 @@ To select **Google Speech** for transcription, enable the Cloud Speech-to-Text A
 
 ## Connect Kilo Gateway
 
-Open **Voice & services** in the dashboard and select **Kilo Gateway** under **Reply provider**. Keep the default `kilo-auto/free` or enter a model ID from the Kilo catalog. Free models allow **200 requests per hour per IP**, with or without a key. For a model that requires authentication, enter a Kilo API key. Use **Remove saved key** and save to return to anonymous access. [Kilo model catalog](https://kilo.ai/models) · [Kilo rate limits](https://kilo.ai/docs/gateway/usage-and-billing)
+Open **Services** in the dashboard and select **Kilo Gateway** under **Reply provider**. Keep the default `kilo-auto/free` or enter a model ID from the Kilo catalog. Free models allow **200 requests per hour per IP**, with or without a key. For a model that requires authentication, enter a Kilo API key. Use **Remove saved key** and save to return to anonymous access. [Kilo model catalog](https://kilo.ai/models) · [Kilo rate limits](https://kilo.ai/docs/gateway/usage-and-billing)
 
 To route intent through Kilo, select **Kilo Gateway** under **Intent provider**. The default model is `baidu/ernie-5.5-flash-preview:free` and supports anonymous requests. Enter a Kilo key when using a paid model such as `moonshotai/kimi-k2.6`. The intent and reply models are configured independently. Private profile registration still uses Gemini on Vertex AI.
 
@@ -70,11 +70,11 @@ Use `XUPON_ROUTER_PROVIDER=kilo` and `XUPON_KILO_ROUTER_MODEL` for intent overri
 
 ## Connect Groq or OpenRouter for intent
 
-Under **Voice & services → Intent provider**, select **Groq** or **OpenRouter**, enter the selected provider's API key and save. Groq defaults to `openai/gpt-oss-20b` and OpenRouter defaults to `baidu/ernie-5.5-flash-preview:free`. Both defaults have free quotas and require a key. An alternate model needs JSON Schema output and native function calls. Set the reply writer independently under **Reply provider**. [Groq limits](https://console.groq.com/docs/rate-limits) · [OpenRouter free variants](https://openrouter.ai/docs/guides/routing/model-variants/free)
+Under **Services → Intent provider**, select **Groq** or **OpenRouter**, enter the selected provider's API key and save. Groq defaults to `openai/gpt-oss-20b` and OpenRouter defaults to `baidu/ernie-5.5-flash-preview:free`. Both defaults have free quotas and require a key. An alternate model needs JSON Schema output and native function calls. Set the reply writer independently under **Reply provider**. [Groq limits](https://console.groq.com/docs/rate-limits) · [OpenRouter free variants](https://openrouter.ai/docs/guides/routing/model-variants/free)
 
 ### Choose an intent or reply model
 
-The dashboard loads model suggestions when you open **Voice & services** or change a provider. Use the arrow beside the editable model ID to search the list. Model rows show the context window in tokens, published parameter counts where known and free-tier labels for free gateway variants. Gemini offers documented text models for both roles. When Gemini handles both roles, choose distinct models. Override the Gemini writer with `XUPON_GEMINI_MODEL`. [Gemini models](https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/guides/gemini-3-5-flash) · [GPT-OSS parameter counts](https://deploymentsafety.openai.com/gpt-oss)
+The dashboard loads model suggestions when you open **Services** or change a provider. Use the arrow beside the editable model ID to search the list. Model rows show the context window in tokens, published parameter counts where known and free-tier labels for free gateway variants. Gemini offers documented text models for both roles. When Gemini handles both roles, choose distinct models. Override the Gemini writer with `XUPON_GEMINI_MODEL`. [Gemini models](https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/guides/gemini-3-5-flash) · [GPT-OSS parameter counts](https://deploymentsafety.openai.com/gpt-oss)
 
 Kilo Gateway suggests text models for replies and requires JSON Schema and native tool support for intent suggestions. OpenRouter supplies text candidates with those capabilities, and Xupon checks their endpoints for required function calls before filling the model ID. Groq's suggestions start with documented compatible IDs. A configured key restricts those suggestions to IDs available to the account. [Kilo catalog](https://kilo.ai/docs/gateway/models-and-providers) · [OpenRouter models](https://openrouter.ai/docs/api/api-reference/models/list-all-models-and-their-properties) · [Groq Structured Outputs](https://console.groq.com/docs/structured-outputs)
 
@@ -99,3 +99,7 @@ If the first page contains one to nine usable sources, Xupon requests a second p
 ```
 
 Setup installs DDGS and a pinned copy of SearXNG with its own Python environment. A blank SearXNG address uses the managed dependency. Xupon starts a subprocess when it needs that engine, sends the query over a local pipe and closes the subprocess when the lookup ends. The managed process contacts public search engines and has no listening port. The former default address `http://127.0.0.1:8080` also selects managed mode. Other addresses select an external instance with JSON search enabled. Direct search requires internet access. The reply model receives the selected excerpts. [Dependency setup](../../scripts/setup-searxng.py) · [SearXNG source and AGPL license](https://github.com/searxng/searxng/tree/d96f0ec9bbb8555bd379334a4adcbd1dc06575d5) · [SearXNG search API](https://docs.searxng.org/dev/search_api.html)
+
+## Backup providers
+
+In **Services**, select the gear in the service card header, add its backup providers, arrange their priority and save. For example, an installed Piper voice can speak when ElevenLabs rejects a credential before playback starts. Each request begins with the primary. See [Provider cascades](../engineering/providers.md#provider-cascades) for streaming and interruption behavior.

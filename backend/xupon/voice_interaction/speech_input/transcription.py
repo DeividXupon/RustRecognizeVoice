@@ -164,6 +164,7 @@ class CommandTranscriber:
         self.endpoint_metrics = []
         self.request_id, self.text, self.deadline = request_id, "", None
         self.turn_incomplete = False
+        self.provides_partials = getattr(self.api, "provides_partials", True)
         self.audio_sent = False
         self.words, self.progress_deadline = (), None
         self.progress_started, self.progress_warned = None, False
@@ -235,7 +236,9 @@ class CommandTranscriber:
             )
             return
         self.stream.finish()
-        self.deadline = self.clock() + FINAL_TIMEOUT_S
+        self.deadline = self.clock() + getattr(
+            self.api, "final_timeout_s", FINAL_TIMEOUT_S
+        )
         reasons = {
             "limit": localized("transcription.the_30_s_limit_was_reached"),
             "words": localized(
@@ -350,7 +353,14 @@ class CommandTranscriber:
             if request_id != self.request_id or self.capture is None:
                 continue
             kind = result["kind"]
-            if kind == "streaming":
+            if kind == "retrying":
+                self.text, self.words = "", ()
+                self.progress_started = self.progress_deadline = None
+                self.provides_partials = result.get("provides_partials", True)
+                self.progress_warned = False
+                if not self.capture.done:
+                    self._progress()
+            elif kind == "streaming":
                 if not self.capture.done and self.progress_deadline is None:
                     # Start the window after login and connection setup complete.
                     self._text_progress(initial=True)
@@ -408,12 +418,14 @@ class CommandTranscriber:
                         and self.capture.silence_ms >= 1000
                     )
                 ):
-                    self._complete(
-                        "error",
-                        message=localized(
-                            "transcription.transcription_stalled_for_10_seconds_try"
-                        ),
+                    reason = localized(
+                        "transcription.transcription_stalled_for_10_seconds_try"
                     )
+                    if callable(stalled := getattr(self.stream, "stalled", None)):
+                        self.progress_deadline = None
+                        stalled(reason)
+                    else:
+                        self._complete("error", message=reason)
                 elif not self.progress_warned:
                     self.progress_warned = True
                     self._progress()

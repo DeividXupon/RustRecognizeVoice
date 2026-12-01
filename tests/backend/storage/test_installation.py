@@ -171,6 +171,7 @@ class InstallationTests(unittest.TestCase):
         initialize(self.db)
         begin_run(self.db, "run", "run", "fixture", "streaming")
         with self.db.transaction() as conn:
+            conn.execute("DROP TABLE routing_trace")
             conn.execute("ALTER TABLE provider_calls DROP COLUMN diagnostics")
             conn.execute("PRAGMA user_version = 3")
             conn.execute(

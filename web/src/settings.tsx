@@ -1,10 +1,13 @@
 import { useCallback, useState, type FormEvent, type ReactNode } from 'react'
-import { AudioLines, Brain, ExternalLink, KeyRound, LockKeyhole, MessagesSquare, Mic, Volume2 } from 'lucide-react'
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from './ui/card'
+import { AudioLines, Brain, ExternalLink, KeyRound, LockKeyhole, MessagesSquare, Mic, UserRound, Volume2 } from 'lucide-react'
+import { Card, CardContent, CardHeader, CardTitle } from './ui/card'
 import { Input } from './ui/input'
+import { FieldHelp } from './ui/field-help'
 import { Button } from './ui/button'
-import { post, message, timestamp, type Field, type Settings, type Labels } from './api'
+import { post, message, timestamp, type Capability, type FallbackKey, type Field, type Settings, type Labels } from './api'
 
+import { FallbackOrder, type FallbackProps } from './fallback-order'
+import { ProjectLink } from './project-link'
 import { ModelPicker } from './model-picker'
 import { Status } from './observe'
 import { ProviderIcon } from './provider-icon'
@@ -126,7 +129,7 @@ export function SettingsForm({
   t,
 }: FormProps & { area: 'services' | 'prefs' | 'google' | 'websearch' }) {
   const [draft, setDraft] = useState<
-    Partial<Record<Field | 'api_key' | 'tts_provider' | ProviderKey, string>>
+    Partial<Record<Field | FallbackKey | 'api_key' | 'tts_provider' | ProviderKey, string>>
   >({})
   const [notice, setNotice] = useState('')
   const [busy, setBusy] = useState(false)
@@ -145,17 +148,33 @@ export function SettingsForm({
   const kiloSelected = writer === 'kilo'
   const router = draft.router ?? settings.values.router
   const routerModel = routerModels[router] ?? 'router_model'
-  const usesKilo = kiloSelected || router === 'kilo'
+
   const savedTtsProvider = settings.values.tts_provider ?? settings.tts_provider ?? 'elevenlabs'
   const ttsProvider = draft.tts_provider ?? savedTtsProvider
   const usesPiper = ttsProvider === 'piper'
   const voiceSelection = usesPiper ? 'piper' : (draft.tts_model ?? settings.values.tts_model)
   const ttsProviderLocked = settings.locked.includes('tts_provider')
-  const needsElevenLabs = ttsProvider === 'elevenlabs'
-    || (draft.stt ?? settings.values.stt) === 'elevenlabs'
-    || (draft.speaker_identification ?? settings.values.speaker_identification) === 'elevenlabs'
-  const needsKiloKey = (kiloSelected && !kiloIsFree(draft.kilo_model ?? settings.values.kilo_model))
-    || (router === 'kilo' && !kiloIsFree(draft.kilo_router_model ?? settings.values.kilo_router_model))
+  const primary = { stt: draft.stt ?? settings.values.stt, speaker_identification: draft.speaker_identification ?? settings.values.speaker_identification, tts: ttsProvider, llm: writer, router }
+  function reserves(cap: Capability) {
+    const key = `${cap}_fallbacks` as const
+    return (draft[key] ?? settings.values[key] ?? '').split(',').filter(name => name && name !== primary[cap])
+  }
+  function uses(cap: Capability, name: string) {
+    return primary[cap] !== 'none' && (primary[cap] === name || reserves(cap).includes(name))
+  }
+  const needsElevenLabs = uses('tts', 'elevenlabs') || uses('stt', 'elevenlabs') || uses('speaker_identification', 'elevenlabs')
+  const usesKilo = uses('llm', 'kilo') || uses('router', 'kilo')
+  const needsKiloKey = (uses('llm', 'kilo') && !kiloIsFree(draft.kilo_model ?? settings.values.kilo_model))
+    || (uses('router', 'kilo') && !kiloIsFree(draft.kilo_router_model ?? settings.values.kilo_router_model))
+
+  function primaryEdit(cap: Capability, next: string) {
+    const current = reserves(cap)
+    const key = `${cap}_fallbacks` as const
+    if (next === 'none') return { [key]: '' }
+    if (!current.includes(next)) return {}
+    const order = current.map(name => name === next ? primary[cap] : name)
+    return { [key]: order.filter(name => name && name !== 'none').join(',') }
+  }
 
   function kiloIsFree(model: string) {
     return kiloAvailability.get(model) ?? (model === 'kilo-auto/free' || model.endsWith(':free'))
@@ -167,9 +186,9 @@ export function SettingsForm({
   }
 
   function selectVoice(value: string) {
-    setDraft((current) => value === 'piper'
-      ? { ...current, tts_provider: 'piper' }
-      : { ...current, tts_provider: 'elevenlabs', tts_model: value })
+    const provider = value === 'piper' ? 'piper' : 'elevenlabs'
+    setDraft(current => ({ ...current, ...primaryEdit('tts', provider), tts_provider: provider,
+      ...(provider === 'elevenlabs' && { tts_model: value }) }))
   }
   const options: Partial<Record<Field, [string, string, string?][]>> = {
     ui_language: [
@@ -188,6 +207,7 @@ export function SettingsForm({
       ['sherpa_onnx', 'Sherpa-ONNX · CAM++ INT8'],
       ['none', t.disabled],
     ],
+    tts_model: [['eleven_v3', 'Eleven v3'], ['eleven_v4', 'Eleven v4']],
     research_enabled: [['false', t.disabled], ['true', t.enabled]],
     search_engines: [
       ['ddgs,searxng', 'DDGS → SearXNG'], ['searxng,ddgs', 'SearXNG → DDGS'],
@@ -202,13 +222,13 @@ export function SettingsForm({
     Object.entries(draft).filter(([key, value]) => {
       if (value === undefined) return false
       if (key === 'kilo_api_key') return usesKilo
-      if (key === 'groq_api_key') return router === 'groq'
-      if (key === 'openrouter_api_key') return router === 'openrouter'
-      if (key === 'kilo_model' && !kiloSelected) return false
-      if (key === 'gemini_model' && kiloSelected) return false
-      if (routerModelFields.includes(key as Field) && key !== routerModel) return false
+      if (key === 'groq_api_key') return uses('router', 'groq')
+      if (key === 'openrouter_api_key') return uses('router', 'openrouter')
+      if (key === 'kilo_model' && !uses('llm', 'kilo')) return false
+      if (key === 'gemini_model' && !uses('llm', 'gemini')) return false
+      if (routerModelFields.includes(key as Field) && !Object.entries(routerModels).some(([name, model]) => model === key && uses('router', name))) return false
       if (key === 'tts_provider') return savedTtsProvider !== value
-      if (usesPiper && (key === 'tts_model' || key === 'voice_id')) return false
+      if (!uses('tts', 'elevenlabs') && (key === 'tts_model' || key === 'voice_id')) return false
       if (key === 'api_key') return needsElevenLabs && Boolean(value)
       return settings.values[key as Field] !== value
     }),
@@ -230,30 +250,64 @@ export function SettingsForm({
     }
   }
 
-  function field(key: Field) {
+  function fallback(cap: Capability, title: string) {
+    const key = `${cap}_fallbacks` as const
+    function model(name: string) {
+      if (cap === 'router' || cap === 'llm') {
+        const field = cap === 'router' ? routerModels[name] : name === 'kilo' ? 'kilo_model' : 'gemini_model'
+        return draft[field] ?? settings.values[field]
+      }
+      if (cap === 'tts') return name === 'piper' ? settings.piper_model : draft.tts_model ?? settings.values.tts_model
+      if (cap === 'speaker_identification') return name === 'elevenlabs' ? 'Scribe v2' : 'CAM++ INT8'
+      return { elevenlabs: 'Scribe v3 Live', google: 'latest_long', uncloseai: 'Parakeet TDT 0.6B v3' }[name]
+    }
+    const primaryName = primary[cap]
+    if (primaryName === 'none') return
+    const providers: FallbackProps['providers'] = cap === 'tts'
+      ? [['elevenlabs', 'ElevenLabs'], ['piper', 'Piper']] : options[cap] ?? []
+    const selected = reserves(cap)
+    return <FallbackOrder t={t} title={title} primary={primaryName} selected={selected} busy={busy}
+      providers={providers}
+      model={model} free={(name, id) => serviceLocations.get(name) === 'local'
+        || (name === 'kilo' && kiloIsFree(id)) || (name === 'openrouter' && id.endsWith(':free'))}
+      location={locationTag} onChange={names => setDraft(current => ({ ...current, [key]: names.join(',') }))}
+      settings={name => cap === 'router' ? field(routerModels[name], { provider: name })
+        : cap === 'llm' ? field(name === 'gemini' ? 'gemini_model' : 'kilo_model', { provider: name })
+        : cap === 'tts' && name === 'elevenlabs' ? <>{field('tts_model')}{field('voice_id')}</> : null} />
+  }
+
+  function providerModelRow(provider: 'router' | 'llm', model: Field) {
+    return <div className="provider-model-row">
+      {field(provider, { label: t.providerLabel })}
+      {field(model, { label: t.modelLabel })}
+    </div>
+  }
+
+  function field(key: Field, display: { provider?: string; label?: string } = {}) {
     const id = 'setting-' + key
     const value = draft[key] ?? settings.values[key] ?? ''
     const locked = settings.locked.includes(key)
     const intentModel = routerModelFields.includes(key)
     const writerModel = key === 'kilo_model' || key === 'gemini_model'
-    const provider = intentModel ? router : writer
+    const provider = display.provider ?? (intentModel ? router : writer)
+    const label = display.label ?? t[key]
+    const hideLabel = !display.label && (intentModel || writerModel || key === 'tts_model')
     const otherModel = intentModel ? 'gemini_model' : 'router_model'
     const disabled = locked || busy
-    const onChange = (next: string) => setDraft((current) => ({ ...current, [key]: next }))
-    const showKiloLimit = (key === 'router' || key === 'llm') && value === 'kilo'
+    const onChange = (next: string) => setDraft((current) => ({ ...current, ...(providerSelect ? primaryEdit(key as Capability, next) : {}), [key]: next }))
     const providerSelect = key === 'router' || key === 'llm' || key === 'stt' || key === 'speaker_identification'
+    const providerTag = display.label && providerSelect ? locationTag(value) : undefined
     const props = {
       id,
-      'aria-describedby': showKiloLimit ? 'kilo-free-limit' : undefined,
       value,
       disabled,
       onChange: (event: React.ChangeEvent<HTMLInputElement>) => onChange(event.target.value),
     }
     return (
       <div className="setting-field" key={key}>
-        <label htmlFor={id}>{t[key]}</label>
+        <label className={hideLabel ? 'sr-only' : undefined} htmlFor={id}>{label}</label>
         {options[key] ? (
-          <SelectField id={id} label={t[key]} description={props['aria-describedby']} value={value} disabled={disabled}
+          <SelectField id={id} label={label} value={value} disabled={disabled}
             options={options[key].map(([value, label, detail]) => ({
               value, label, detail,
               icon: providerSelect && <ProviderIcon brand={value} />,
@@ -264,7 +318,7 @@ export function SettingsForm({
             language={settings.values.ui_language} value={value} disabled={disabled} onChange={onChange} t={t}
             credentialsConfigured={provider === 'groq' && settings.groq_key_configured}
             onAvailability={provider === 'kilo' ? rememberKiloAvailability : undefined}
-            excluded={router === 'gemini' && writer === 'gemini' ? (draft[otherModel] ?? settings.values[otherModel]) : undefined} />
+            excluded={provider === 'gemini' && uses('router', 'gemini') && uses('llm', 'gemini') ? (draft[otherModel] ?? settings.values[otherModel]) : undefined} />
         ) : (
           <Input
             {...props}
@@ -273,10 +327,12 @@ export function SettingsForm({
             placeholder={key === 'searxng_url' ? t.managedSearxng : undefined}
           />
         )}
-        {key === 'stt' && value === 'uncloseai' && <small>{t.parakeetHint}</small>}
-        {key === 'speaker_identification' && value === 'sherpa_onnx' && <small>{t.sherpaHint}</small>}
-        {locked ? <small><LockKeyhole size={12} /> {t.locked}</small>
-          : key === 'timezone' && <small>{t.timeHint}</small>}
+        {(key === 'stt' || key === 'speaker_identification') && <ProjectLink service={key} provider={value} t={t} />}
+        {(key === 'router' || key === 'llm') && <div className="provider-field-tags">
+          <ProjectLink service={key} provider={value} t={t} />
+          {providerTag && <span className="provider-field-tag picker-option-tag" data-tone={providerTag.tone}>{providerTag.label}</span>}
+        </div>}
+        {locked && <small><LockKeyhole size={12} /> {t.locked}</small>}
       </div>
     )
   }
@@ -308,10 +364,7 @@ export function SettingsForm({
             ...draft, [key]: event.target.value || undefined,
           })}
         />
-        {locked ? <small><LockKeyhole size={12} /> {t.locked}</small>
-          : key === 'kilo_api_key' ? <small>{required ? t.kiloPaidKeyHint : t.kiloKeyHint}</small>
-          : configured ? <small>{t.replace}</small>
-          : key !== 'api_key' && <small>{t.apiKeyRequired}</small>}
+        {locked && <small><LockKeyhole size={12} /> {t.locked}</small>}
         {key !== 'api_key' && draft[key] === '' && <small>{t.keyRemovalPending}</small>}
       </div>
     )
@@ -353,62 +406,72 @@ export function SettingsForm({
   if (area !== 'services') return (
     <Card><CardContent>
       <form onSubmit={save} className="fields">
-        {sections[area].map(field)}
+        {area === 'prefs' && !settings.locked.includes('timezone') &&
+          <FieldHelp label={t.labels.info + ' · ' + t.timezone} notes={[t.timeHint]} />}
+        {sections[area].map(key => field(key))}
         {controls}
       </form>
     </CardContent></Card>
   )
 
-  const kiloDetails = <>
-    <small id="kilo-free-limit">{t.kiloFreeLimit}</small>
-    <a className="auth-link" href="https://kilo.ai/models" target="_blank" rel="noopener noreferrer">
-      {t.kiloModels} <ExternalLink size={15} />
-    </a>
-  </>
+  const credentialNotes: string[] = []
+  function keyNote(key: 'api_key' | ProviderKey, note: string) {
+    if (!settings.locked.includes(key)) credentialNotes.push(t[key] + ' · ' + note)
+  }
+  if (needsElevenLabs && settings.key_configured) keyNote('api_key', t.replace)
+  if (usesKilo) keyNote('kilo_api_key', needsKiloKey ? t.kiloPaidKeyHint : t.kiloKeyHint)
+  if (uses('router', 'groq')) keyNote('groq_api_key', settings.groq_key_configured ? t.replace : t.apiKeyRequired)
+  if (uses('router', 'openrouter')) keyNote('openrouter_api_key', settings.openrouter_key_configured ? t.replace : t.apiKeyRequired)
 
   return (
     <form className="fields service-settings" onSubmit={save}>
       <div className="service-grid">
-        <div className="stack">
-          <ServiceCard title={t.voiceInput} description={t.voiceInputHint} icon={<Mic size={18} />}>
-            {field('stt')}
-            {field('speaker_identification')}
-          </ServiceCard>
-          <ServiceCard title={t.voiceOutput} description={t.voiceOutputHint} icon={<Volume2 size={18} />}>
-            <div className="setting-field">
-              <label htmlFor="setting-tts_model">{t.tts_model}</label>
-              <SelectField id="setting-tts_model" label={t.tts_model} value={voiceSelection}
-                description={usesPiper ? 'piper-voice-hint' : undefined}
-                disabled={busy || (ttsProviderLocked && usesPiper)} onChange={selectVoice}
-                options={[
-                  {value: 'eleven_v3', label: 'Eleven v3', detail: t.elevenV3Languages, icon: <ProviderIcon brand="elevenlabs" />, tag: locationTag('elevenlabs')},
-                  {value: 'eleven_v4', label: 'Eleven v4', detail: t.elevenV4Languages, icon: <ProviderIcon brand="elevenlabs" />, tag: locationTag('elevenlabs')},
-                  {value: 'piper', label: 'Piper', icon: <AudioLines size={16} aria-hidden="true" />, tag: locationTag('piper'), disabled: ttsProviderLocked && !usesPiper},
-                ]} />
-              {usesPiper && <small id="piper-voice-hint">{t.piperVoiceHint}</small>}
-              {ttsProviderLocked && <small><LockKeyhole size={12} /> {t.locked}</small>}
-            </div>
-            {!usesPiper && field('voice_id')}
-            {field('windows_output_device')}
-          </ServiceCard>
-          <ServiceCard title={t.intentService} description={t.intentServiceHint} icon={<Brain size={18} />}>
-            {field('router')}
-            {field(routerModel)}
-            {router === 'kilo' && kiloDetails}
-          </ServiceCard>
-          <ServiceCard title={t.replyService} description={t.replyServiceHint} icon={<MessagesSquare size={18} />}>
-            {field('llm')}
-            {field(kiloSelected ? 'kilo_model' : 'gemini_model')}
-            {kiloSelected && router !== 'kilo' && kiloDetails}
-          </ServiceCard>
+        <div className="service-groups">
+          <section className="service-section" aria-labelledby="services-audio">
+            <h2 id="services-audio">{t.serviceGroups.audio}</h2>
+            <ServiceCard cascade={fallback('stt', t.voiceInput)} title={t.voiceInput} helpLabel={t.labels.info} notes={uses('stt', 'uncloseai') ? [t.parakeetHint] : []} description={t.voiceInputHint} icon={<Mic size={18} />}>
+              {field('stt')}
+            </ServiceCard>
+            <ServiceCard cascade={fallback('tts', t.voiceOutput)} title={t.voiceOutput} helpLabel={t.labels.info} notes={uses('tts', 'piper') ? [t.piperVoiceHint] : []} description={t.voiceOutputHint} icon={<Volume2 size={18} />}>
+              <div className="setting-field">
+                <label className="sr-only" htmlFor="setting-voice-selection">{t.tts_model}</label>
+                <SelectField id="setting-voice-selection" label={t.tts_model} value={voiceSelection}
+                  disabled={busy || (ttsProviderLocked && usesPiper)} onChange={selectVoice}
+                  options={[
+                    {value: 'eleven_v3', label: 'Eleven v3', detail: t.elevenV3Languages, icon: <ProviderIcon brand="elevenlabs" />, tag: locationTag('elevenlabs')},
+                    {value: 'eleven_v4', label: 'Eleven v4', detail: t.elevenV4Languages, icon: <ProviderIcon brand="elevenlabs" />, tag: locationTag('elevenlabs')},
+                    {value: 'piper', label: 'Piper', icon: <AudioLines size={16} aria-hidden="true" />, tag: locationTag('piper'), disabled: ttsProviderLocked && !usesPiper},
+                  ]} />
+                <ProjectLink service="tts" provider={ttsProvider} t={t} />
+                {ttsProviderLocked && <small><LockKeyhole size={12} /> {t.locked}</small>}
+              </div>
+              {!usesPiper && field('voice_id')}
+              {field('windows_output_device')}
+            </ServiceCard>
+          </section>
+          <section className="service-section" aria-labelledby="services-people">
+            <h2 id="services-people">{t.serviceGroups.people}</h2>
+            <ServiceCard cascade={fallback('speaker_identification', t.speakerIdentification)} title={t.speakerIdentification} helpLabel={t.labels.info} notes={uses('speaker_identification', 'sherpa_onnx') ? [t.sherpaHint] : []} description={t.speakerIdentificationHint} icon={<UserRound size={18} />}>
+              {field('speaker_identification')}
+            </ServiceCard>
+          </section>
+          <section className="service-section" aria-labelledby="services-language">
+            <h2 id="services-language">{t.serviceGroups.language}</h2>
+            <ServiceCard cascade={fallback('router', t.intentService)} title={t.intentService} helpLabel={t.labels.info} notes={uses('router', 'kilo') ? [t.kiloFreeLimit] : []} description={t.intentServiceHint} icon={<Brain size={18} />}>
+              {providerModelRow('router', routerModel)}
+            </ServiceCard>
+            <ServiceCard cascade={fallback('llm', t.replyService)} title={t.replyService} helpLabel={t.labels.info} notes={uses('llm', 'kilo') ? [t.kiloFreeLimit] : []} description={t.replyServiceHint} icon={<MessagesSquare size={18} />}>
+              {providerModelRow('llm', kiloSelected ? 'kilo_model' : 'gemini_model')}
+            </ServiceCard>
+          </section>
         </div>
         <aside className="service-credentials">
-          <ServiceCard title={t.serviceCredentials} description={t.serviceCredentialsHint} icon={<KeyRound size={18} />}>
+          <ServiceCard heading="h2" title={t.serviceCredentials} helpLabel={t.labels.info} notes={credentialNotes} description={t.serviceCredentialsHint} icon={<KeyRound size={18} />}>
             {needsElevenLabs && credential('api_key', settings.key_configured, true)}
             {usesKilo && providerCredential('kilo_api_key', settings.kilo_key_configured, needsKiloKey)}
-            {router === 'groq' && providerCredential('groq_api_key', settings.groq_key_configured)}
-            {router === 'openrouter' && providerCredential('openrouter_api_key', settings.openrouter_key_configured)}
-            {!needsElevenLabs && !usesKilo && router !== 'groq' && router !== 'openrouter' && <small>{t.noServiceCredentials}</small>}
+            {uses('router', 'groq') && providerCredential('groq_api_key', settings.groq_key_configured)}
+            {uses('router', 'openrouter') && providerCredential('openrouter_api_key', settings.openrouter_key_configured)}
+            {!needsElevenLabs && !usesKilo && !uses('router', 'groq') && !uses('router', 'openrouter') && <small>{t.noServiceCredentials}</small>}
           </ServiceCard>
         </aside>
       </div>
@@ -417,19 +480,26 @@ export function SettingsForm({
   )
 }
 
-function ServiceCard({ title, description, icon, children }: {
+function ServiceCard({ heading: Heading = 'h3', title, description, icon, helpLabel, notes, cascade, children }: {
+  heading?: 'h2' | 'h3'
   title: string
   description: string
   icon: ReactNode
+  helpLabel: string
+  notes: string[]
+  cascade?: ReactNode
   children: ReactNode
 }) {
   return (
     <Card className="service-card">
       <CardHeader className="service-card-heading">
         <span className="service-card-icon" aria-hidden="true">{icon}</span>
-        <div>
-          <CardTitle><h2>{title}</h2></CardTitle>
-          <CardDescription>{description}</CardDescription>
+        <CardTitle className="service-card-title">
+          <Heading>{title}</Heading>
+          <FieldHelp label={helpLabel + ' · ' + title} notes={[description, ...notes]} />
+        </CardTitle>
+        <div className="service-card-tools">
+          {cascade}
         </div>
       </CardHeader>
       <CardContent className="fields">{children}</CardContent>
@@ -447,6 +517,11 @@ export function SettingsHistory({ settings, t, zone }: { settings: Settings; t: 
           <div>
             <strong>{revision.fields.map((field) => {
               const names: Record<string, string> = {
+                tts_fallbacks: t.voiceOutput + ' · ' + t.fallbackOrder,
+                stt_fallbacks: t.voiceInput + ' · ' + t.fallbackOrder,
+                speaker_identification_fallbacks: t.speakerIdentification + ' · ' + t.fallbackOrder,
+                llm_fallbacks: t.replyService + ' · ' + t.fallbackOrder,
+                router_fallbacks: t.intentService + ' · ' + t.fallbackOrder,
                 model: t.tts_model, enabled: t.research_enabled, engines: t.search_engines,
               }
               const value = t[field as keyof Labels]

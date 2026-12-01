@@ -51,3 +51,42 @@ class DashboardVoiceSettingsTests(unittest.TestCase):
                 self.assertIn("tts_provider", locked)
                 with self.assertRaisesRegex(settings.InputError, "locked"):
                     settings.save({"tts_provider": "elevenlabs"}, str)
+
+    def test_persists_ordered_reserves_atomically(self) -> None:
+        """Given an installation without backup providers,
+        When the dashboard saves, clears or submits an invalid cascade,
+        Then the worker uses only the last valid order and other fields remain intact.
+
+        Source: docs/engineering/providers.md#provider-cascades
+        """
+        with (
+            tempfile.TemporaryDirectory() as directory,
+            patch.dict("os.environ", {}, clear=True),
+        ):
+            db = Database(Path(directory))
+            initialize(db)
+            activate(db)
+            self.addCleanup(activate, None)
+            self.assertEqual(ProviderSettings.load().chain("tts", "piper"), ("piper",))
+            settings.save(
+                {"stt_fallbacks": "google,uncloseai", "tts_fallbacks": "piper"}, str
+            )
+            self.assertEqual(
+                settings.settings(str, False)["values"]["stt_fallbacks"],
+                "google,uncloseai",
+            )
+            self.assertEqual(
+                ProviderSettings.load().chain("stt", "elevenlabs"),
+                ("elevenlabs", "google", "uncloseai"),
+            )
+            for invalid in ("piper", "google,google", ["google"], "google,"):
+                with self.assertRaises(settings.InputError):
+                    settings.save({"tts_fallbacks": "", "stt_fallbacks": invalid}, str)
+                self.assertEqual(
+                    ProviderSettings.load().chain("tts", "elevenlabs"),
+                    ("elevenlabs", "piper"),
+                )
+            settings.save({"stt_fallbacks": ""}, str)
+            self.assertEqual(
+                ProviderSettings.load().chain("stt", "google"), ("google",)
+            )

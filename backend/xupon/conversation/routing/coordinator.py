@@ -43,6 +43,7 @@ from xupon.features.people.workflow import (
     PeopleTurn,
     SecretRequired,
 )
+from xupon.storage.routing_trace import trace
 
 
 def spoken(key: str) -> str:
@@ -170,14 +171,19 @@ class RouteCoordinator:
                         people,
                     )
             except RouterUnavailable:
+                trace("rejected")
                 raise
             except RegistrationAlone:
+                trace("clarification")
                 intent("clarify")
                 yield spoken("registration_alone")
                 return
             except RoutingError:
+                trace("rejected")
                 prepared, steps = [], ()
             except Exception:
+                trace("rejected")
+                trace("clarification")
                 intent("clarify")
                 yield spoken("clarify")
                 return
@@ -192,11 +198,13 @@ class RouteCoordinator:
                 if recovered is None:
                     step = RouteStep("conversation.answer", text)
                     prepared, steps = [Prepared(step, 0)], (step,)
+                    trace("fallback", (step.path,))
                 else:
                     prepared, steps = recovered
             if not lease.active:
                 raise asyncio.CancelledError
             if not prepared:
+                trace("clarification")
                 intent("clarify")
                 yield spoken("clarify")
                 return
@@ -211,6 +219,7 @@ class RouteCoordinator:
                     if not lease.active:
                         raise asyncio.CancelledError
                 if item.missing:
+                    trace("clarification", (step.path,), tool=item.missing.tool_name)
                     intent("clarify")
                     tail = steps[item.index + 1 :]
                     pending_owner = context_owner(step.path, owner) or owner
@@ -233,10 +242,12 @@ class RouteCoordinator:
                     yield item.missing.question
                     return
                 if step.path == "unavailable":
+                    trace("dispatch", (step.path,))
                     intent("answer")
                     yield spoken("unavailable")
                     continue
                 if step.path == "conversation.reset":
+                    trace("dispatch", (step.path,))
                     new = self.state.rotate(lease)
                     yield {"event": "routed_reset", "session_id": new}
                     if not lease.active:
@@ -247,6 +258,7 @@ class RouteCoordinator:
                     yield spoken("reset")
                     continue
                 if step.path == "conversation.answer":
+                    trace("dispatch", (step.path,))
                     intent("answer")
                     async with aclosing(writer(step.text, None)) as output:
                         async for part in output:
@@ -268,6 +280,7 @@ class RouteCoordinator:
                     continue
                 if item.call is None or not self.state.dispatch(lease, item.index):
                     return
+                trace("dispatch", (step.path,), tool=item.call.name)
                 if item.call.name == START_REGISTRATION:
                     intent("answer")
                     lease.completed = True
@@ -292,6 +305,7 @@ class RouteCoordinator:
                         async for tool_item in execution:
                             yield tool_item
                 except SecretRequired as challenge:
+                    trace("clarification", (step.path,), tool=item.call.name)
                     # The private interview returns this opaque token only with the sealed
                     # call. Another grant for the same person cannot release these steps.
                     key = uuid4().hex
@@ -308,6 +322,7 @@ class RouteCoordinator:
                     )
                     raise
                 if item.missing:
+                    trace("clarification", (step.path,), tool=item.call.name)
                     # An existing domain workflow owns identity resolution and the sealed arguments.
                     identity = (
                         people.pending_identity_path(item.missing.question)
@@ -352,11 +367,15 @@ class RouteCoordinator:
                             self.router, steps[1:], (), self.extensions
                         )
                     except RouterUnavailable:
+                        trace("rejected")
                         raise
                     except RegistrationAlone:
+                        trace("clarification")
                         yield spoken("registration_alone")
                         return
                     except RoutingError:
+                        trace("rejected")
+                        trace("clarification")
                         yield spoken("clarify")
                         return
                     prepared.extend(

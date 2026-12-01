@@ -24,6 +24,7 @@ from xupon.features.weather.forecast import (
     instruction as weather_instruction,
     validate_arguments as validate_forecast,
 )
+from xupon.storage.routing_trace import trace
 
 
 @dataclass(frozen=True, slots=True)
@@ -171,6 +172,7 @@ async def prepare(
             except ValueError as error:
                 raise RoutingError(str(error)) from error
         item.call = choice
+        trace("validation", (step.path,), tool=choice.name)
     return prepared
 
 

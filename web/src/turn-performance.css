@@ -1,3 +1,5 @@
+.turn-details { grid-template-columns: minmax(0, 1fr); }
+
 .turn-flow {
   display: grid;
   overflow: hidden;
@@ -26,12 +28,19 @@
   font-size: .83rem;
 }
 
-.turn-flow-controls {
+.turn-flow-controls,
+.turn-flow-views {
   display: flex;
+  flex-wrap: wrap;
   gap: .35rem;
 }
 
 .turn-flow-controls button { width: 2rem; height: 2rem; }
+
+.turn-flow-views button[aria-pressed='true'] {
+  border-color: color-mix(in srgb, #8554d8 58%, var(--border));
+  background: color-mix(in srgb, #8554d8 14%, var(--card));
+}
 
 .turn-flow-canvas {
   position: relative;
@@ -137,9 +146,91 @@
   overflow-wrap: anywhere;
 }
 
+.intent-flow {
+  max-height: 33rem;
+  overflow: auto;
+  border-top: 1px solid var(--border);
+  background: color-mix(in srgb, var(--background) 75%, var(--secondary));
+}
+
+.intent-flow:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: -2px;
+}
+
+.intent-steps {
+  display: grid;
+  max-width: 52rem;
+  margin: 0 auto;
+  padding: .9rem 1rem;
+  list-style: none;
+}
+
+.intent-steps > li {
+  display: grid;
+  position: relative;
+  grid-template-columns: 1.7rem minmax(0, 1fr);
+  align-items: start;
+  gap: .65rem;
+}
+
+.intent-steps > li:not(:last-child) { padding-bottom: .65rem; }
+
+.intent-steps > li:not(:last-child)::before {
+  position: absolute;
+  top: 1.75rem;
+  bottom: -.25rem;
+  left: .8rem;
+  width: 2px;
+  background: color-mix(in srgb, #8554d8 48%, var(--border));
+  content: '';
+}
+
+.intent-sequence {
+  z-index: 1;
+  display: grid;
+  aspect-ratio: 1;
+  place-items: center;
+  margin-top: .2rem;
+  border: 1px solid color-mix(in srgb, #8554d8 55%, var(--border));
+  border-radius: 50%;
+  background: color-mix(in srgb, #8554d8 14%, var(--card));
+  color: var(--foreground);
+  font-size: .7rem;
+  font-weight: 650;
+}
+
+.intent-step {
+  display: grid;
+  gap: .32rem;
+  min-width: 0;
+  padding: .45rem .6rem;
+  border: 1px solid var(--border);
+  border-radius: .48rem;
+  background: var(--card);
+}
+
+.intent-step-heading,
+.intent-step-timing,
+.intent-step-evidence {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .25rem .55rem;
+}
+
+.intent-step-heading { justify-content: space-between; font-size: .85rem; }
+
+.intent-step-timing small,
+.intent-step-evidence {
+  color: var(--muted-foreground);
+  font-size: .75rem;
+  overflow-wrap: anywhere;
+}
+
 .flow-evidence {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
   gap: .5rem;
   margin: 0;
   padding: 0;
@@ -315,8 +406,7 @@
 
   .flow-node strong { font-size: .9rem; }
 
-  .turn-performance [data-slot='card-header'],
-  .turn-performance [data-slot='card-content'] { padding-inline: .72rem; }
+  :is(.turn-flow-card, .turn-performance) :is([data-slot='card-header'], [data-slot='card-content']) { padding-inline: .72rem; }
   .trace-grid { gap: .4rem; }
   .trace-item { gap: .15rem; padding: .2rem; font-size: .75rem; }
   .trace-time { min-width: 2.8rem; padding-inline: .08rem; font-size: .7rem; }
