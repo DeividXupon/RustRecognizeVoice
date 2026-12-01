@@ -12,6 +12,8 @@ make run ARGS=--demo
 
 Press **Space** to simulate a wake and **Q** to quit. You can also start the demo directly with `cargo run --locked -- --demo`.
 
+Use `make bootstrap` to install the assistant and its local dependencies. To run the demo with Docker, use `make docker-build`, `make docker-up` and `make docker-attach`. [Installation guide](docs/guides/installation.md)
+
 After voice setup, start Xupon with `make run` on WSL or `make run ARGS="--pipeline legacy"` on native Linux, including Raspberry Pi. The Xupon wake-word classifier is supplied separately. [Voice installation guide](docs/guides/installation.md)
 
 ## Semantic code search with Codex

@@ -9,7 +9,8 @@ case "${1:-}" in
     '') ;;
     *) printf '%s\n' 'Usage: bash scripts/setup.sh [--dev]' >&2; exit 2 ;;
 esac
-python3 scripts/setup-config.py
+xupon_base_python="${XUPON_SETUP_PYTHON:-python3}"
+"$xupon_base_python" scripts/setup-config.py
 
 if [[ "$xupon_development" == false ]] && ! command -v cargo >/dev/null 2>&1; then
     echo 'Install Rust from https://rustup.rs and reopen the terminal.' >&2
@@ -21,7 +22,7 @@ if [[ "$xupon_development" == true ]]; then
     xupon_python="$xupon_checkout/.venv/bin/python"
 fi
 if ! "$xupon_python" -m pip --version >/dev/null 2>&1; then
-    python3 -m venv "${xupon_python%/bin/python}" || {
+    "$xupon_base_python" -m venv "${xupon_python%/bin/python}" || {
         echo 'On Ubuntu/Debian: sudo apt install python3-venv libportaudio2 libspeexdsp1' >&2
         exit 1
     }

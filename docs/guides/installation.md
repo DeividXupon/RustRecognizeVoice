@@ -2,18 +2,35 @@
 
 Run the following commands from the repository root. The default streaming setup uses a Linux worker in WSL and a native audio host on x86-64 Windows. On a Linux desktop, select the legacy pipeline for PulseAudio and PortAudio.
 
-## Install prerequisites and the worker
+## Run the demo in Docker
 
-Use Python 3.11 or 3.12 and Rust with edition 2024 support. On Ubuntu or WSL with Ubuntu, install the compiler and audio libraries, then run setup. The first setup needs network access for dependencies and shared models. [Rust installation](https://rustup.rs/)
+Use Make, a running Docker daemon for Linux containers, and Docker Compose 2.24 or later. The first build downloads dependencies and shared audio models. [Install Docker Compose](https://docs.docker.com/compose/install/)
 
 ```sh
-sudo apt install build-essential curl python3-venv libportaudio2 libspeexdsp1 pulseaudio-utils
-bash scripts/setup.sh
+make docker-build
+make docker-up
+make docker-attach
 ```
 
-Setup creates the local Python environment, installs the ONNX runtime and the managed SearXNG dependency, creates missing configuration files and builds the release binary. It also builds the Windows host when WSL can run `powershell.exe`. Run setup again to refresh dependencies on an existing checkout. [Setup script](../../scripts/setup.sh)
+`make docker-build` compiles Xupon and installs its runtime dependencies in the image. `make docker-up` starts the demo in the background. Compose reads `.env` when present. [Environment template](../../.env.example)
 
-For development, run `make setup` after installing the system packages. It prepares the Python and Rust toolchains and registers the commit checks in your clone. [Development commands](../../AGENTS.md#verify-a-change)
+`make docker-attach` opens the running demo. Press **Ctrl+P**, then **Ctrl+Q**, to return to your terminal and leave the demo running. `make docker-shell` opens Bash in the running container. Run `exit` to return to the host. `make docker-down` removes the container and keeps the `data` volume.
+
+Follow the native installation below to use a microphone or the web dashboard.
+
+## Install prerequisites and the worker
+
+Run the local bootstrap with Make, Bash and network access.
+
+```sh
+make bootstrap
+```
+
+On Debian, Ubuntu and Ubuntu in WSL, bootstrap installs missing compiler, Git, curl and audio packages through APT. Package installation may require `sudo`. On macOS, install the command-line tools with `xcode-select --install` if needed. On other Linux distributions, provide a C compiler, Git, curl, PortAudio, SpeexDSP and the PulseAudio utilities through the system package manager.
+
+Bootstrap reuses Python 3.11 or 3.12 and Rust 1.88 or later when available. It downloads missing toolchains into `.runtime/`, saves an incompatible `.venv` there before replacing it and creates `.env` only when missing. It installs worker dependencies, managed SearXNG and shared models, initializes configuration and builds the terminal binary. On x86-64 Ubuntu in WSL, setup also builds the Windows audio host when `powershell.exe` is available. [Bootstrap script](../../scripts/bootstrap.sh) · [Setup script](../../scripts/setup.sh)
+
+For development, run `make setup` with the local prerequisites in place to install development tools and register the commit checks in your clone. [Development commands](../../AGENTS.md#verify-a-change)
 
 ## Choose a wake word
 

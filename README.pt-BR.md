@@ -12,6 +12,8 @@ make run ARGS=--demo
 
 Pressione **Espaço** para simular uma ativação e **Q** para sair. A demonstração funciona sem microfone, Python, modelos ou chaves de API. Também é possível iniciá-la diretamente com `cargo run --locked -- --demo`.
 
+Use `make bootstrap` para instalar o assistente e suas dependências locais. Para rodar a demonstração com Docker, use `make docker-build`, `make docker-up` e `make docker-attach`. [Guia de instalação](docs/pt-BR/installation.md)
+
 Depois de configurar a voz, use `make run` no WSL ou `make run ARGS="--pipeline legacy"` no Linux nativo, incluindo o Raspberry Pi. O classificador da palavra “Xupon” é fornecido separadamente. [Guia de instalação](docs/pt-BR/installation.md)
 
 <a id="respostas-com-gemini"></a>

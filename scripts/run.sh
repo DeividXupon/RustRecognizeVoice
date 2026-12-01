@@ -11,9 +11,13 @@ for xupon_argument in "$@"; do
     esac
 done
 if [[ "$xupon_preview" == false ]]; then
-    python3 scripts/setup-config.py
+    xupon_python="$XUPON_ROOT/.venv/bin/python"
+    if [[ ! -x "$xupon_python" ]]; then
+        xupon_python=python3
+    fi
+    "$xupon_python" scripts/setup-config.py
     if [[ "$xupon_search_allowed" == true ]]; then
-        python3 scripts/setup-searxng.py --if-enabled || echo 'Managed SearXNG could not be installed. Run setup to retry.' >&2
+        "$xupon_python" scripts/setup-searxng.py --if-enabled || echo 'Managed SearXNG could not be installed. Run setup to retry.' >&2
     fi
 fi
 
@@ -29,7 +33,7 @@ if [[ -f "$xupon_audio_lib/libportaudio.so.2" ]]; then
 fi
 
 # Cargo tracks the nested backend sources and resources embedded by build.rs.
-if ! command -v cargo >/dev/null 2>&1 && [[ -x .runtime/rust/cargo/bin/cargo ]]; then
+if [[ -x .runtime/rust/cargo/bin/cargo ]]; then
     export CARGO_HOME="$PWD/.runtime/rust/cargo"
     export RUSTUP_HOME="$PWD/.runtime/rust/rustup"
     export PATH="$CARGO_HOME/bin:$PATH"
