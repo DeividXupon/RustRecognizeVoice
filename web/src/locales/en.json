@@ -10,6 +10,7 @@
   "personalityName": "Profile name",
   "personalityText": "Personality instructions",
   "voiceDirections": "Voice directions (optional)",
+  "voiceDirectionsHint": "Only voice models with Audio Tags, such as ElevenLabs’ Eleven v3 and Eleven v4, interpret cues for whispers or laughter. Piper ignores these tags.",
   "savePersonality": "Save profile",
   "personalitySaved": "Profile saved.",
   "personalityScheduled": "Changes saved. Xupon will use them after the current interaction.",

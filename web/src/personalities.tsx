@@ -86,8 +86,11 @@ function ProfileForm({ initial, t }: { initial: Library; t: Labels }) {
                 onChange={e => setDraft({ ...draft, text: e.target.value })} />
             </div>
             <details key={draft.id}>
-              <summary>{t.voiceDirections}</summary>
-              <textarea className="dashboard-control" aria-label={t.voiceDirections} rows={4} maxLength={8000}
+              <summary aria-labelledby="voice-directions-label" aria-describedby="voice-directions-hint">
+                <span id="voice-directions-label">{t.voiceDirections}</span>
+                <small id="voice-directions-hint" className="block text-muted-foreground">{t.voiceDirectionsHint}</small>
+              </summary>
+              <textarea className="dashboard-control" aria-labelledby="voice-directions-label" aria-describedby="voice-directions-hint" rows={4} maxLength={8000}
                 value={draft.voice} disabled={busy} onChange={e => setDraft({ ...draft, voice: e.target.value })} />
             </details>
             <div className="actions">
