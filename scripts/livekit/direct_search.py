@@ -36,6 +36,39 @@ async def ddgs(case: Probe) -> None:
     _check(await DdgsSearch().search(QUERY), "DDGS")
 
 
+async def exa(case: Probe) -> None:
+    """Given an exported Exa API key and a public Python documentation query,
+    When the production adapter performs one Lite search,
+    Then it returns relevant highlights and a public citation.
+    Source: docs/guides/providers.md#exa
+    """
+    from xupon.adapters.research.exa.client import ExaSearch
+
+    _check(await ExaSearch().search(QUERY), "Exa")
+
+
+async def claude(case: Probe) -> None:
+    """Given a public Python documentation query and an Anthropic key,
+    When Claude uses its hosted web search,
+    Then the evidence contains relevant text and a cited public source.
+    Source: docs/guides/providers.md#claude
+    """
+    from xupon.adapters.research.claude.client import ClaudeWebSearch
+
+    _check(await ClaudeWebSearch().search(QUERY), "Claude")
+
+
+async def openai(case: Probe) -> None:
+    """Given an authenticated OpenAI web search and a public documentation query,
+    When the search tool answers,
+    Then its evidence contains relevant text and a public citation.
+    Source: docs/guides/providers.md#openai
+    """
+    from xupon.adapters.research.openai.client import OpenAIWebSearch
+
+    _check(await OpenAIWebSearch().search(QUERY), "OpenAI")
+
+
 async def searxng(case: Probe) -> None:
     """Given the project SearXNG dependency or an optional external endpoint,
     When the adapter performs a public query for Python documentation,

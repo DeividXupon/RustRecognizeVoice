@@ -14,8 +14,10 @@ from xupon.adapters.auth.google.paths import credentials_configured
 from xupon.adapters.intent_routing._chat_completions.catalog import valid_id
 from xupon.adapters.intent_routing.groq import catalog as groq_catalog
 from xupon.adapters.intent_routing.openrouter import catalog as openrouter_catalog
+from xupon.adapters.llm.claude import catalog as claude_catalog
 from xupon.adapters.llm.gemini import catalog as gemini_catalog
 from xupon.adapters.llm.kilo import catalog as kilo_catalog
+from xupon.adapters.llm.openai import catalog as openai_catalog
 from xupon.adapters.tts.piper.server import configured_model as piper_model
 from xupon.features.calendar.events import CalendarError
 from xupon.features.dashboard import personalities
@@ -40,14 +42,19 @@ def model_catalog(filters: dict[str, str]) -> dict[str, object]:
     provider, model = filters.get("provider"), filters.get("model")
     capability = filters.get("capability", "intent")
     providers = {
+        "claude": claude_catalog.models,
         "gemini": gemini_catalog.models,
+        "openai": openai_catalog.models,
         "groq": groq_catalog.models,
         "openrouter": openrouter_catalog.models,
     }
     if (
         capability not in ("intent", "writer")
         or provider not in (*providers, "kilo")
-        or (capability == "writer" and provider not in ("gemini", "kilo"))
+        or (
+            capability == "writer"
+            and provider not in ("gemini", "kilo", "openai", "claude")
+        )
         or (model is not None and (provider != "openrouter" or not valid_id(model)))
     ):
         raise InputError("invalid_filter")

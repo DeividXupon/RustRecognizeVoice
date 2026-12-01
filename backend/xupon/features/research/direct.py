@@ -11,6 +11,7 @@ from xupon.features.research.errors import ResearchError
 
 # Bound the writer's input and the source list shown in the terminal.
 RESULT_LIMIT = 10
+SEARCH_TIMEOUT_SECONDS = 10
 
 
 class SearchEngine(Protocol):
@@ -70,7 +71,7 @@ async def paged_search(
     first = None
     keys = {"url_key": url_key, "snippet_key": snippet_key}
     try:
-        async with asyncio.timeout(10):
+        async with asyncio.timeout(SEARCH_TIMEOUT_SECONDS):
             rows = await fetch(1)
             first = search_result(engine, rows, **keys)
             sources = first["sources"]

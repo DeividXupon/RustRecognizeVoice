@@ -86,15 +86,41 @@ Kilo Gateway suggests text models for replies and requires JSON Schema and nativ
 
 For launcher overrides, choose `XUPON_ROUTER_PROVIDER=groq` with `GROQ_API_KEY`, or `XUPON_ROUTER_PROVIDER=openrouter` with `OPENROUTER_API_KEY`. Override the model with `XUPON_GROQ_ROUTER_MODEL` or `XUPON_OPENROUTER_ROUTER_MODEL`. A key supplied through the environment takes precedence over the saved key. [Environment template](../../.env.example)
 
+## OpenAI
+
+Under **Services**, select **OpenAI** for voice input, intent, replies, voice output or web research. You can also add OpenAI as a backup in each card's cascade. Set the model where the provider appears and enter the shared project key under **API keys**. Save the changes together. The launcher accepts `OPENAI_API_KEY` as an override for the private dashboard credential. Each role uses its own model and starts a separately billed API operation. [OpenAI project keys](https://platform.openai.com/api-keys) · [API pricing](https://developers.openai.com/api/docs/pricing)
+
+| Service | Default model | Behavior |
+| --- | --- | --- |
+| Voice input | `gpt-transcribe` | Transcribes one completed 16 kHz WAV per utterance with the configured language hint. Both capture modes receive a final transcript. |
+| Intent | `gpt-5.4-nano` | Classifies the utterance, recovers unclear transcripts and selects native function calls validated by the coordinator. |
+| Replies | `gpt-5.4-mini` | Streams visible Responses API text using the authorized history and tool results. |
+| Voice output | `gpt-realtime-2.1-mini`, voice `marin` | Reads the writer's reply via a text-only Realtime request. The streaming worker plays 24 kHz PCM and the legacy worker receives a WAV. |
+| Web research | `gpt-5.4-mini` | Requires the hosted web search tool, supplies the speech country when known, and sends the cited passages and public URLs to the writer. A search without usable citations advances the cascade. |
+
+Both OpenAI voice models translate recognized Xupon audio tags into delivery instructions for the corresponding words. In `[whispers] Keep this quiet. [normal] We can talk now.`, the whisper carries across sentences until another style or `[normal]`. A laugh, sigh or pause applies once at its position. A gesture after the final words is requested at the end of that passage. Both streaming and batch synthesis use these rules. Delivery changes within a sentence can require an additional synthesis request.
+
+The audio selectors also offer the older `gpt-4o-mini-transcribe` and `gpt-4o-mini-tts` endpoints while available. OpenAI lists January 6, 2027 for retirement of the mini TTS endpoint and February 26, 2027 for the older transcription model. [Transcription](https://developers.openai.com/api/docs/guides/speech-to-text) · [Speech synthesis](https://developers.openai.com/api/docs/guides/text-to-speech)
+
+## Claude
+
+Select **Claude** in **Services** for intent routing, text replies or web research. Each service has its own model and fallback order. Set `ANTHROPIC_API_KEY` or enter the key once under service credentials. [Anthropic API keys](https://platform.claude.com/settings/keys)
+
+Routing uses Haiku 5.5 by default. It classifies requests, proposes transcript repairs and selects one tool within the chosen branch. Xupon validates the decision before dispatch. Replies use Sonnet 5.5 by default and stream visible text to the selected output. Each model field accepts a supported model ID. [Claude models](https://platform.claude.com/docs/en/models/overview)
+
+Web research uses Sonnet 5.5 by default. Enable web search for your Anthropic organization. Xupon sends the public query and the configured speech country, allows one hosted search per attempt and passes public cited results to the independent writer. Incomplete or uncited responses trigger the next configured search engine. [Anthropic web search](https://platform.claude.com/docs/en/agents-and-tools/tool-use/web-search-tool)
+
 ## Optional web research
 
-Enable research under **Web research** in the dashboard and save the search engine order. The research panel shows progress, the engine that provided the evidence, and its source links. A query contains only public context needed for the lookup, including exact names, places, numbers and dates resolved in the configured time zone. [Research template](../../config/research.example.json) · [Query preparation](../engineering/intent-routing.md#web-search-queries)
+In **Services → Tools → Web research**, enable research and choose the primary search engine. Open **Fallback order** (the gear) to add or remove a backup, then save. If SearXNG is primary, its external address is on the card. If it is the backup, its address is in the cascade editor.
+
+The research panel shows progress, the engine that provided the evidence, and its source links. A query contains only public context needed for the lookup, including exact names, places, numbers and dates resolved in the configured time zone. [Research template](../../config/research.example.json) · [Query preparation](../engineering/intent-routing.md#web-search-queries)
 
 ### Direct search
 
-List `ddgs` and `searxng` in `engines` in preference order. The default order is DDGS followed by SearXNG. You can list either engine on its own. The first engine to return usable public sources supplies up to ten short excerpts and links to the reply model. The panel shows the same source links. If the first page of an engine fails or yields no usable sources, Xupon tries the next entry. Direct search uses the search excerpts as evidence. Each lookup is independent.
+List any of `ddgs`, `searxng`, `exa`, `claude` and `openai` in `engines` in preference order. The default order is DDGS followed by SearXNG. A single engine is sufficient. The first engine to return usable public sources supplies up to ten short excerpts and links to the reply model. The panel shows the same source links. If an engine fails or yields no usable sources, Xupon tries the next entry. Each lookup starts at the primary.
 
-If the first page contains one to nine usable sources, Xupon requests a second page within the same ten-second deadline for that engine. It keeps the first page's evidence if the second request fails or the deadline expires.
+For DDGS and SearXNG, if the first page contains one to nine usable sources, Xupon requests a second page within the same ten-second deadline for that engine. It keeps the first page's evidence if the second request fails or the deadline expires.
 
 ```json
 {
@@ -105,6 +131,12 @@ If the first page contains one to nine usable sources, Xupon requests a second p
 ```
 
 Setup installs DDGS and a pinned copy of SearXNG with its own Python environment. A blank SearXNG address uses the managed dependency. Xupon starts a subprocess when it needs that engine, sends the query over a local pipe and closes the subprocess when the lookup ends. The managed process contacts public search engines and has no listening port. The former default address `http://127.0.0.1:8080` also selects managed mode. Other addresses select an external instance with JSON search enabled. Direct search requires internet access. The reply model receives the selected excerpts. [Dependency setup](../../scripts/setup-searxng.py) · [SearXNG source and AGPL license](https://github.com/searxng/searxng/tree/d96f0ec9bbb8555bd379334a4adcbd1dc06575d5) · [SearXNG search API](https://docs.searxng.org/dev/search_api.html)
+
+### Exa
+
+Select **Exa** as the primary search engine and choose its **Exa search mode** on the card. For a backup, select the mode in **Fallback order**. The choice follows Exa when its position changes. Enter the Exa key in **Services → API keys** and save. An exported `EXA_API_KEY` overrides the saved key. Each attempt makes one search for up to ten results with highlights. A two-letter country in the speech language sets Exa’s regional preference, for example `BR` for `pt-BR`. A language without a country leaves the preference unset.
+
+The research profile stores the mode as `exa_model`. Lite is the default. Auto balances quality and speed, Deep Lite expands the query, and Deep runs multi-step research. Instant, Fast and Deep Reasoning are available as legacy modes. Xupon allows 25 seconds for Deep and 60 seconds for Deep Reasoning to accommodate longer searches. The other modes use the standard ten-second deadline. The writer receives distinct public links and excerpts. A missing key, rejected request, timeout or lack of usable sources advances to the next configured engine. Cancelling the turn ends the search. [Exa Search API](https://exa.ai/docs/search/quickstart) · [Exa pricing](https://exa.ai/pricing)
 
 ## Backup providers
 

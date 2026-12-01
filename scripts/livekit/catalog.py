@@ -36,6 +36,8 @@ class Probe:
 
 ELEVEN = ("ELEVENLABS_API_KEY",)
 GOOGLE = ("GOOGLE_CLOUD_PROJECT", "GOOGLE_APPLICATION_CREDENTIALS")
+ANTHROPIC = ("ANTHROPIC_API_KEY",)
+OPENAI = ("OPENAI_API_KEY",)
 CASES = (
     Probe("stt.elevenlabs", "speech", "recognize", "elevenlabs", ELEVEN, 45),
     Probe(
@@ -47,6 +49,7 @@ CASES = (
         45,
         local_only=True,
     ),
+    Probe("stt.openai", "speech", "recognize", "openai", OPENAI, 45, local_only=True),
     Probe("stt.google", "speech", "recognize", "google", GOOGLE, 45),
     Probe(
         "stt.uncloseai",
@@ -64,6 +67,16 @@ CASES = (
         "elevenlabs",
         (*ELEVEN, "XUPON_TTS_VOICE_ID"),
         45,
+    ),
+    Probe(
+        "tts.openai",
+        "speech",
+        "synthesize_openai",
+        "openai",
+        OPENAI,
+        100,
+        local_only=True,
+        optional=("XUPON_OPENAI_TTS_MODEL",),
     ),
     Probe(
         "tts.piper",
@@ -112,6 +125,15 @@ CASES = (
         local_only=True,
     ),
     Probe(
+        "intent_routing.openai",
+        "services",
+        "route_with_api_key",
+        "openai",
+        OPENAI,
+        75,
+        local_only=True,
+    ),
+    Probe(
         "intent_routing.openrouter",
         "services",
         "route_with_api_key",
@@ -120,12 +142,60 @@ CASES = (
         75,
         local_only=True,
     ),
+    Probe(
+        "intent_routing.claude",
+        "services",
+        "route_with_api_key",
+        "claude",
+        ANTHROPIC,
+        75,
+        local_only=True,
+    ),
+    Probe(
+        "llm.claude",
+        "services",
+        "write_claude",
+        "claude",
+        ANTHROPIC,
+        75,
+        local_only=True,
+    ),
+    Probe(
+        "research.claude",
+        "direct_search",
+        "claude",
+        "claude",
+        ANTHROPIC,
+        75,
+        local_only=True,
+    ),
     Probe("llm.gemini", "services", "write", "google", GOOGLE, 50),
+    Probe(
+        "llm.openai", "services", "write_openai", "openai", OPENAI, 60, local_only=True
+    ),
     Probe("llm.kilo", "services", "write_kilo", "public", (), 50),
     # Two adapter deadlines of 20 seconds, a retry delay and process startup.
     Probe("weather.open_meteo", "services", "forecast", "public", (), 50),
     Probe("holidays.brasilapi", "services", "holidays", "public", (), 30),
     Probe("research.ddgs", "direct_search", "ddgs", "public", (), 25, local_only=True),
+    Probe(
+        "research.exa",
+        "direct_search",
+        "exa",
+        "exa",
+        ("EXA_API_KEY",),
+        25,
+        local_only=True,
+    ),
+    Probe(
+        "research.openai",
+        "direct_search",
+        "openai",
+        "openai",
+        OPENAI,
+        45,
+        local_only=True,
+    ),
     Probe(
         "research.searxng",
         "direct_search",
@@ -150,6 +220,9 @@ OTHER_COVERAGE = {
     "audio/portaudio": "audio.microphone",
     "audio/windows_host": "audio.windows_host",
     "wake_word/openwakeword": "tests/backend/wake/integration/test_detector_reset.py",
+    "auth/claude": "llm.claude",
+    "auth/openai": "llm.openai",
+    "stt/_multipart": "stt.openai",
     "auth/_bearer": "stt.groq",
     "auth/google": "stt.google",
     "auth/elevenlabs": "stt.elevenlabs",

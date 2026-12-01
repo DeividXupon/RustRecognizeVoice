@@ -10,6 +10,7 @@ from xupon.bootstrap.regional import message as localized
 from xupon.conversation.ports import AnswerError
 from xupon.conversation.tools import ToolCall, ToolSession
 from xupon.features.research.query import QUERY_LIMIT, local_search_date
+from xupon.features.research.settings import ENGINE_LABELS
 
 FUNCTION = "consultar_web"
 RESPONSE_FUNCTION = "responder_ao_usuario"
@@ -86,7 +87,7 @@ def instruction() -> str:
 def research_summary(result: dict[str, object]) -> str:
     """Report the search engine that supplied the evidence."""
     engine = result.get("engine")
-    if engine in ("DDGS", "SearXNG"):
+    if engine in ENGINE_LABELS.values():
         return localized("research.engine", engine=engine)
     return ""
 

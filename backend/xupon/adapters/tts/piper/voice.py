@@ -2,9 +2,8 @@
 
 import asyncio
 import io
-import re
 import wave
-from collections.abc import AsyncGenerator, AsyncIterable, Iterator
+from collections.abc import AsyncGenerator, AsyncIterable
 from contextlib import aclosing
 from threading import Event
 
@@ -23,70 +22,21 @@ from xupon.storage.provider_details import (
 from xupon.storage.spans import measure
 from xupon.voice_interaction.speech_output.audio import MAX_AUDIO_BYTES, validate_wav
 from xupon.voice_interaction.speech_output.ports import Cancelled, VoiceError
+from xupon.voice_interaction.speech_output.segments import (
+    MAX_TEXT_CHARS,
+    SpeechSegments,
+    stream_segments,
+)
 from xupon.voice_interaction.speech_output.reactions import prepare_speech
 
 SAMPLE_RATE = 24000
 MAX_PCM_BYTES = SAMPLE_RATE * 2 * 240
-MAX_TEXT_CHARS = 5000
-# Limit the work Piper can still be doing after the client closes an interrupted request.
-MAX_SEGMENT_CHARS = 400
 TIMEOUT = httpx.Timeout(30, connect=2)
-_DIRECTION = re.compile(r"\[[^\[\]]*\]")
-_SENTENCE_END = re.compile(r"[.!?](?=\s)|\n")
 
 
 def _endpoint() -> str:
     """Resolve the local server port without allowing speech to leave loopback."""
     return f"http://{HOST}:{server_port()}/synthesize"
-
-
-class _Segments:
-    """Group incremental text into bounded chunks without speaking performance directions."""
-
-    def __init__(self) -> None:
-        """Start a new reply with no consumed text or pending segment."""
-        self.pending = ""
-        self.size = 0
-
-    def feed(self, text: str, *, final: bool = False) -> Iterator[str]:
-        """Yield complete sentences and cut long fragments at whitespace when possible."""
-        self.size += len(text)
-        if self.size > MAX_TEXT_CHARS:
-            raise VoiceError(message("streaming.the_reply_and_its_performance_tags"))
-
-        # The turn parser escapes literal brackets. Save a split direction until it closes.
-        plain, opening, direction = _DIRECTION.sub(" ", self.pending + text).partition(
-            "["
-        )
-        while plain:
-            match = _SENTENCE_END.search(plain, 0, MAX_SEGMENT_CHARS + 1)
-            if match is not None and match.end() <= MAX_SEGMENT_CHARS:
-                end = match.end()
-            elif len(plain) > MAX_SEGMENT_CHARS:
-                words = plain[: MAX_SEGMENT_CHARS + 1].rsplit(maxsplit=1)
-                end = len(words[0]) if len(words) > 1 else MAX_SEGMENT_CHARS
-            elif final:
-                end = len(plain)
-            else:
-                break
-            segment, plain = plain[:end].strip(), plain[end:].lstrip()
-            if any(character.isalnum() for character in segment):
-                yield segment
-        self.pending = plain + opening + direction
-
-
-async def _stream_segments(source: AsyncIterable[str]) -> AsyncGenerator[str, None]:
-    """Flush the last phrase when the upstream writer completes."""
-    segments = _Segments()
-    async for text in source:
-        if not isinstance(text, str):
-            raise VoiceError(
-                message("streaming.invalid_text_fragment_for_speech_synthesis")
-            )
-        for segment in segments.feed(text):
-            yield segment
-    for segment in segments.feed("", final=True):
-        yield segment
 
 
 def _extend(audio: bytearray, chunk: bytes, limit: int) -> None:
@@ -159,7 +109,7 @@ class PiperVoice:
         try:
             async with (
                 httpx.AsyncClient(timeout=TIMEOUT, trust_env=False) as client,
-                aclosing(_stream_segments(text_iterator)) as segments,
+                aclosing(stream_segments(text_iterator)) as segments,
             ):
                 async for segment in segments:
                     pcm = await self._stream_segment(client, endpoint, segment)
@@ -208,7 +158,7 @@ class PiperVoice:
         pcm = bytearray()
         try:
             with httpx.Client(timeout=TIMEOUT, trust_env=False) as client:
-                for segment in _Segments().feed(speech, final=True):
+                for segment in SpeechSegments().feed(speech, final=True):
                     _check_cancelled(cancelled)
                     audio = bytearray()
                     with client.stream(

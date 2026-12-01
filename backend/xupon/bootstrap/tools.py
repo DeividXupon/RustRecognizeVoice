@@ -9,7 +9,11 @@ from xupon.bootstrap.regional import message as localized
 from xupon.conversation.tools import Research
 from xupon.features.research.direct import DirectResearch, SearchEngine
 from xupon.features.research.errors import ResearchError
-from xupon.features.research.settings import external_searxng_url
+from xupon.features.research.settings import (
+    DEFAULT_EXA_MODEL,
+    ENGINE_LABELS,
+    external_searxng_url,
+)
 from xupon.storage.configuration import profile as stored_profile
 
 
@@ -41,10 +45,7 @@ def _search_engines(config: dict[str, object]) -> DirectResearch:
     if (
         not isinstance(names, list)
         or not names
-        or any(
-            not isinstance(name, str) or name not in ("ddgs", "searxng")
-            for name in names
-        )
+        or any(not isinstance(name, str) or name not in ENGINE_LABELS for name in names)
         or len(set(names)) != len(names)
     ):
         raise ValueError("Invalid research engine list")
@@ -54,6 +55,26 @@ def _search_engines(config: dict[str, object]) -> DirectResearch:
             from xupon.adapters.research.ddgs.client import DdgsSearch
 
             engines.append(DdgsSearch())
+        elif name == "claude":
+            from xupon.adapters.research.claude.client import ClaudeWebSearch
+            from xupon.storage import claude_settings
+
+            model = config.get("claude_search_model", claude_settings.TEXT_MODEL)
+            if not isinstance(model, str) or not model.strip():
+                raise ValueError("Invalid Claude web search model")
+            engines.append(ClaudeWebSearch(model.strip()))
+        elif name == "openai":
+            from xupon.adapters.research.openai.client import OpenAIWebSearch
+            from xupon.storage.openai_settings import TEXT_MODEL
+
+            model = config.get("openai_search_model", TEXT_MODEL)
+            if not isinstance(model, str) or not model.strip():
+                raise ValueError("Invalid OpenAI web search model")
+            engines.append(OpenAIWebSearch(model.strip()))
+        elif name == "exa":
+            from xupon.adapters.research.exa.client import ExaSearch
+
+            engines.append(ExaSearch(config.get("exa_model", DEFAULT_EXA_MODEL)))
         else:
             from xupon.adapters.research.searxng.client import SearxngSearch
             from xupon.adapters.research.searxng.managed import ManagedSearxngSearch

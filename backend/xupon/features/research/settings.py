@@ -1,5 +1,22 @@
-"""Resolve an optional external SearXNG endpoint from installation settings."""
+"""Identify supported research engines, Exa search modes and the SearXNG endpoint."""
 
+ENGINE_LABELS = {
+    "ddgs": "DDGS",
+    "searxng": "SearXNG",
+    "exa": "Exa",
+    "openai": "OpenAI",
+    "claude": "Claude",
+}
+DEFAULT_EXA_MODEL = "lite"
+EXA_MODELS = {
+    "lite": "Lite",
+    "auto": "Auto",
+    "deep-lite": "Deep Lite",
+    "deep": "Deep",
+    "instant": "Instant",
+    "fast": "Fast",
+    "deep-reasoning": "Deep Reasoning",
+}
 LEGACY_SEARXNG_URL = "http://127.0.0.1:8080"
 
 

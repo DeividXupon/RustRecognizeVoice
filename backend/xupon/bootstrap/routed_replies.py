@@ -41,6 +41,26 @@ def kilo_writer(options: ReplyOptions) -> WriterBinding:
     return WriterBinding(writer, options.project, structured_reply)
 
 
+def claude_writer(options: ReplyOptions) -> WriterBinding:
+    """Bind the Claude writer to the configured reply model and voice mode."""
+    from xupon.adapters.llm.claude.text import ClaudeTextWriter
+    from xupon.adapters.llm.gemini.structured import structured_reply
+
+    config = options.settings or ProviderSettings.load()
+    writer = ClaudeTextWriter(config.claude_model, voice_enabled=options.voice_enabled)
+    return WriterBinding(writer, options.project, structured_reply)
+
+
+def openai_writer(options: ReplyOptions) -> WriterBinding:
+    """Build an OpenAI text writer while preserving the private registration workflow."""
+    from xupon.adapters.llm.gemini.structured import structured_reply
+    from xupon.adapters.llm.openai.text import OpenAITextWriter
+
+    config = options.settings or ProviderSettings.load()
+    writer = OpenAITextWriter(config.openai_model, voice_enabled=options.voice_enabled)
+    return WriterBinding(writer, options.project, structured_reply)
+
+
 def routed_replies(
     options: ReplyOptions, build_writer: Callable[[ReplyOptions], WriterBinding]
 ) -> RoutedAnswers:
@@ -53,6 +73,8 @@ def routed_replies(
         from xupon.adapters.llm.gemini.structured import structured_reply
 
         factories = {
+            "claude": lambda: claude_writer(options).writer,
+            "openai": lambda: openai_writer(options).writer,
             "gemini": lambda: gemini_writer(options).writer,
             "kilo": lambda: kilo_writer(options).writer,
         }

@@ -13,22 +13,28 @@ To set overrides, copy `.env.example` to `.env` at the installation root and ena
 | `XUPON_TIMEZONE` | `auto` | Time zone for calendar, reminders and relative dates in web searches. Accepts an IANA name such as `Europe/London`. Automatic detection falls back to UTC. |
 | `XUPON_WEATHER_LOCATION`, `XUPON_UNITS` | empty, `metric` | City used when a forecast omits a place, and weather display units. `imperial` is also supported. |
 | `XUPON_HOLIDAY_REGION` | empty | Optional holiday calendar. `BR` selects Brazilian national holidays. |
-| `XUPON_STT_PROVIDER` | `elevenlabs` | Speech recognition. Choose `google` or use `uncloseai` for [local Parakeet V3](../guides/providers.md#use-uncloseai-parakeet-v3-for-transcription). |
+| `XUPON_STT_PROVIDER` | `elevenlabs` | Speech recognition. Choose `openai`, `groq`, `google` or use `uncloseai` for [local Parakeet V3](../guides/providers.md#use-uncloseai-parakeet-v3-for-transcription). |
 | `XUPON_SPEAKER_IDENTIFICATION_PROVIDER` | `elevenlabs` | Speaker identity in both pipelines. Choose `sherpa_onnx` for [local CAM++ INT8 matching](../guides/providers.md#use-sherpa-onnx-for-local-speaker-identification), or `none` to skip identification. |
-| `XUPON_LLM_PROVIDER` | `gemini` | Reply writer. Select `kilo` to use Kilo Gateway. |
+| `XUPON_LLM_PROVIDER` | `gemini` | Reply writer. Other providers are `claude`, `kilo` and `openai`. |
 | `XUPON_GEMINI_MODEL` | `gemini-3.1-flash-lite` | Gemini reply model. Choose a distinct `XUPON_ROUTER_MODEL` if Gemini also routes intent. |
 | `XUPON_KILO_MODEL`, `KILO_API_KEY` | `kilo-auto/free`, unset | Kilo model ID and optional API key. The key overrides the saved dashboard credential. |
-| `XUPON_ROUTER_PROVIDER`, `XUPON_ROUTER_MODEL` | `gemini`, `gemini-3.5-flash-lite` | Intent provider and the Vertex model used when Gemini is selected. Other providers are `kilo`, `groq` and `openrouter`. |
+| `XUPON_ROUTER_PROVIDER`, `XUPON_ROUTER_MODEL` | `gemini`, `gemini-3.5-flash-lite` | Intent provider and the Vertex model used when Gemini is selected. Other providers are `claude`, `kilo`, `groq`, `openrouter` and `openai`. |
 | `XUPON_KILO_ROUTER_MODEL` | `baidu/ernie-5.5-flash-preview:free` | Kilo intent model. It needs structured output and function calling. |
 | `XUPON_GROQ_ROUTER_MODEL`, `GROQ_API_KEY` | `openai/gpt-oss-20b`, unset | Groq intent model and API key. An environment key overrides the dashboard key. |
 | `XUPON_OPENROUTER_ROUTER_MODEL`, `OPENROUTER_API_KEY` | `baidu/ernie-5.5-flash-preview:free`, unset | OpenRouter intent model and API key. An environment key overrides the dashboard key. |
-| `XUPON_TTS_PROVIDER` | `elevenlabs` | Synthesis provider. Choose `piper` to use a [local Piper server](../guides/providers.md#use-piper-for-local-speech). |
+| `XUPON_TTS_PROVIDER` | `elevenlabs` | Synthesis provider. Choose `openai` for OpenAI speech or `piper` for a [local Piper server](../guides/providers.md#use-piper-for-local-speech). |
 | `XUPON_TTS_VOICE_ID` | empty | ElevenLabs voice ID for spoken replies. Piper uses the model selected on its server. |
 | `XUPON_PIPER_PORT` | `5000` | Port of the Piper synthesis server on `127.0.0.1`. |
 | `XUPON_PIPER_MODEL` | `models/piper/pt_BR-cadu-medium.onnx` | Installed voice model used when Xupon starts Piper. Relative paths are resolved from the installation root. |
 | `GOOGLE_CLOUD_PROJECT` | project saved in the dashboard or `config/cloud.json` | Google inference project. An explicit `--cloud-project` takes precedence. |
 | `GOOGLE_APPLICATION_CREDENTIALS` | `data/dashboard/google/application_default_credentials.json` within the installation | Explicit ADC file for Google providers. |
 | `ELEVENLABS_API_KEY`, `ELEVENLABS_API_KEY_FILE` | key file from TTS configuration | Provide either a key or its file path. An explicit key takes precedence. |
+| `ANTHROPIC_API_KEY` | key saved under **Services → API keys** | Shared by Claude routing, replies and web research. |
+| `XUPON_CLAUDE_ROUTER_MODEL`, `XUPON_CLAUDE_MODEL` | `claude-haiku-5-5`, `claude-sonnet-5-5` | Claude intent and reply model overrides. |
+| `OPENAI_API_KEY` | key saved under **Services → API keys** | Shared by all five OpenAI services. |
+| `XUPON_OPENAI_STT_MODEL`, `XUPON_OPENAI_TTS_MODEL`, `XUPON_OPENAI_VOICE` | `gpt-transcribe`, `gpt-realtime-2.1-mini`, `marin` | Transcription model, speech synthesis model and voice. |
+| `XUPON_OPENAI_ROUTER_MODEL`, `XUPON_OPENAI_MODEL` | `gpt-5.4-nano`, `gpt-5.4-mini` | Intent and reply models, respectively. |
+| `EXA_API_KEY` | key saved under **Services → API keys** | Overrides the private dashboard key when Exa is selected for web research. |
 | `XUPON_ROOT` | discovered installation directory | Export this in the shell when locating a separate installation before launch. |
 | `XUPON_CONFIG_DIR` | `config` in the installation | Selects the regional and provider preference scope and its initial import directory. |
 
@@ -39,7 +45,7 @@ To set overrides, copy `.env.example` to `.env` at the installation root and ena
 | [Regional template](../../config/regional.example.json) and [provider template](../../config/providers.example.json) | Persistent alternatives to the regional and provider-selection environment settings. |
 | [Cloud template](../../config/cloud.example.json) and [voice template](../../config/tts.example.json) | Project ID, voice ID, synthesis model, stability, base direction and key-file location. |
 | [Speakers template](../../config/speakers.example.json) | ElevenLabs identification settings and allowed Speaker Library IDs. |
-| [Research template](../../config/research.example.json) | Opt-in switch, search engine order and SearXNG base URL. |
+| [Research template](../../config/research.example.json) | Opt-in switch, search engine order, SearXNG base URL, Exa search mode (`exa_model`, default `lite`), Claude web search model (`claude_search_model`, default `claude-sonnet-5-5`) and OpenAI web search model (`openai_search_model`, default `gpt-5.4-mini`). |
 | [Audio template](../../config/audio.example.json) | Optional output selection for the legacy Windows player. The streaming host follows the Windows defaults. |
 | [Personality template](../../config/personality.example.json) | Initial profile selection and saved reply instructions. An empty `active_id` leaves personality instructions empty. |
 | [Pipeline settings](../../config/pipeline.json) | Defaults for follow-up, hesitation, context lifetime and playback buffering. |

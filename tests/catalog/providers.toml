@@ -6,3 +6,8 @@
 "tests/contracts/providers/test_provider_contracts.py" = "backend/xupon/bootstrap/providers.py"
 "tests/backend/adapters/llm/kilo/test_text.py" = "backend/xupon/adapters/llm/kilo"
 "tests/contracts/providers/test_provider_cascade.py" = "backend/xupon/bootstrap/providers.py"
+"tests/backend/adapters/llm/openai/test_openai_writer.py" = "backend/xupon/adapters/llm/openai"
+"tests/backend/adapters/tts/openai/test_openai_speech.py" = "backend/xupon/adapters/tts/openai"
+"tests/backend/adapters/stt/openai/test_openai_transcription.py" = "backend/xupon/adapters/stt/openai"
+"tests/backend/adapters/tts/openai/test_openai_directions.py" = "backend/xupon/adapters/tts/openai"
+"tests/backend/adapters/llm/claude/test_claude_writer.py" = "backend/xupon/adapters/llm/claude"

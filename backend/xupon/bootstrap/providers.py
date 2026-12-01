@@ -163,6 +163,21 @@ def batch_kilo(options: ReplyOptions) -> BatchReplyGenerator:
     return BatchRoutedAnswers(routed_replies(options, kilo_writer))
 
 
+def streaming_claude(options: ReplyOptions) -> ReplyGenerator:
+    """Compose the configured Claude writer for a streaming voice session."""
+    from xupon.bootstrap.routed_replies import claude_writer, routed_replies
+
+    return routed_replies(options, claude_writer)
+
+
+def batch_claude(options: ReplyOptions) -> BatchReplyGenerator:
+    """Collect a routed Claude stream for batch playback."""
+    from xupon.bootstrap.routed_replies import claude_writer, routed_replies
+    from xupon.conversation.routing.batch import BatchRoutedAnswers
+
+    return BatchRoutedAnswers(routed_replies(options, claude_writer))
+
+
 def streaming_eleven() -> SpeechSynthesizer:
     """Create the incremental ElevenLabs synthesis adapter."""
     from xupon.adapters.tts.elevenlabs.streaming import ElevenStreamingVoice
@@ -209,21 +224,32 @@ class Providers:
     @classmethod
     def from_config(cls) -> "Providers":
         """Resolve installed provider registrations for this household."""
+        from functools import partial
+        from xupon.bootstrap import openai_providers
+
+        settings = ProviderSettings.load()
+        openai_voice = partial(openai_providers.voice, settings)
         return cls(
-            ProviderSettings.load(),
+            settings,
             {
                 "elevenlabs": eleven_recognizer,
                 "google": google_recognizer,
+                "openai": partial(openai_providers.recognizer, settings),
                 "groq": groq_recognizer,
                 "uncloseai": unclose_recognizer,
             },
             {
                 "gemini": Modes(streaming_gemini, batch_gemini),
+                "claude": Modes(streaming_claude, batch_claude),
                 "kilo": Modes(streaming_kilo, batch_kilo),
+                "openai": Modes(
+                    openai_providers.streaming_replies, openai_providers.batch_replies
+                ),
             },
             {
                 "elevenlabs": Modes(streaming_eleven, batch_eleven),
                 "piper": Modes(piper_voice, piper_voice),
+                "openai": Modes(openai_voice, openai_voice),
             },
         )
 
