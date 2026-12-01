@@ -53,3 +53,9 @@ Os lembretes pertencem ao autor. Um evento de dia inteiro só recebe os avisos b
 Diga “vai chover amanhã em Lisboa?” ou “e no Rio de Janeiro?”. Se você omitir a cidade, o Xupon usa `weather_location` da sua configuração. Em uma instalação nova, deixe o local explícito na pergunta até configurar a cidade. O país ou estado ajuda a resolver cidades homônimas. A ferramenta recebe local, país opcional e deslocamento de dias. O endpoint público usado pelo Xupon dispensa chave. [Open-Meteo](https://open-meteo.com/en/docs) · [Geocodificação](https://open-meteo.com/en/docs/geocoding-api)
 
 A previsão vai de hoje até 15 dias à frente com horários da cidade e unidades configuradas. A tela mostra condições atuais, sensação térmica, chuva, vento, umidade, índice UV, previsão horária, nascer e pôr do sol e até três dias a partir da data pedida. **Esc** fecha a sobreposição e **W** reabre o resultado salvo da última consulta. Faça uma nova pergunta para atualizar os dados. Valores ausentes aparecem como “—”.
+
+## Personalidade das respostas
+
+Abra **Personalidade** no painel web. O **Perfil ativo** começa em **Sem personalidade**, com o texto da personalidade vazio. O perfil **Xupon** guarda a descrição original do personagem e as instruções de interpretação vocal.
+
+Para criar outro perfil, escolha **Novo perfil** em **Perfil para editar**, dê um nome, escreva o texto e clique em **Salvar perfil**. As instruções para a voz são opcionais. Selecione o nome em **Perfil ativo** quando quiser usá-lo. Para desativá-lo, escolha **Sem personalidade**. Seus perfis ficam salvos, e o Xupon aplica a mudança ao terminar a interação em andamento.

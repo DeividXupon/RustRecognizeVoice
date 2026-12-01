@@ -18,6 +18,7 @@ from xupon.adapters.llm.gemini import catalog as gemini_catalog
 from xupon.adapters.llm.kilo import catalog as kilo_catalog
 from xupon.adapters.tts.piper.server import configured_model as piper_model
 from xupon.features.calendar.events import CalendarError
+from xupon.features.dashboard import personalities
 from xupon.features.dashboard.activity import activity, overview, turn_details
 from xupon.features.dashboard.household import agenda, conversation, people, sessions
 from xupon.features.dashboard.settings import InputError, save, settings
@@ -70,6 +71,10 @@ def dispatch(
             **settings(load_api_key, credentials_configured()),
             "piper_model": piper_model().stem,
         }
+    if route == "personalities":
+        return personalities.read(database)
+    if route == "change_personality":
+        return personalities.change(database, body)
     if route == "models":
         return model_catalog(query(body))
     if route == "save":

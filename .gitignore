@@ -13,6 +13,7 @@
 /config/tts.json
 /config/regional.json
 /config/providers.json
+/config/personality.json
 
 # Local secrets, data and build artifacts.
 .env

@@ -16,7 +16,8 @@ from xupon.adapters.llm.kilo import (
     response_failure,
     token_usage,
 )
-from xupon.bootstrap.regional import message, regional
+from xupon.bootstrap.regional import message
+from xupon.conversation.personality import reply_instruction
 from xupon.conversation.ports import AnswerError, HistoryItem
 from xupon.conversation.routing.writing import writing_context
 from xupon.storage import configuration
@@ -26,7 +27,6 @@ from xupon.storage.provider_details import (
     response_body,
 )
 from xupon.storage.spans import provider_attempt
-from xupon.voice_interaction.speech_output.reactions import REACTION_INSTRUCTION
 
 
 class KiloTextWriter:
@@ -46,9 +46,7 @@ class KiloTextWriter:
         self.headers = {"Accept": "text/event-stream"}
         if key := api_key():
             self.headers["Authorization"] = f"Bearer {key}"
-        self.instruction = message(
-            "assistant.prompt", spoken=True, language=regional().speech_language
-        ) + (REACTION_INSTRUCTION if voice_enabled else "")
+        self.instruction = reply_instruction(voice_enabled)
         self.last_usage: dict[str, int] = {}
 
     async def write(

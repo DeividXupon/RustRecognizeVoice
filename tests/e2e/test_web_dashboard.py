@@ -19,6 +19,7 @@ class DashboardJourney(TerminalJourney):
         When a browser selects Parakeet and Sherpa-ONNX during playback and configures Groq and OpenRouter for intent,
         Then settings apply after the reply, the active speech provider is visible, key values remain private,
         bundled provider marks are served as SVG, and Activity can hide generic startup logs.
+        New personalities stay inactive until selected. The selected profile applies after playback.
         Google is configured only after dashboard login. The saved Piper selection applies on restart.
 
         Source: docs/engineering/frontend-worker.md#local-web-dashboard
@@ -127,6 +128,25 @@ class DashboardJourney(TerminalJourney):
                 data["values"]["openrouter_router_model"],
                 "baidu/ernie-5.5-flash-preview:free",
             )
+            personality_path = "/api/personalities"
+            status, raw = request(personality_path)
+            self.assertEqual(status, 200, raw)
+            self.assertEqual(json.loads(raw)["active_id"], "")
+            self.assertEqual(json.loads(raw)["profiles"][0]["name"], "Xupon")
+            status, raw = request(
+                personality_path,
+                {
+                    "action": "save",
+                    "id": "",
+                    "name": "Fixture",
+                    "text": "Two lines.\nLiteral {word}.",
+                    "voice": "",
+                },
+            )
+            self.assertEqual(status, 200, raw)
+            saved_profile = json.loads(raw)
+            self.assertIsNone(saved_profile["revision"])
+            self.assertEqual(saved_profile["active_id"], "")
             app_script = request("/app.js")[1]
             self.assertIn(b"Provedor de inten", app_script)
             self.assertIn(b"UncloseAI (Parakeet V3)", app_script)
@@ -195,6 +215,15 @@ class DashboardJourney(TerminalJourney):
             self.assertEqual(
                 json.loads(request("/api/overview")[1])["stats"]["wakes"], 1
             )
+            status, raw = request(
+                personality_path, {"action": "activate", "id": saved_profile["id"]}
+            )
+            self.assertEqual(status, 200, raw)
+            self.assertIsInstance(json.loads(raw)["revision"], int)
+            term.until(
+                "personality waiting for playback",
+                lambda: b'"apply":"pending"' in request("/api/events")[1],
+            )
             for endpoint in ("/api/agenda", "/api/people"):
                 self.assertEqual(request(endpoint)[0], 200)
 
@@ -235,6 +264,10 @@ class DashboardJourney(TerminalJourney):
             term.until(
                 "next worker using saved configuration",
                 lambda: b'"apply":"applied"' in request("/api/events")[1],
+            )
+            self.assertEqual(
+                json.loads(request(personality_path)[1])["active_id"],
+                saved_profile["id"],
             )
             self.assertEqual(request("/api/settings", {"llm": "groq"})[0], 400)
             self.assertEqual(request("/api/settings", {"llm": "openrouter"})[0], 400)

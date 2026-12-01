@@ -4,6 +4,8 @@
 @import './services.css';
 @import './turn-performance.css';
 @import './select.css';
+@import './preferences.css';
+@import './google-account.css';
 @source './';
 
 @font-face {
@@ -517,6 +519,12 @@ dialog::backdrop {
   height: 2.65rem;
   font-size: 1rem;
 }
+.fields textarea.dashboard-control {
+  height: auto;
+  resize: vertical;
+  line-height: 1.5;
+  padding-block: .55rem;
+}
 .fields p[role='alert'] {
   color: #992b23;
 }
@@ -530,8 +538,49 @@ dialog::backdrop {
   text-underline-offset: 3px;
   color: var(--primary);
 }
-.form-column {
+.form-column,
+.personality-layout {
   margin-top: 1.4rem;
+}
+.personality-layout {
+  grid-template-columns: minmax(0, 1fr);
+}
+.personality-profile-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
+  gap: 1rem;
+}
+.personality-editor,
+.personality-profile-fields > * {
+  min-width: 0;
+}
+@container (min-width: 52rem) {
+  .personality-layout {
+    flex: 1;
+    grid-template-columns: clamp(15rem, 24%, 21rem) minmax(0, 1fr);
+    grid-template-rows: 1fr;
+  }
+  .personality-layout > :first-child {
+    align-self: start;
+  }
+  .personality-layout > p {
+    grid-column: 1 / -1;
+  }
+  .personality-editor .fields {
+    flex: 1;
+    grid-template-rows: auto 1fr auto auto;
+  }
+  .personality-prompt {
+    grid-template-rows: auto 1fr;
+  }
+  .personality-prompt textarea {
+    align-self: stretch;
+  }
+}
+main:has(.personality-layout) {
+  container-type: inline-size;
+  display: flex;
+  flex-direction: column;
 }
 .actions,
 .auth-link {

@@ -3,14 +3,23 @@ import { createRoot } from 'react-dom/client'
 import { currentPage, Navigation } from './navigation'
 import { Overview } from './overview'
 import { Agenda, ConversationView, People } from './household'
+import { Personalities } from './personalities'
 import { Sessions } from './sessions'
 import { Timeline, TurnView } from './timeline'
 import { Main } from './ui/main'
 import { Card, CardContent } from './ui/card'
 import { Button } from './ui/button'
 import { catalog, readSettings, type Snapshot, type Settings } from './api'
-import { GoogleAccount, SettingsForm, SettingsHistory } from './settings'
+import { SettingsForm, SettingsHistory } from './settings'
+import { GoogleAccount } from './google-account'
 import './style.css'
+
+const settingsLayout = {
+  services: 'services-page',
+  prefs: 'preferences-page',
+  google: 'google-page',
+  websearch: 'form-column',
+}
 
 function decodeTurn(value: string) {
   try { return decodeURIComponent(value) } catch { return '' }
@@ -96,16 +105,17 @@ function App() {
         {page === 'conversation' && <ConversationView live={live} t={t} zone={zone} />}
         {page === 'sessions' && <Sessions t={t} zone={zone} />}
         {page === 'agenda' && <Agenda t={t} zone={zone} />}
+        {page === 'personality' && <Personalities t={t} />}
         {page === 'people' && <People t={t} zone={zone} />}
         {setup && (failed || !settings ? (
           <Card><CardContent><p>{failed ? t.load_failed : t.loading}</p>
             {failed && <Button onClick={refresh}>{t.retry}</Button>}
           </CardContent></Card>
         ) : (
-          <div className={page === 'services' ? 'stack services-page' : 'stack form-column'}>
-            <SettingsForm key={page} area={page} settings={settings} t={t} reload={reload} />
-            {page === 'google' && <GoogleAccount settings={settings} t={t} reload={reload} />}
-            <SettingsHistory settings={settings} t={t} zone={zone} />
+          <div className={'stack ' + settingsLayout[page]}>
+            {page === 'google' ? <GoogleAccount settings={settings} t={t} reload={reload} />
+              : <SettingsForm key={page} area={page} settings={settings} t={t} reload={reload} />}
+            <SettingsHistory settings={settings} t={t} zone={zone} collapsible={page === 'prefs' || page === 'google'} />
           </div>
         ))}
       </Main>

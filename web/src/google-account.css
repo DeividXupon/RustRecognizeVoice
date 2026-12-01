@@ -1,0 +1,90 @@
+.google-page {
+  container-type: inline-size;
+  max-width: 72rem;
+  margin-top: 1.4rem;
+}
+.google-panels { display: grid; gap: 1rem; }
+.google-panel {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  padding: clamp(1.15rem, 2.5cqi, 2rem);
+  border: 1px solid var(--border);
+  border-radius: .85rem;
+  background: var(--card);
+}
+.google-panel header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .55rem .7rem;
+}
+.google-panel h2 { font-size: 1.08rem; font-weight: 650; letter-spacing: -.025em; }
+.google-icon {
+  display: grid;
+  place-items: center;
+  width: 2.45rem;
+  height: 2.45rem;
+  flex: none;
+  border-radius: .65rem;
+  color: color-mix(in srgb, var(--chart-2) 50%, var(--foreground));
+  background: color-mix(in srgb, var(--chart-2) 10%, var(--card));
+}
+.google-brand { background: #fff; border: 1px solid var(--border); }
+.google-brand img { width: 1.4rem; height: 1.4rem; }
+.google-state { display: inline-flex; align-items: center; gap: .38rem; margin-left: auto; }
+.google-state::before {
+  content: '';
+  width: .375rem;
+  height: .375rem;
+  border-radius: 50%;
+  background: currentColor;
+}
+.google-intro, .google-consent p, .google-lock, .google-project-form small {
+  font-size: .875rem;
+  line-height: 1.5;
+  color: var(--muted-foreground);
+}
+.google-intro { margin: .9rem 0 1.25rem; }
+.google-connection-form, .google-project-form {
+  display: grid;
+  align-items: start;
+  gap: 1rem;
+  margin-top: auto;
+}
+.google-connection-form > button { justify-self: start; }
+.google-panel .setting-field label { font-size: .875rem; font-weight: 550; }
+.google-panel .dashboard-control {
+  height: 2.65rem;
+  background: var(--background);
+  border-color: color-mix(in srgb, var(--input) 78%, var(--muted-foreground));
+}
+.google-panel button { min-height: 2.5rem; white-space: normal; }
+.google-panel .actions { flex-wrap: wrap; }
+.google-project-form > .actions { flex-direction: column; align-items: start; }
+.google-consent {
+  display: grid;
+  justify-items: start;
+  gap: .4rem;
+  padding: .85rem 1rem;
+  border-radius: .6rem;
+  background: var(--muted);
+}
+.google-consent a { font-size: .9rem; font-weight: 600; }
+.google-consent svg, .google-feedback svg { flex: none; }
+.google-lock, .google-project-form small, .google-feedback { display: flex; align-items: center; gap: .45rem; }
+.google-feedback, .google-panel [role='alert'] { font-size: .875rem; }
+.google-panel [role='alert'] { color: var(--destructive); }
+@container (min-width: 50rem) {
+  .google-panels { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .google-panels:has(.google-consent) { align-items: start; }
+}
+@container (max-width: 33.99rem) {
+  .google-panel .dashboard-control { height: 2.75rem; font-size: 1rem; }
+  .google-panel button { min-height: 2.75rem; }
+}
+@container (max-width: 25rem) {
+  .google-panel header:has(.google-state) { display: grid; grid-template-columns: auto 1fr; row-gap: .25rem; }
+  .google-panel header:has(.google-state) .google-icon { grid-row: span 2; }
+  .google-state { grid-column: 2; justify-self: start; margin: 0; }
+}

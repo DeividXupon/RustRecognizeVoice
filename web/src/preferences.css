@@ -1,0 +1,111 @@
+.preferences-page {
+  container-type: inline-size;
+  max-width: 72rem;
+  margin-top: 1.4rem;
+}
+.preferences-form, .preferences-sections, .preferences-fields { display: grid; }
+.preferences-form { gap: .85rem; }
+.preferences-sections, .settings-history {
+  border: 1px solid var(--border);
+  border-radius: .85rem;
+  background: var(--card);
+}
+.preferences-section {
+  display: grid;
+  gap: 1.2rem;
+  padding: clamp(1rem, 2.5cqi, 2rem);
+}
+.preferences-section + .preferences-section { border-top: 1px solid var(--border); }
+.preferences-heading {
+  display: flex;
+  align-items: flex-start;
+  gap: .75rem;
+}
+.preferences-icon {
+  display: grid;
+  place-items: center;
+  width: 2.2rem;
+  height: 2.2rem;
+  flex: none;
+  border-radius: .65rem;
+  color: color-mix(in srgb, var(--chart-2) 50%, var(--foreground));
+  background: color-mix(in srgb, var(--chart-2) 10%, var(--card));
+}
+.preferences-heading h2 { font-size: 1.05rem; font-weight: 650; letter-spacing: -.025em; }
+.preferences-heading p, .preferences-hint, .preferences-fields small {
+  color: var(--muted-foreground);
+  font-size: .82rem;
+  line-height: 1.5;
+}
+.preferences-heading p { margin-top: .22rem; }
+.preferences-fields { align-items: start; gap: 1.05rem 1.25rem; }
+.preferences-fields .setting-field { min-width: 0; }
+.preferences-fields label { font-size: .875rem; font-weight: 550; }
+.preferences-fields small { display: flex; align-items: center; gap: .35rem; }
+.preferences-fields .dashboard-control {
+  height: 2.65rem;
+  background: var(--background);
+  border-color: color-mix(in srgb, var(--input) 78%, var(--muted-foreground));
+  scroll-margin-bottom: 8rem;
+}
+.preferences-duration { position: relative; }
+.preferences-duration input { padding-right: 3.25rem; font-variant-numeric: tabular-nums; }
+.preferences-duration span {
+  position: absolute;
+  inset: 0 .8rem 0 auto;
+  display: flex;
+  align-items: center;
+  font-size: .82rem;
+  color: var(--muted-foreground);
+  pointer-events: none;
+}
+.preferences-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: .6rem 1rem;
+  padding: .45rem 0;
+  font-size: .875rem;
+}
+.preferences-actions[data-pending] {
+  position: sticky;
+  bottom: .6rem;
+  z-index: 2;
+  padding: .7rem .9rem;
+  border: 1px solid var(--border);
+  border-radius: .7rem;
+  background: var(--card);
+  box-shadow: 0 .25rem 1rem #0001;
+}
+.preferences-actions [role='status'] { color: var(--muted-foreground); }
+.preferences-actions [role='alert'] { color: var(--destructive); }
+.preferences-actions .actions { margin-left: auto; flex-wrap: wrap; }
+.settings-history summary {
+  display: flex;
+  align-items: center;
+  gap: .65rem;
+  padding: 1rem 1.25rem;
+  cursor: pointer;
+  border-radius: inherit;
+  font-size: .9rem;
+  font-weight: 550;
+}
+.settings-history summary::-webkit-details-marker { display: none; }
+.settings-history summary:hover { background: var(--muted); }
+.settings-history summary svg { color: var(--muted-foreground); }
+.settings-history summary svg:last-child { margin-left: auto; }
+.settings-history[open] summary svg:last-child { transform: rotate(180deg); }
+.settings-history .record-list { padding: 0 1.25rem 1rem; }
+@container (max-width: 33.99rem) {
+  .preferences-fields .dashboard-control { height: 2.75rem; font-size: 1rem; }
+  .preferences-actions button { min-height: 2.75rem; }
+}
+@container (min-width: 34rem) {
+  .preferences-fields { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@container (min-width: 53rem) {
+  .preferences-section {
+    grid-template-columns: minmax(14rem, 1fr) minmax(0, 2fr);
+    gap: clamp(1.5rem, 4cqi, 3.5rem);
+  }
+}
