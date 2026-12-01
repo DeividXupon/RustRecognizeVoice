@@ -13,7 +13,7 @@ help:
 		'make docker-attach                 Open the running Xupon demo in the terminal' \
 		'make docker-down                   Stop and remove the Xupon container' \
 		'make docker-shell                  Open a shell in the running Xupon container' \
-		'make run                           Start Xupon in the terminal' \
+		'make run                           Chat by keyboard without audio devices' \
 		'make run ARGS="--demo"             Pass command-line options to Xupon' \
 		'make test-list MODULE=routing        List behavior, owner, test and reproduction command' \
 		'make test CASE=routing.retry_after_dispatch  Run one case' \

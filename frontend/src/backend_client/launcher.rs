@@ -121,6 +121,9 @@ pub(super) fn prepare(args: &Args) -> Result<(Snapshot, Command)> {
     if args.no_voice {
         command.arg("--no-voice");
     }
+    if args.text_only {
+        command.arg("--text-only");
+    }
     if let Some(project) = &args.cloud_project {
         command.args(["--cloud-project", project]);
     }

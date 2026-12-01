@@ -16,6 +16,9 @@ pub enum WorkerCommand {
         date: String,
     },
     StopSpeaking,
+    SubmitText {
+        text: String,
+    },
     Shutdown,
     AdjustThreshold {
         increase: bool,
@@ -191,6 +194,9 @@ pub enum WorkerEvent {
         provider: Option<String>,
         #[serde(default)]
         model: Option<String>,
+    },
+    TextReady {
+        issue: Option<String>,
     },
     WaitingBeep {
         id: u64,

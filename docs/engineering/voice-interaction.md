@@ -10,6 +10,8 @@ After activation, the streaming pipeline waits for speech onset. It can send up 
 
 The audio models serve different purposes. Silero detects speech in short PCM windows. Smart Turn estimates whether an utterance sounds complete, which lets a thinking pause extend capture. The provider's final transcript arrives after the local commit. Test pauses, STT stalls and resumed speech separately so a slow network cannot masquerade as the end of a command. [Silero VAD](https://github.com/snakers4/silero-vad/tree/v6.2.3) · [Smart Turn](https://github.com/pipecat-ai/smart-turn) · [Speech pipeline reference](https://docs.pipecat.ai/pipecat/learn/pipeline)
 
+The terminal can submit a typed message directly to the turn owner. The message uses the configured router, writer and conversation history. A new typed turn retires the active capture or reply and carries no voice identity. It preserves the literal text and leaves the wake-free microphone window closed after the reply. Voice registration and verification stay in the private voice flow. [Terminal controls](../reference/controls.md#dashboard-and-panels)
+
 ## Response, interruption and memory
 
 - The turn owner checks the active private interview before routing an ordinary final request. The streaming renderer can hand speech to TTS before the writer finishes. Bounded queues let a slow synthesizer or output device apply backpressure. [Turn owner](../../backend/xupon/voice_interaction/turns/pipeline.py) · [Response streaming](../../backend/xupon/voice_interaction/turns/response.py) · [Synthesis](../../backend/xupon/voice_interaction/speech_output/synthesis.py)

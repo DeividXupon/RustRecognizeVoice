@@ -18,7 +18,11 @@ use anyhow::{Context, Result, bail};
 use clap::CommandFactory;
 use ratatui::crossterm::{
     SynchronizedUpdate,
-    event::{self, Event, KeyCode, KeyEventKind, KeyModifiers},
+    event::{
+        self, DisableBracketedPaste, EnableBracketedPaste, Event, KeyCode, KeyEventKind,
+        KeyModifiers,
+    },
+    execute,
 };
 use std::time::{Duration, Instant};
 
@@ -51,7 +55,15 @@ fn main() -> Result<()> {
         "Open Xupon in an interactive terminal",
         "Abra o programa em um terminal interativo"
     ))?;
-    let result = run(&mut terminal, &mut app, &mut worker, &args, dashboard);
+    let result = (|| {
+        if app.answer_enabled {
+            execute!(std::io::stdout(), EnableBracketedPaste)?;
+        }
+        run(&mut terminal, &mut app, &mut worker, &args, dashboard)
+    })();
+    if app.answer_enabled {
+        let _ = execute!(std::io::stdout(), DisableBracketedPaste);
+    }
     ratatui::restore();
     // Drop stops and reaps the process so exiting releases the microphone.
     drop(worker);
@@ -119,6 +131,9 @@ fn run(
             && !app.error
             && app.registration.is_empty()
             && !app.ntfy.as_ref().is_some_and(|panel| panel.visible);
+        if !app.can_compose() {
+            app.composer.focused = false;
+        }
         let wait = if let Some(eyes) = eyes.as_mut().filter(|_| eyes_visible) {
             std::io::stdout().sync_update(|_| {
                 terminal
@@ -137,12 +152,38 @@ fn run(
             }
             let mut quit = false;
             match input {
+                Event::Paste(text) if app.composer.focused => app.composer.insert(&text),
+                Event::Key(key)
+                    if app.composer.focused
+                        && key.kind != KeyEventKind::Release
+                        && !(key.code == KeyCode::Char('c')
+                            && key.modifiers.contains(KeyModifiers::CONTROL)) =>
+                {
+                    match key.code {
+                        KeyCode::Esc => app.composer.focused = false,
+                        KeyCode::Enter if key.kind == KeyEventKind::Press => {
+                            if app.text_ready
+                                && let Some(text) = app.composer.message()
+                                && let Some(worker) = worker.as_mut()
+                            {
+                                worker.send(&worker::WorkerCommand::SubmitText {
+                                    text: text.to_owned(),
+                                })?;
+                                app.composer.clear();
+                            }
+                        }
+                        _ => app.composer.edit(key),
+                    }
+                }
                 Event::Resize(_, _) => {
                     if let Some(eyes) = eyes.as_mut() {
                         eyes.resize();
                     }
                 }
                 Event::Key(key) if key.kind == KeyEventKind::Press => match key.code {
+                    KeyCode::Char('/') if !eyes_visible && app.can_compose() => {
+                        app.composer.focused = true;
+                    }
                     KeyCode::Tab if eye_mode => show_eyes = !show_eyes,
                     KeyCode::Char('q' | 'Q') => quit = true,
                     KeyCode::Char('c') if key.modifiers.contains(KeyModifiers::CONTROL) => {
@@ -236,7 +277,7 @@ fn run(
                             worker.send(&worker::WorkerCommand::StopSpeaking)?;
                         }
                     }
-                    KeyCode::Char(key @ ('+' | '=' | '-' | '_')) => {
+                    KeyCode::Char(key @ ('+' | '=' | '-' | '_')) if !app.text_only => {
                         if let Some(command) = app.adjust_threshold(matches!(key, '+' | '='))
                             && let Some(worker) = worker.as_mut()
                         {

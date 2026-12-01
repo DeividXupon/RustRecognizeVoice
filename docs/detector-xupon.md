@@ -29,7 +29,7 @@ Uso: instale openwakeword 0.6.0 e execute `python usar_xupon.py arquivo.wav` na 
 
 O classificador ativo é `models/xupon.onnx`, com SHA-256 `59d2a29646b86de48d9443662fe18b2be7edac1c844dcbdff7ae46d6e104ea98`. Os dois extratores oficiais fornecidos no pacote têm os mesmos hashes dos instalados neste projeto. A procedência e os parâmetros locais ficam em `models/xupon.model.json`.
 
-O comando `bash scripts/run.sh` reconhece **Xupon**, usa o limiar `0.999622`, uma única subida do limiar e intervalo mínimo de 2.000 ms. Uma subida durante o intervalo é descartada; um score mantido alto não gera um evento atrasado. Basta cair abaixo do próprio limiar para rearmar. A opção `--confirm-frames` permite experimentar mais blocos, mas altera a regra avaliada.
+Com `bash scripts/run.sh --pipeline streaming`, o detector reconhece **Xupon**, usa o limiar `0.999622`, uma única subida do limiar e intervalo mínimo de 2.000 ms. Uma subida durante o intervalo é descartada; um score mantido alto não gera um evento atrasado. Basta cair abaixo do próprio limiar para rearmar. A opção `--confirm-frames` permite experimentar mais blocos, mas altera a regra avaliada.
 
 A inferência usa CPU e a API normal `openwakeword.Model.predict`, em blocos de 1.280 amostras. Ao carregar ou reiniciar os contextos do detector, o worker processa 50 blocos de silêncio sintético (quatro segundos de áudio), descartando seus scores. Isso não exige quatro segundos de espera em tempo real nem publica ativações de aquecimento.
 

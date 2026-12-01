@@ -74,6 +74,7 @@ def listen_streaming(args: WorkerOptions) -> None:
                     from xupon.features.reminders.scheduler import ReminderWorker
 
                     reminders = ReminderWorker(emit, reminder_scheduler())
+                    emit("text_ready")
                 emit(
                     "speech_ready",
                     provider=api.provider,
@@ -128,6 +129,16 @@ def listen_streaming(args: WorkerOptions) -> None:
                             conversation.stop_voice()
                         elif command["command"] == "waiting_chime":
                             conversation.chime(command["id"], command["reason"])
+                        elif command[
+                            "command"
+                        ] == "submit_text" and not conversation.submit_text(
+                            command["text"]
+                        ):
+                            emit(
+                                "notice",
+                                message=localized("worker.text_unavailable"),
+                                error=True,
+                            )
                 if stopping:
                     break
                 samples = host.read()

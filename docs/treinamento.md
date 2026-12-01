@@ -10,7 +10,7 @@ O padrão é **`0.999622`**, evento por subida do limiar, uma confirmação e in
 
 Consulte o [relatório completo](detector-xupon.md) e as [métricas recebidas do Colab](xupon-openwakeword-metrics.json): 4.487/4.500 positivos detectados (99,71%), 0/1.988 clipes negativos com falso positivo e 0 eventos em 2,163 h de negativos contínuos. Esses números não são uma medição doméstica nova: as limitações de corpus, vozes e pronúncia estão documentadas no relatório.
 
-Execute `bash scripts/run.sh`. Para validar um arquivo sem serviços na nuvem, use `.venv/bin/python scripts/usar_xupon.py arquivo.wav --assets models`.
+Execute `bash scripts/run.sh --no-transcription` no WSL ou adicione `--pipeline legacy` no Linux nativo. Para validar um arquivo sem serviços na nuvem, use `.venv/bin/python scripts/usar_xupon.py arquivo.wav --assets models`.
 
 ## Criar variações locais das gravações
 
@@ -47,7 +47,7 @@ Recomendação para este projeto: defina a pronúncia desejada, ouça as amostra
 3. Para maior controle de dados e pronúncia, use o [notebook detalhado](https://github.com/dscripka/openWakeWord/blob/main/notebooks/automatic_model_training.ipynb) e a [configuração oficial de exemplo](https://github.com/dscripka/openWakeWord/blob/main/examples/custom_model.yml). Inclua diferentes vozes, velocidades, distâncias e condições de sala. Use negativos com conversa em português, televisão, música, ruído doméstico e palavras parecidas.
 4. Reserve gravações de validação que não entraram no treino. Quando houver várias pessoas, separe também falantes entre treino e avaliação.
 5. Exporte o classificador **ONNX** e salve como `models/xupon.onnx`, ao lado de `melspectrogram.onnx` e `embedding_model.onnx`.
-6. Execute `cargo run --release --locked` e teste no microfone/cômodo onde o assistente ficará.
+6. Execute `cargo run --release --locked -- --no-transcription` e teste no microfone e no cômodo onde o assistente ficará. No Linux nativo, adicione `--pipeline legacy`.
 
 O tempo e a qualidade de futuros treinamentos dependem dos dados, da pronúncia e do hardware. Para o modelo atual, os resultados do teste reservado estão no relatório; ainda falta avaliação doméstica ao vivo.
 

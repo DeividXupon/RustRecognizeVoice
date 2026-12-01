@@ -33,6 +33,7 @@ def worker_environment(mode, **overrides):
         no_transcription=False,
         no_answer=False,
         no_voice=False,
+        text_only=False,
         cloud_project="xupon-gemini-project",
     )
     for name, value in overrides.items():

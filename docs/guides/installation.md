@@ -58,4 +58,6 @@ Speak the wake word. The dashboard should show a microphone level, detector scor
 
 ## Have a conversation
 
-Configure transcription, Gemini and your speaking voice using the [provider setup guide](providers.md). Start the assistant with `make run` on WSL or `make run ARGS="--pipeline legacy"` on native Linux. Use `make run ARGS=--help` to list options. Say the wake word, wait for the listening indicator, then ask a question. Press **Q** to exit. [What to ask Xupon](features.md) · [Modes and keyboard controls](../reference/controls.md)
+Configure the intent and reply providers, then run `make run` to chat by keyboard. Type your message and press **Enter** to send it. Use **Ctrl+C** to exit.
+
+For voice, configure transcription and synthesis and run `make run ARGS="--pipeline streaming"` on WSL or `make run ARGS="--pipeline legacy"` on native Linux. Say the wake word, wait for the listening indicator, then ask a question. Press **Q** to exit. Use `make run ARGS=--help` to list launch options. [Provider setup](providers.md) · [What to ask Xupon](features.md) · [Modes and keyboard controls](../reference/controls.md)

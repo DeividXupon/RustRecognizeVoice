@@ -4,7 +4,19 @@ use super::*;
 
 /// Lay out the visible conversation and progress lines within the transcript viewport.
 pub(super) fn draw_transcript(frame: &mut Frame, app: &mut App, area: Rect) {
-    let (title, text, accent) = if !app.transcription_enabled {
+    let (title, text, accent) = if app.typed_turn {
+        (
+            crate::tr!("YOUR MESSAGE · ↑↓ text", "SUA MENSAGEM · ↑↓ texto").into(),
+            app.transcript.clone(),
+            TEXT,
+        )
+    } else if app.text_only {
+        (
+            crate::tr!("CONVERSATION", "CONVERSA").into(),
+            String::new(),
+            MUTED,
+        )
+    } else if !app.transcription_enabled {
         (
             crate::tr!("TRANSCRIPTION DISABLED", "TRANSCRIÇÃO DESATIVADA").into(),
             crate::tr!(

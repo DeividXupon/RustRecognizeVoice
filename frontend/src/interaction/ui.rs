@@ -122,12 +122,26 @@ pub fn draw(frame: &mut Frame, app: &mut App, now: Instant) {
         .clamp(1, 2) as u16;
     let audio_height = (content.height * 2 / 5).max(5);
     let research_height = u16::from(app.research_phase.is_some());
-    if wide {
-        let [main, stats, speaker, transcript, notice, footer] = Layout::vertical([
+    let composer_height = if app.can_compose() { 2 } else { 0 };
+    if app.text_only {
+        let [transcript, composer, notice, footer] = Layout::vertical([
+            Constraint::Min(3 + research_height),
+            Constraint::Length(composer_height),
+            Constraint::Length(notice_height),
+            Constraint::Length(1),
+        ])
+        .areas(content);
+        draw_transcript(frame, app, transcript);
+        app.composer.draw(frame, composer, app.text_ready);
+        draw_notice(frame, app, notice);
+        draw_footer(frame, app, footer);
+    } else if wide {
+        let [main, stats, speaker, transcript, composer, notice, footer] = Layout::vertical([
             Constraint::Length(audio_height),
             Constraint::Length(1),
             Constraint::Length(speaker_height),
             Constraint::Min(3 + research_height),
+            Constraint::Length(composer_height),
             Constraint::Length(notice_height),
             Constraint::Length(1),
         ])
@@ -143,6 +157,7 @@ pub fn draw(frame: &mut Frame, app: &mut App, now: Instant) {
         draw_stats(frame, app, now, stats);
         draw_speaker(frame, app, speaker);
         draw_transcript(frame, app, transcript);
+        app.composer.draw(frame, composer, app.text_ready);
         draw_notice(frame, app, notice);
         draw_footer(frame, app, footer);
     } else {
@@ -152,20 +167,18 @@ pub fn draw(frame: &mut Frame, app: &mut App, now: Instant) {
             stats,
             speaker,
             transcript,
+            composer,
             notice,
             footer,
         ] = Layout::vertical([
             Constraint::Length(3),
-            Constraint::Length(
-                audio_height.min(
-                    content
-                        .height
-                        .saturating_sub(8 + speaker_height + notice_height + research_height),
-                ),
-            ),
+            Constraint::Length(audio_height.min(content.height.saturating_sub(
+                8 + speaker_height + composer_height + notice_height + research_height,
+            ))),
             Constraint::Length(1),
             Constraint::Length(speaker_height),
             Constraint::Min(3 + research_height),
+            Constraint::Length(composer_height),
             Constraint::Length(notice_height),
             Constraint::Length(1),
         ])
@@ -175,6 +188,7 @@ pub fn draw(frame: &mut Frame, app: &mut App, now: Instant) {
         draw_stats(frame, app, now, stats);
         draw_speaker(frame, app, speaker);
         draw_transcript(frame, app, transcript);
+        app.composer.draw(frame, composer, app.text_ready);
         draw_notice(frame, app, notice);
         draw_footer(frame, app, footer);
     }

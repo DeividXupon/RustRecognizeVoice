@@ -73,7 +73,8 @@ class Activity:
         if self.batch:
             for previous in tuple(self.turns):
                 self._finish(previous, "interrupted")
-            self.turns[worker_turn] = _Turn(time.monotonic(), {"capture_started": 0})
+            mark = "text_received" if trigger == "text" else "capture_started"
+            self.turns[worker_turn] = _Turn(time.monotonic(), {mark: 0})
         now, score, threshold = time.time(), self.score, self.threshold
 
         def write(conn: sqlite3.Connection) -> None:
@@ -212,7 +213,13 @@ class Activity:
             ("voice", "playing"): "reply_started",
             ("voice", "done"): "reply_drained",
         }
-        if isinstance(phase, str) and (metric := aliases.get((event, phase))):
+        if (
+            isinstance(phase, str)
+            and (metric := aliases.get((event, phase)))
+            and not (
+                event == "transcription" and "text_received" in self.turns[ident].marks
+            )
+        ):
             self.mark(ident, metric)
         if event == "transcription":
             silence = _number(fields.get("silence_ms"))

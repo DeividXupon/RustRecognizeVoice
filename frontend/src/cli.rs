@@ -7,7 +7,7 @@ use std::path::{Path, PathBuf};
 #[derive(Debug, Clone, Parser)]
 #[command(
     version,
-    about = crate::tr!("Listen for the wake word", "Detecta a palavra de ativação")
+    about = crate::tr!("Chat with Xupon in the terminal", "Converse com o Xupon no terminal")
 )]
 pub struct Args {
     /// openWakeWord ONNX classifier trained for the requested wake word
@@ -34,6 +34,9 @@ pub struct Args {
     /// Display replies as text with speech synthesis disabled
     #[arg(help = crate::tr!("Display replies as text with speech synthesis disabled", "Mostra a resposta em texto sem sintetizar nem reproduzir a voz"), long)]
     pub no_voice: bool,
+    /// Chat by keyboard without opening audio devices
+    #[arg(skip)]
+    pub text_only: bool,
     /// Google Cloud project for Gemini. Defaults to the installation setting
     #[arg(help = crate::tr!("Google Cloud project for Gemini. Defaults to the installation setting", "Projeto do Google Cloud para o Gemini, com padrão da instalação"), long)]
     pub cloud_project: Option<String>,
@@ -61,8 +64,8 @@ pub struct Args {
     /// Playback backend. Auto uses Windows on WSL and Pulse uses the Linux sound server
     #[arg(help = crate::tr!("Playback backend. Auto uses Windows on WSL and Pulse uses the Linux sound server", "Saída de áudio: auto usa Windows no WSL; pulse usa o servidor Linux"), long, default_value = "auto", value_parser = ["auto", "windows", "pulse"])]
     pub playback_backend: String,
-    /// Select the streaming or legacy pipeline
-    #[arg(help = crate::tr!("Select the streaming or legacy pipeline", "Pipeline contínuo ou fluxo anterior para comparação e diagnóstico"), long, default_value = "streaming", value_parser = ["streaming", "legacy"])]
+    /// Enable voice and select its audio pipeline
+    #[arg(help = crate::tr!("Enable voice and select its audio pipeline", "Ativa a voz e seleciona o pipeline de áudio"), long, default_value = "streaming", hide_default_value = true, value_parser = ["streaming", "legacy"])]
     pub pipeline: String,
 }
 
@@ -70,6 +73,27 @@ impl Args {
     /// Resolve explicitly supplied paths against the caller's directory before changing the working directory.
     pub fn at_invocation(matches: &ArgMatches, directory: &Path) -> Result<Self, clap::Error> {
         let mut args = Self::from_arg_matches(matches)?;
+        let audio_options = [
+            "model",
+            "word",
+            "threshold",
+            "confirm_frames",
+            "cooldown_ms",
+            "no_transcription",
+            "no_answer",
+            "no_voice",
+            "device",
+            "list_devices",
+            "eyes",
+            "raw_audio",
+            "denoise",
+            "playback_backend",
+            "pipeline",
+        ];
+        args.text_only = !args.demo
+            && !audio_options
+                .into_iter()
+                .any(|id| matches.value_source(id) == Some(ValueSource::CommandLine));
         // The worker changes directory to the installation. Only built-in defaults
         // are installation-relative. Paths explicitly supplied belong to the caller.
         if matches.value_source("model") == Some(ValueSource::CommandLine) {
@@ -116,9 +140,11 @@ mod tests {
             .unwrap();
         let args = Args::at_invocation(&matches, invocation).unwrap();
         assert_eq!(args.model, invocation.join("my/model.onnx"));
+        assert!(!args.text_only);
         let defaults = Args::command().try_get_matches_from(["xupon"]).unwrap();
         let args = Args::at_invocation(&defaults, invocation).unwrap();
         assert_eq!(args.model, Path::new("models/xupon.onnx"));
+        assert!(args.text_only);
     }
 
     /// Given a terminal invocation,

@@ -69,12 +69,15 @@ Para conversar com voz, **configure a credencial e a voz ElevenLabs e o projeto 
 | O que você quer fazer | Comando a partir da raiz |
 | --- | --- |
 | Testar a ativação local com microfone | `make run ARGS=--no-transcription` |
-| Conversar com voz usando a entrada e saída padrão do Windows no WSL | `make run` |
+| Conversar com voz usando a entrada e saída padrão do Windows no WSL | `make run ARGS="--pipeline streaming"` |
 | Conversar no Linux com PortAudio/PulseAudio | `make run ARGS="--pipeline legacy"` |
 | Transcrever um comando sem gerar resposta | `make run ARGS=--no-answer` |
 | Ler a resposta escrita sem síntese de voz | `make run ARGS=--no-voice` |
+| Conversar pelo teclado, sem abrir dispositivos de áudio | `make run` |
 | Conversar na tela dos olhos | `make run ARGS=--eyes` |
 | Listar dispositivos | `make run ARGS=--list-devices` |
+
+Com `make run`, o campo de mensagem abre focado. Digite ou cole e pressione **Enter** para enviar. **Esc** volta aos atalhos e preserva o rascunho. Pressione **/** para voltar ao campo. As mensagens digitadas usam os mesmos provedores de resposta, ferramentas e histórico das perguntas faladas.
 
 O modo streaming usa um host WASAPI em Rust no Windows, executado a partir do WSL Ubuntu x86_64. O setup o prepara quando encontra a interoperabilidade do Windows. Para reconstruí-lo, execute `bash scripts/setup-audio-host.sh`. O script usa `curl`, `dpkg-deb` e `sha256sum`, compila com as dependências fixadas e grava o executável, seu hash e as licenças em `.runtime/audio-host/`. A opção `--device` ou `--playback-backend pulse` também seleciona o fluxo legacy.
 

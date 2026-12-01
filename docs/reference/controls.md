@@ -8,11 +8,12 @@ Run commands from the checkout. The installed command-line interface lists its o
 | --- | --- |
 | Try the interface without audio or accounts | `cargo run --locked -- --demo` |
 | Preview animated eyes | `cargo run --locked -- --demo --eyes` |
-| Talk to Xupon using Windows streaming audio from WSL | `bash scripts/run.sh` |
+| Talk to Xupon using Windows streaming audio from WSL | `bash scripts/run.sh --pipeline streaming` |
 | Talk to Xupon with Linux audio | `bash scripts/run.sh --pipeline legacy` |
 | Detect the wake word locally | `bash scripts/run.sh --no-transcription` |
 | Transcribe without generating a reply | `bash scripts/run.sh --no-answer` |
 | Read replies with voice synthesis off | `bash scripts/run.sh --no-voice` |
+| Chat without audio devices | `make run` |
 | Use the eyes view while talking | `bash scripts/run.sh --eyes` |
 
 Add `--pipeline legacy` to listening modes on native Linux. On WSL, choosing an explicit PortAudio device with `--device` or PulseAudio with `--playback-backend pulse` also selects the legacy listening path.
@@ -29,6 +30,8 @@ Add `--pipeline legacy` to listening modes on native Linux. On WSL, choosing an 
 A relative path supplied with `--model` is resolved from your shell's current directory. The default model path is relative to the installation.
 
 ## Dashboard and panels
+
+By default, Xupon opens with the message field focused and uses the configured intent and reply providers without opening audio devices. Type or paste a message and press **Enter** to send. **Esc** returns to the dashboard shortcuts and keeps the draft. Press **/** to focus the field again. In voice sessions the same field is available when replies are enabled. Typed messages share the tools and conversation history of spoken requests. Voice registration and verification use a session with a microphone.
 
 | Context | Controls |
 | --- | --- |

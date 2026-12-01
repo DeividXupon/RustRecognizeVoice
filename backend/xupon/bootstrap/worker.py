@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import contextlib
 import queue
+import time
 from typing import TYPE_CHECKING
 
 from xupon.adapters.wake_word.openwakeword.scorer import (
@@ -13,13 +14,19 @@ from xupon.adapters.wake_word.openwakeword.scorer import (
 )
 from xupon.bootstrap.calendar import calendar_service
 from xupon.bootstrap.cli import WorkerOptions, run_worker
+from xupon.bootstrap.legacy_services import (
+    prepare_input,
+    prepare_replies,
+    prepare_voice,
+    publish_identification,
+    publish_question,
+)
 from xupon.bootstrap.protocol import WorkerCommand, emit, start_input
-from xupon.bootstrap.providers import Providers, waiting_bank
+from xupon.bootstrap.providers import Providers
+from xupon.bootstrap.regional import message as localized
 from xupon.bootstrap.reminders import notification_settings, reminder_scheduler
 from xupon.bootstrap.tools import start_research
 from xupon.conversation.legacy_memory import LegacyConversationMemory
-from xupon.features.people.sqlite_store import installed_people
-from xupon.storage.database import current
 from xupon.voice_interaction.capture.frames import AudioFrames
 from xupon.voice_interaction.events import turn_fields
 from xupon.voice_interaction.speech_input.ports import SpeechRecognizer
@@ -27,7 +34,10 @@ from xupon.voice_interaction.turns.input_updates import clean_question
 from xupon.voice_interaction.wake_word.policy import WakePolicy
 
 if TYPE_CHECKING:
+    from xupon.conversation.legacy import AnswerWorker
+    from xupon.features.people.identification import SpeakerWorker
     from xupon.voice_interaction.speech_input.transcription import CommandTranscriber
+    from xupon.voice_interaction.speech_output.legacy import VoiceWorker
 
 
 def listen_legacy(args: WorkerOptions) -> None:
@@ -42,12 +52,10 @@ def listen_legacy(args: WorkerOptions) -> None:
 
 def _listen_legacy(args: WorkerOptions, lifecycle: contextlib.ExitStack) -> None:
     """Coordinate capture, batch STT, reply generation, playback and keyboard commands."""
-    from contextlib import closing, nullcontext
-
     from xupon.adapters.audio.portaudio.microphone import Microphone
     from xupon.voice_interaction.speech_output.reactions import prepare_speech
 
-    model, issue = load_model(args.model)
+    model, issue = (None, None) if args.text_only else load_model(args.model)
     transcriber: CommandTranscriber | None = None
     speech_ready = False
     api: SpeechRecognizer | None = None
@@ -55,6 +63,7 @@ def _listen_legacy(args: WorkerOptions, lifecycle: contextlib.ExitStack) -> None
     voice: VoiceWorker | None = None
     speakers: SpeakerWorker | None = None
     context: LegacyConversationMemory | None = None
+    project = None
     from xupon.features.people.registration import Interview
 
     interview = Interview(project=args.cloud_project)
@@ -63,14 +72,7 @@ def _listen_legacy(args: WorkerOptions, lifecycle: contextlib.ExitStack) -> None
 
     def publish_speaker(event: str, **raw_fields: object) -> None:
         """Attach identification updates to their original request before publishing them."""
-        fields = turn_fields(raw_fields)
-        state = speaker_states.setdefault(
-            fields["id"], {"phase": "idle", "speaker_id": ""}
-        )
-        state.update(
-            phase=fields.get("phase", "idle"), speaker_id=fields.get("speaker_id", "")
-        )
-        emit(event, **fields)
+        publish_identification(speaker_states, emit, event, **raw_fields)
 
     def publish_answer(event: str, **raw_fields: object) -> None:
         """Update memory and start batch synthesis only for the current completed answer."""
@@ -81,8 +83,19 @@ def _listen_legacy(args: WorkerOptions, lifecycle: contextlib.ExitStack) -> None
             "routed_reset",
             "secret_required",
         ):
-            context.apply_control(event, fields, interview)
-            return
+            if not args.text_only or event == "routed_reset":
+                context.apply_control(event, fields, interview)
+                return
+            if answers:
+                answers.cancel()
+            event = "answer"
+            fields = turn_fields(
+                dict(
+                    id=fields["id"],
+                    phase="error",
+                    message=localized("worker.text_requires_voice"),
+                )
+            )
         if event == "answer" and fields.get("phase") == "done" and interview.step:
             interview_next = True
         speech_text = fields.get("text", "")
@@ -139,94 +152,66 @@ def _listen_legacy(args: WorkerOptions, lifecycle: contextlib.ExitStack) -> None
             return
         if event == "transcription" and fields.get("phase") == "done":
             fields["text"] = clean_question(fields.get("text", ""))
-        emit(event, **fields)
-        if context and event == "transcription" and fields.get("phase") == "done":
-            history = context.begin(fields["id"], fields.get("text", ""))
-            if answers and history is not None:
-                answers.start(
-                    fields["id"],
-                    fields.get("text", ""),
-                    history=history,
-                    conversation_id=context.memory.session_id,
-                    turn_id=context.token,
-                    speaker=speaker_states.setdefault(
-                        fields["id"], {"phase": "idle", "speaker_id": ""}
-                    ),
-                )
+            publish_question(
+                fields, context, answers, speaker_states.get(fields["id"]), emit
+            )
+        else:
+            emit(event, **fields)
+
+    def activate_turn(request: int) -> None:
+        """Retire the previous reply and clear its speaker before accepting new input."""
+        speaker_states.clear()
+        if context:
+            context.activate(request, interrupted=bool(voice and voice.muted))
+        if speakers:
+            speakers.cancel()
+        if voice:
+            voice.cancel()
+        if answers:
+            answers.cancel()
 
     if not args.no_transcription:
         try:
-            from xupon.voice_interaction.speech_input.observed import (
-                transcriber as installed_transcriber,
-            )
-
             providers = Providers.from_config()
             from xupon.conversation.memory import from_config
-            from xupon.features.people.identification import SpeakerWorker
             from xupon.voice_interaction.turns.pipeline import load_config
 
             context = LegacyConversationMemory(from_config(load_config()), emit)
-            api = providers.recognizer(
-                project=args.cloud_project, streaming=False, emit=emit
-            )
-            if (identifier := providers.speaker_identifier()) is not None:
-                speakers = SpeakerWorker(identifier, publish_speaker)
-            transcriber = installed_transcriber(
-                api,
-                publish_transcription,
-                audio_ready=lambda i, pcm: interview.capture(
-                    i, pcm, speakers.start if speakers else None
-                ),
-            )
+            if not args.text_only:
+                api, speakers, transcriber = prepare_input(
+                    args,
+                    providers,
+                    lifecycle,
+                    emit,
+                    publish_transcription,
+                    publish_speaker,
+                    lambda i, pcm: interview.capture(
+                        i, pcm, speakers.start if speakers else None
+                    ),
+                )
             if not args.no_answer:
-                from xupon.adapters.weather.open_meteo.forecast import OpenMeteo
-                from xupon.conversation.legacy import AnswerWorker
-
                 research = start_research()
                 if research:
                     lifecycle.callback(research.close)
-                answer_api = providers.reply_generator(
-                    streaming=False,
-                    project=args.cloud_project,
-                    voice_enabled=not args.no_voice,
-                    research=research,
-                    weather=OpenMeteo(),
-                    calendar=calendar_service(),
+                answers, interview, project = prepare_replies(
+                    args, providers, context, research, publish_answer
                 )
-                context.routed = (
-                    getattr(answer_api, "uses_intent_router", False) is True
-                )
-                if context.routed:
-                    context.memory.on_expire = getattr(
-                        answer_api, "reset_routing_context", None
-                    )
-                interview = Interview(
-                    store=installed_people() if current() else None,
-                    project=args.cloud_project,
-                    structured=getattr(answer_api, "structured_reply", None),
-                )
-                answers = AnswerWorker(answer_api, publish_answer)
                 if not args.no_voice:
-                    from xupon.voice_interaction.speech_output.legacy import VoiceWorker
-
-                    synth = providers.synthesizer(streaming=False, lifecycle=lifecycle)
-                    voice = VoiceWorker(
-                        synth,
-                        emit,
-                        args.playback_backend,
-                        waiting_bank=waiting_bank(synth),
-                    )
-            speech_ready = True
-            emit(
-                "speech_ready",
-                provider=api.provider,
-                model=api.model,
-                project=getattr(answer_api, "project", None) if answers else None,
-                issue=None,
-            )
+                    voice = prepare_voice(args, providers, lifecycle, emit)
+            if api:
+                speech_ready = True
+                emit(
+                    "speech_ready",
+                    provider=api.provider,
+                    model=api.model,
+                    project=project,
+                    issue=None,
+                )
+            if answers:
+                emit("text_ready")
         except Exception as error:
             emit(
-                "speech_ready",
+                "text_ready" if args.text_only else "speech_ready",
                 provider=getattr(api, "provider", "STT"),
                 project=None,
                 issue=str(error),
@@ -262,9 +247,13 @@ def _listen_legacy(args: WorkerOptions, lifecycle: contextlib.ExitStack) -> None
             if speakers:
                 speakers.cancel()
 
-    microphone = Microphone(args.device, microphone_status)
-    frames = AudioFrames(
-        microphone.sample_rate, clean_audio=args.denoise and not args.raw_audio
+    microphone = None if args.text_only else Microphone(args.device, microphone_status)
+    frames = (
+        AudioFrames(
+            microphone.sample_rate, clean_audio=args.denoise and not args.raw_audio
+        )
+        if microphone
+        else None
     )
     generation = 0
     detector = WakePolicy(args.threshold, args.confirm_frames, args.cooldown_ms, emit)
@@ -274,22 +263,17 @@ def _listen_legacy(args: WorkerOptions, lifecycle: contextlib.ExitStack) -> None
     from xupon.voice_interaction.speech_output.chime import NotificationSound
 
     notification = NotificationSound() if transcriber else None
-    with (
-        closing(context) if context else nullcontext(),
-        closing(voice) if voice else nullcontext(),
-        closing(answers) if answers else nullcontext(),
-        closing(speakers) if speakers else nullcontext(),
-        closing(notification) if notification else nullcontext(),
-        closing(api) if api else nullcontext(),
-        closing(transcriber) if transcriber else nullcontext(),
-        closing(microphone),
-    ):
-        emit(
-            "ready",
-            device=microphone.name,
-            model_loaded=model is not None,
-            model_issue=issue,
-        )
+    with contextlib.ExitStack() as audio:
+        for resource in (context, voice, answers, notification, microphone):
+            if resource is not None:
+                audio.callback(resource.close)
+        if microphone:
+            emit(
+                "ready",
+                device=microphone.name,
+                model_loaded=model is not None,
+                model_issue=issue,
+            )
         try:
             sequence = 0
             was_muted = False
@@ -323,6 +307,7 @@ def _listen_legacy(args: WorkerOptions, lifecycle: contextlib.ExitStack) -> None
                     interview_next
                     and context is not None
                     and transcriber is not None
+                    and microphone is not None
                     and not microphone.waiting
                     and not transcriber.busy
                     and (not voice or (voice.request_id is None and not voice.muted))
@@ -350,6 +335,27 @@ def _listen_legacy(args: WorkerOptions, lifecycle: contextlib.ExitStack) -> None
                         voice.cancel(notify=True)
                     if command["command"] == "adjust_threshold":
                         detector.adjust(command["increase"])
+                    if command["command"] == "submit_text":
+                        if not answers or not context or interview.step:
+                            message = localized("worker.text_unavailable")
+                            emit("notice", message=message, error=True)
+                            continue
+                        if transcriber:
+                            transcriber.close()
+                        turn_id += 1
+                        activate_turn(turn_id)
+                        emit("turn_started", id=turn_id, trigger="text")
+                        publish_question(
+                            {
+                                "id": turn_id,
+                                "phase": "done",
+                                "text": command["text"].strip(),
+                            },
+                            context,
+                            answers,
+                            None,
+                            emit,
+                        )
                     if (
                         command["command"] == "waiting_chime"
                         and notification
@@ -362,6 +368,9 @@ def _listen_legacy(args: WorkerOptions, lifecycle: contextlib.ExitStack) -> None
                         notification.play(
                             {"id": command["id"], "reason": command["reason"]}
                         )
+                if microphone is None or frames is None:
+                    time.sleep(0.02)
+                    continue
                 samples = microphone.read()
                 if samples is None:
                     continue
@@ -399,30 +408,20 @@ def _listen_legacy(args: WorkerOptions, lifecycle: contextlib.ExitStack) -> None
                         turn_id += 1
                         emit("turn_started", id=turn_id, trigger="wake")
                         if speech_ready and transcriber is not None:
-                            speaker_states.clear()
-                            speaker_states[turn_id] = {
-                                "phase": "idle",
-                                "speaker_id": "",
-                            }
-                            if context:
-                                context.activate(turn_id, interrupted=muted)
-                            if speakers:
-                                speakers.cancel()
-                            if voice:
-                                voice.cancel()
-                            if answers:
-                                answers.cancel()
+                            activate_turn(turn_id)
                             if transcriber.start(turn_id, sequence):
                                 reset_model(model)
 
         finally:
-            frames.close()
+            if frames:
+                frames.close()
 
 
 def listen(args: WorkerOptions) -> None:
     """Run streaming or batch capture with the selected providers, devices and keyboard controls."""
     if (
-        args.pipeline == "legacy"
+        args.text_only
+        or args.pipeline == "legacy"
         or args.playback_backend == "pulse"
         or args.device is not None
     ):

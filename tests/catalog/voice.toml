@@ -1,5 +1,6 @@
 [suites]
 "tests/e2e/test_voice_interruption.py" = "backend/xupon/voice_interaction/turns"
+"tests/e2e/test_text_conversation.py" = "backend/xupon/bootstrap/worker.py"
 "frontend/src/interaction/app/tests/capture.rs" = "frontend/src/interaction/app/events.rs"
 "frontend/src/interaction/app/tests/feedback.rs" = "frontend/src/interaction/app.rs"
 "frontend/src/interaction/app/tests/playback.rs" = "frontend/src/interaction/app/playback.rs"

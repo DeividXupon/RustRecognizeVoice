@@ -30,7 +30,8 @@ def listening_storage(args: WorkerOptions) -> Iterator[None]:
     external_id = os.environ.get("XUPON_WORKER_RUN_ID")
     run_id = external_id or uuid4().hex
     legacy = (
-        args.pipeline == "legacy"
+        args.text_only
+        or args.pipeline == "legacy"
         or args.playback_backend == "pulse"
         or args.device is not None
     )

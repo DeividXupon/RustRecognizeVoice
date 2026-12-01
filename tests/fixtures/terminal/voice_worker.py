@@ -2,6 +2,7 @@
 
 import asyncio
 import sys
+import threading
 from collections.abc import AsyncGenerator, AsyncIterable, Callable, Sequence
 from contextlib import ExitStack
 from pathlib import Path
@@ -141,6 +142,19 @@ class Writer:
         """Release the synthetic writer."""
 
 
+class BatchWriter:
+    """Echo each typed request through production reply and memory handling."""
+
+    def generate(
+        self,
+        question: str,
+        _cancelled: threading.Event,
+        history: Sequence[HistoryItem] = (),
+    ) -> tuple[str, str]:
+        """Expose the received message and prior conversation in the terminal."""
+        return f"Fixture reply ({len(history)} prior messages): {question}", ""
+
+
 class Synthesizer:
     """Supply PCM to the real playback queue as text becomes available."""
 
@@ -177,7 +191,10 @@ def main() -> None:
         )
         for method, provider in (
             ("recognizer", Recognizer()),
-            ("reply_generator", Writer()),
+            (
+                "reply_generator",
+                BatchWriter() if "--text-only" in sys.argv else Writer(),
+            ),
             ("synthesizer", Synthesizer()),
         ):
             setup.enter_context(patch.object(Providers, method, return_value=provider))

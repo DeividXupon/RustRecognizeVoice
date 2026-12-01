@@ -39,5 +39,5 @@ ctl.!default {
 EOF
 
 python3 scripts/setup-windows-audio.py
-echo 'Local audio is ready. Run: bash scripts/run.sh'
-echo 'List input devices with: bash scripts/run.sh --list-devices'
+echo 'Local audio is ready. Run: bash scripts/run.sh --pipeline legacy'
+echo 'List input devices with: bash scripts/run.sh --pipeline legacy --list-devices'

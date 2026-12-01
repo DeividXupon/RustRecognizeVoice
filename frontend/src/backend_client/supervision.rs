@@ -101,7 +101,8 @@ impl Supervisor {
         static LAUNCH: OnceLock<String> = OnceLock::new();
         let id = snapshot.run_id();
         let launch = LAUNCH.get_or_init(|| id.clone());
-        let mode = if args.pipeline == "legacy"
+        let mode = if args.text_only
+            || args.pipeline == "legacy"
             || args.playback_backend == "pulse"
             || args.device.is_some()
         {
@@ -172,16 +173,18 @@ impl Drop for Supervisor {
 pub(super) struct Signals {
     input: bool,
     speech: bool,
+    text_only: bool,
     last_heartbeat: Instant,
     ready: bool,
 }
 
 impl Signals {
     /// Account for launch flags that bypass the speech provider.
-    pub(super) fn new(transcription_disabled: bool) -> Self {
+    pub(super) fn new(transcription_disabled: bool, text_only: bool) -> Self {
         Self {
-            input: false,
+            input: text_only,
             speech: transcription_disabled,
+            text_only,
             last_heartbeat: Instant::now(),
             ready: false,
         }
@@ -198,6 +201,12 @@ impl Signals {
                 }
             }
             WorkerEvent::SpeechReady { issue, .. } => {
+                self.speech = issue.is_none();
+                if !self.speech {
+                    let _ = diagnostics.try_send(("unready", false));
+                }
+            }
+            WorkerEvent::TextReady { issue } if self.text_only => {
                 self.speech = issue.is_none();
                 if !self.speech {
                     let _ = diagnostics.try_send(("unready", false));

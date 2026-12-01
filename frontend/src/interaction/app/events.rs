@@ -88,6 +88,12 @@ impl App {
                     return;
                 }
                 self.begin_turn(id, now);
+                self.typed_turn = trigger == "text";
+                if self.typed_turn {
+                    self.last_detection = None;
+                    self.transcript.clear();
+                    self.speech_phase = TranscriptionPhase::Transcribing;
+                }
                 if trigger == "followup" {
                     self.detail =
                         crate::tr!("Conversation follow-up", "Continuação da conversa").into();
@@ -160,6 +166,15 @@ impl App {
                     TranscriptionPhase::Error
                 };
                 self.speech_message = issue.unwrap_or_default();
+            }
+            WorkerEvent::TextReady { issue } => {
+                self.text_ready = issue.is_none();
+                if self.text_only {
+                    self.detail = issue.unwrap_or_default();
+                    if !self.text_ready {
+                        self.speech_phase = TranscriptionPhase::Error;
+                    }
+                }
             }
             WorkerEvent::MicrophoneState {
                 recovering,

@@ -49,8 +49,6 @@ fi
 cargo build --release --locked
 if command -v powershell.exe >/dev/null 2>&1; then
     bash scripts/setup-audio-host.sh
-    echo 'Start Xupon with make run'
-else
-    echo 'Start Xupon with make run ARGS="--pipeline legacy"'
 fi
+echo 'Start Xupon with make run'
 echo 'Supply models/xupon.onnx to enable the Xupon wake word.'

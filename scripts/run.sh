@@ -45,6 +45,7 @@ fi
 cargo build --release --locked
 
 # The WASAPI host is built separately for modes that use it.
+xupon_audio_requested=false
 xupon_native=true
 xupon_previous=""
 for xupon_argument in "$@"; do
@@ -52,13 +53,18 @@ for xupon_argument in "$@"; do
         --demo|--help|-h|--version|-V|--device|--device=*) xupon_native=false ;;
         --pipeline=legacy|--playback-backend=pulse) xupon_native=false ;;
     esac
+    # Match the explicit audio options in the terminal CLI. Generic overrides keep keyboard mode.
+    case "${xupon_argument%%=*}" in
+        --model|--word|--threshold|--confirm-frames|--cooldown-ms|--no-transcription|--no-answer|--no-voice|--list-devices|--eyes|--raw-audio|--denoise|--playback-backend|--pipeline)
+            xupon_audio_requested=true ;;
+    esac
     if [[ "$xupon_previous" == --pipeline && "$xupon_argument" == legacy ]] ||
        [[ "$xupon_previous" == --playback-backend && "$xupon_argument" == pulse ]]; then
         xupon_native=false
     fi
     xupon_previous="$xupon_argument"
 done
-if [[ "$xupon_native" == true ]] && command -v powershell.exe >/dev/null 2>&1; then
+if [[ "$xupon_audio_requested" == true && "$xupon_native" == true ]] && command -v powershell.exe >/dev/null 2>&1; then
     for xupon_source in native/audio-host/Cargo.toml native/audio-host/Cargo.lock native/audio-host/src/*.rs; do
         if [[ ! -x "$XUPON_ROOT/.runtime/audio-host/xupon-audio-host.exe" || "$xupon_source" -nt "$XUPON_ROOT/.runtime/audio-host/xupon-audio-host.exe" ]]; then
             bash scripts/setup-audio-host.sh

@@ -14,7 +14,7 @@ Pressione **Espaço** para simular uma ativação e **Q** para sair. A demonstra
 
 Use `make bootstrap` para instalar o assistente e suas dependências locais. Para rodar a demonstração com Docker, use `make docker-build`, `make docker-up` e `make docker-attach`. [Guia de instalação](docs/pt-BR/installation.md)
 
-Depois de configurar a voz, use `make run` no WSL ou `make run ARGS="--pipeline legacy"` no Linux nativo, incluindo o Raspberry Pi. O classificador da palavra “Xupon” é fornecido separadamente. [Guia de instalação](docs/pt-BR/installation.md)
+Use `make run` para conversar pelo teclado. Depois de configurar a voz, use `make run ARGS="--pipeline streaming"` no WSL ou `make run ARGS="--pipeline legacy"` no Linux nativo, incluindo o Raspberry Pi. O classificador da palavra “Xupon” é fornecido separadamente. [Guia de instalação](docs/pt-BR/installation.md)
 
 <a id="respostas-com-gemini"></a>
 <a id="resposta-falada"></a>
