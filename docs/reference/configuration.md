@@ -41,6 +41,7 @@ To set overrides, copy `.env.example` to `.env` at the installation root and ena
 | [Speakers template](../../config/speakers.example.json) | ElevenLabs identification settings and allowed Speaker Library IDs. |
 | [Research template](../../config/research.example.json) | Opt-in switch, search engine order and SearXNG base URL. |
 | [Audio template](../../config/audio.example.json) | Optional output selection for the legacy Windows player. The streaming host follows the Windows defaults. |
+| [Personality template](../../config/personality.example.json) | Initial profile selection and saved reply instructions. An empty `active_id` leaves personality instructions empty. |
 | [Pipeline settings](../../config/pipeline.json) | Defaults for follow-up, hesitation, context lifetime and playback buffering. |
 | [English feedback bank](../../config/waiting-audio.en.json) and [Portuguese feedback bank](../../config/waiting-audio.json) | Waiting and listening audio settings, delay and preset definitions. |
 
@@ -63,3 +64,11 @@ Start Xupon and open the HTTP address shown in the terminal footer on a device o
 Open **Services** to enter an ElevenLabs key and voice ID, choose a transcription service or configure the reply provider. **Google account** accepts a project ID. With the Google Cloud CLI installed on the assistant host, choose **Connect Google account**, open Google's consent page and paste its authorization code into the dashboard. **Preferences** includes display and speech languages, time zone, city and units. **Save and apply** waits for the current interaction to finish. A locked field shows an active launcher or environment override.
 
 Linux clients use the host's LAN IPv4 address. With WSL's default NAT the displayed address can be private to the Windows host. Use mirrored networking on a supported Windows/WSL installation and allow inbound TCP 8765 from the local subnet through the Windows and Hyper-V firewalls. Choose the mirrored LAN interface address if the machine has multiple adapters. [WSL networking](https://learn.microsoft.com/windows/wsl/networking)
+
+## Personality profiles
+
+Open **Personality** in the dashboard. **Active profile** starts at **No personality**. The reply writer follows the configured speech language and output format. Selecting **Xupon** adds the original character description and, for spoken replies, its performance directions. The bundled wording follows the speech language. Renaming the profile keeps its translations.
+
+Choose **New profile** under **Profile to edit**, enter a name and the text that should guide the replies, and select **Save profile**. Voice directions are optional. Saving a new profile leaves the active selection in place. Choose its name under **Active profile** to use it, or select **No personality** to clear the selection and keep your profiles. A change to the active personality takes effect after the current interaction finishes.
+
+For an initial file-based configuration, use `config/personality.json`. The `profiles` object maps stable IDs to objects with string fields `name`, `text` and `voice`. Set `active_id` to a saved ID, `xupon` for the bundled profile, or an empty string. The installation imports the file into SQLite on startup. Use the dashboard for subsequent edits.

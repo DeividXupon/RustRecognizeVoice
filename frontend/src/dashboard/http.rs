@@ -90,6 +90,8 @@ fn handle(mut request: Request, feed: &Feed, admin: &Mutex<Option<Admin>>, args:
             let _ = feed.stream(request);
             return;
         }
+        (&Method::Get, "/api/personalities") => "personalities",
+        (&Method::Post, "/api/personalities") => "change_personality",
         (&Method::Get, "/api/settings") => "read",
         (&Method::Get, "/api/models" | "/api/intent-models") => "models",
         (&Method::Get, "/api/overview") => "overview",
@@ -139,13 +141,19 @@ fn handle(mut request: Request, feed: &Feed, admin: &Mutex<Option<Admin>>, args:
             h.field.equiv("Content-Type")
                 && h.value.as_str().split(';').next() == Some("application/json")
         });
+        // Two multiline profile fields can each contain 8,000 Unicode characters.
+        let limit = if route == "change_personality" {
+            128 * 1024
+        } else {
+            16 * 1024
+        };
         if !json_type
             || request
                 .as_reader()
-                .take(16385)
+                .take(limit as u64 + 1)
                 .read_to_end(&mut bytes)
                 .is_err()
-            || bytes.len() > 16384
+            || bytes.len() > limit
         {
             reply(
                 request,
@@ -190,7 +198,7 @@ fn handle(mut request: Request, feed: &Feed, admin: &Mutex<Option<Admin>>, args:
         Some(_) => 400,
         None => 200,
     };
-    if status == 200 && matches!(route, "save" | "finish") {
+    if status == 200 && response["revision"].is_number() {
         feed.pending.store(true, Ordering::Release);
     }
     reply(

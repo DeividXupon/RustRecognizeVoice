@@ -534,6 +534,7 @@ export function SettingsHistory({ settings, t, zone }: { settings: Settings; t: 
                 speaker_identification_fallbacks: t.speakerIdentification + ' · ' + t.fallbackOrder,
                 llm_fallbacks: t.replyService + ' · ' + t.fallbackOrder,
                 router_fallbacks: t.intentService + ' · ' + t.fallbackOrder,
+                active_id: t.activePersonality, profiles: t.personalityProfiles,
                 model: t.tts_model, enabled: t.research_enabled, engines: t.search_engines,
               }
               const value = t[field as keyof Labels]

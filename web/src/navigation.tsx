@@ -10,6 +10,7 @@ import {
   History,
   LayoutDashboard,
   MessagesSquare,
+  Drama,
   Monitor,
   Moon,
   PanelLeft,
@@ -32,6 +33,7 @@ const entries = [
   { id: 'people', label: 'people', icon: Users },
   { id: 'services', label: 'services', icon: Speech },
   { id: 'websearch', label: 'websearch', icon: Globe },
+  { id: 'personality', label: 'personality', icon: Drama },
   { id: 'google', label: 'google', icon: Cloud },
   { id: 'prefs', label: 'prefs', icon: SlidersHorizontal },
 ] as const

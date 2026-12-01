@@ -13,7 +13,8 @@ import requests
 from xupon.adapters.auth.google.credentials import get_google_auth
 from xupon.adapters.auth.google.project import resolve_project
 from xupon.adapters.llm.gemini.structured import structured_reply
-from xupon.bootstrap.regional import message as phrase, regional
+from xupon.bootstrap.regional import message as phrase
+from xupon.conversation.personality import reply_instruction
 from xupon.conversation.ports import (
     AnswerError,
     Cancelled,
@@ -24,15 +25,11 @@ from xupon.conversation.ports import (
 from xupon.conversation.tools import Calendar, Forecast, Research
 from xupon.storage.configuration import DEFAULT_GEMINI_MODEL
 from xupon.storage.provider_details import ProviderFailure, read_sync_error_response
-from xupon.voice_interaction.speech_output.reactions import REACTION_INSTRUCTION
 
 if TYPE_CHECKING:
     from xupon.features.people.workflow import PeopleWorkflow
 
 MODEL = DEFAULT_GEMINI_MODEL
-SYSTEM_INSTRUCTION = phrase(
-    "assistant.prompt", spoken=True, language=regional().speech_language
-)
 
 
 def http_error(status: int, model: str = MODEL) -> str:
@@ -100,9 +97,7 @@ class GoogleAnswers:
         self.supports_research = any(
             tool is not None for tool in (research, weather, calendar)
         )
-        self.instruction = SYSTEM_INSTRUCTION + (
-            REACTION_INSTRUCTION if voice_enabled else ""
-        )
+        self.instruction = reply_instruction(voice_enabled)
         self.url = (
             "https://aiplatform.googleapis.com/v1/projects/"
             f"{self.project}/locations/global/publishers/google/models/{MODEL}:generateContent"

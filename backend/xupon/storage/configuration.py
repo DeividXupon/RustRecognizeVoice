@@ -25,6 +25,7 @@ OPENROUTER_API_KEY_FILE = Path("data/dashboard/openrouter/api-key")
 FIELDS = {
     "audio": ("windows_output_device", "windows_output_name"),
     "cloud": ("project_id",),
+    "personality": ("active_id", "profiles"),
     "pipeline": (
         "followup_seconds",
         "hesitation_seconds",
@@ -129,7 +130,7 @@ def ensure_section(conn: sqlite3.Connection, database: Database, section: str) -
     conn.execute("INSERT INTO imports VALUES(?,?)", (key, time.time()))
 
 
-def _profile(conn: sqlite3.Connection, database: Database, section: str) -> Profile:
+def read_profile(conn: sqlite3.Connection, database: Database, section: str) -> Profile:
     """Overlay local values on the shipped defaults within the caller's read transaction."""
     filename = "pipeline.json" if section == "pipeline" else f"{section}.example.json"
     values = read_object(database.root / "config" / filename, optional=True)
@@ -159,7 +160,7 @@ def profile(section: str) -> Profile | None:
     if database is None:
         return None
     with database.connect(readonly=True) as conn:
-        return _profile(conn, database, section)
+        return read_profile(conn, database, section)
 
 
 def pin(database: Database) -> int | None:
@@ -167,7 +168,7 @@ def pin(database: Database) -> int | None:
     global _pinned
     with database.connect(readonly=True) as conn:
         conn.execute("BEGIN")
-        _pinned = {name: _profile(conn, database, name) for name in FIELDS}
+        _pinned = {name: read_profile(conn, database, name) for name in FIELDS}
         return latest_revision(conn)
 
 

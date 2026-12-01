@@ -517,6 +517,15 @@ dialog::backdrop {
   height: 2.65rem;
   font-size: 1rem;
 }
+.fields textarea.dashboard-control {
+  height: auto;
+  resize: vertical;
+  line-height: 1.5;
+  padding-block: .55rem;
+}
+.fields details > textarea {
+  margin-top: .5rem;
+}
 .fields p[role='alert'] {
   color: #992b23;
 }

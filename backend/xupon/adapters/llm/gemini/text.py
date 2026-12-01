@@ -15,10 +15,11 @@ from xupon.adapters.auth.google.credentials import (
 )
 from xupon.adapters.auth.google.project import resolve_project
 from xupon.adapters.llm import sse_data as decode_sse_data
-from xupon.adapters.llm.gemini.answers import MODEL, SYSTEM_INSTRUCTION, http_error
+from xupon.adapters.llm.gemini.answers import MODEL, http_error
 from xupon.adapters.llm.gemini.structured import structured_reply
 from xupon.adapters.llm.gemini.tool_session import GeminiPayload
 from xupon.bootstrap.regional import message as localized
+from xupon.conversation.personality import reply_instruction
 from xupon.conversation.ports import AnswerError, HistoryItem
 from xupon.conversation.routing.writing import writing_context
 from xupon.storage.provider_details import (
@@ -27,7 +28,6 @@ from xupon.storage.provider_details import (
     response_body,
 )
 from xupon.storage.spans import measure
-from xupon.voice_interaction.speech_output.reactions import REACTION_INSTRUCTION
 
 
 def sse_data(chunks: AsyncIterable[bytes]) -> AsyncGenerator[str, None]:
@@ -61,9 +61,7 @@ class GeminiTextWriter:
         self.auth = auth or get_google_auth()
         self.client = client
         self._owns_client = client is None
-        self.instruction = SYSTEM_INSTRUCTION + (
-            REACTION_INSTRUCTION if voice_enabled else ""
-        )
+        self.instruction = reply_instruction(voice_enabled)
         self.url = (
             f"https://aiplatform.googleapis.com/v1/projects/{self.project}/locations/global/"
             f"publishers/google/models/{model}:streamGenerateContent?alt=sse"
