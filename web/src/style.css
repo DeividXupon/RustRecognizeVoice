@@ -523,9 +523,6 @@ dialog::backdrop {
   line-height: 1.5;
   padding-block: .55rem;
 }
-.fields details > textarea {
-  margin-top: .5rem;
-}
 .fields p[role='alert'] {
   color: #992b23;
 }

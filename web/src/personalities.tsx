@@ -1,8 +1,10 @@
 import { useState, type FormEvent } from 'react'
+import { ChevronRight } from 'lucide-react'
 import { message, post, type Labels } from './api'
 import { QueryState, useQuery } from './observe'
 import { Button } from './ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from './ui/card'
+import { FieldHelp } from './ui/field-help'
 import { Input } from './ui/input'
 import { SelectField } from './ui/select'
 
@@ -85,14 +87,8 @@ function ProfileForm({ initial, t }: { initial: Library; t: Labels }) {
               <textarea id="personality-text" className="dashboard-control" rows={7} maxLength={8000} value={draft.text} disabled={busy}
                 onChange={e => setDraft({ ...draft, text: e.target.value })} />
             </div>
-            <details key={draft.id}>
-              <summary aria-labelledby="voice-directions-label" aria-describedby="voice-directions-hint">
-                <span id="voice-directions-label">{t.voiceDirections}</span>
-                <small id="voice-directions-hint" className="block text-muted-foreground">{t.voiceDirectionsHint}</small>
-              </summary>
-              <textarea className="dashboard-control" aria-labelledby="voice-directions-label" aria-describedby="voice-directions-hint" rows={4} maxLength={8000}
-                value={draft.voice} disabled={busy} onChange={e => setDraft({ ...draft, voice: e.target.value })} />
-            </details>
+            <VoiceDirections key={draft.id} value={draft.voice} disabled={busy} t={t}
+              onChange={voice => setDraft({ ...draft, voice })} />
             <div className="actions">
               <Button disabled={busy || !dirty || !draft.name.trim()}>{t.savePersonality}</Button>
               {dirty && <Button type="button" variant="outline" disabled={busy}
@@ -103,6 +99,26 @@ function ProfileForm({ initial, t }: { initial: Library; t: Labels }) {
       </Card>
       {notice && <p role="status">{notice}</p>}
       {error && <p role="alert">{error}</p>}
+    </div>
+  )
+}
+
+function VoiceDirections({ value, disabled, onChange, t }: {
+  value: string; disabled: boolean; onChange: (value: string) => void; t: Labels
+}) {
+  const [open, setOpen] = useState(false)
+  return (
+    <div className="setting-field">
+      <div className="flex items-center gap-1">
+        <button type="button" id="voice-directions-label" className="inline-flex items-center gap-1 text-left"
+          aria-expanded={open} aria-controls="voice-directions" onClick={() => setOpen(!open)}>
+          <ChevronRight size={16} aria-hidden="true" className={open ? 'rotate-90' : undefined} />
+          {t.voiceDirections}
+        </button>
+        <FieldHelp label={t.labels.info + ' · ' + t.voiceDirections} notes={[t.voiceDirectionsHint]} />
+      </div>
+      <textarea id="voice-directions" hidden={!open} className="dashboard-control" aria-labelledby="voice-directions-label"
+        rows={4} maxLength={8000} value={value} disabled={disabled} onChange={e => onChange(e.target.value)} />
     </div>
   )
 }

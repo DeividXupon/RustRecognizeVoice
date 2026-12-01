@@ -10,7 +10,7 @@
   "personalityName": "Nome do perfil",
   "personalityText": "Texto da personalidade",
   "voiceDirections": "Instruções para a voz (opcional)",
-  "voiceDirectionsHint": "Só modelos de voz com Audio Tags, como Eleven v3 e Eleven v4 da ElevenLabs, interpretam marcações de sussurro ou risada. O Piper ignora essas marcações.",
+  "voiceDirectionsHint": "Estas instruções se aplicam apenas a modelos de voz com suporte a Audio Tags.",
   "savePersonality": "Salvar perfil",
   "personalitySaved": "Perfil salvo.",
   "personalityScheduled": "Alterações salvas. O Xupon vai aplicá-las após a interação atual.",
