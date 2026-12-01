@@ -67,6 +67,8 @@ class Fixture:
                     "args": {"local": "Paris", "dias_a_frente": 0},
                 }
             }
+        elif "edits" in data["generationConfig"]["responseJsonSchema"]["properties"]:
+            response = {"text": json.dumps({"edits": []})}
         elif self.route_steps:
             response = {"text": json.dumps({"steps": [self.route_steps.popleft()]})}
         else:
@@ -373,6 +375,44 @@ class RoutedReplyTests(unittest.IsolatedAsyncioTestCase):
             self.assertIn("private history marker", json.dumps(payload))
         self.assertIn("tool_result", json.dumps(fixture.writing[0]))
         self.assertNotIn("tool_result", json.dumps(fixture.writing[1]))
+
+    async def test_unresolved_intent_sends_original_speech_and_history_to_writer(
+        self,
+    ) -> None:
+        """Given a transcript that classification and recovery cannot resolve,
+        When the turn is answered,
+        Then the writer receives the original transcript and conversation history without tools.
+
+        Source: docs/engineering/intent-routing.md#recover-unclear-transcription
+        """
+        fixture = Fixture()
+        text = "E aquilo que eu mencionei?"
+        fixture.route_steps.append(
+            {"path": "clarify", "text": text, "question": "Pode esclarecer?"}
+        )
+        try:
+            self.assertEqual(
+                await fixture.probe(text, "unresolved"), ["Recorded answer."]
+            )
+        finally:
+            await fixture.api.aclose()
+            await fixture.http.aclose()
+        self.assertEqual(len(fixture.routing), 2)
+        self.assertEqual(fixture.calls, [])
+        self.assertEqual(len(fixture.writing), 1)
+        _, payload = fixture.writing[0]
+        self.assertNotIn("tools", payload)
+        self.assertIn(
+            "Never claim that internet access or a service is unavailable without current evidence",
+            json.dumps(payload["systemInstruction"]),
+        )
+        self.assertEqual(
+            payload["contents"],
+            [
+                {"role": "model", "parts": [{"text": "private history marker"}]},
+                {"role": "user", "parts": [{"text": text}]},
+            ],
+        )
 
     async def test_writer_cannot_execute_or_repeat_completed_tool_after_failure(
         self,

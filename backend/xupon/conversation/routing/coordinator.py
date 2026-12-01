@@ -189,7 +189,10 @@ class RouteCoordinator:
                 recovered = await recover_turn(
                     self.router, self.state, self.extensions, text, paths, lease, owner
                 )
-                if recovered is not None:
+                if recovered is None:
+                    step = RouteStep("conversation.answer", text)
+                    prepared, steps = [Prepared(step, 0)], (step,)
+                else:
                     prepared, steps = recovered
             if not lease.active:
                 raise asyncio.CancelledError

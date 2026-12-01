@@ -189,12 +189,11 @@
       "en": "Yes.",
       "pt": "Sim.",
       "routes": [
-        "clarify"
+        "conversation.answer"
       ],
-      "clarify": true,
       "calls": [],
-      "reply_en": "What would you like me to do?",
-      "reply_pt": "O que você gostaria que eu fizesse?"
+      "reply_en": "I can guide you through turning on the computer.",
+      "reply_pt": "Posso orientar você a ligar o computador."
     }
   ],
   [

@@ -217,7 +217,7 @@ async def recover_turn(
             if any(item.missing for item in ready):
                 return None
     except Exception:
-        # Optional recovery leaves the original clarification available on failure.
+        # A failed repair leaves the original transcript available for the reply.
         if not lease.active:
             raise asyncio.CancelledError
         return None
