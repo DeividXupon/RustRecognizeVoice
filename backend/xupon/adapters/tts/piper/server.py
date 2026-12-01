@@ -54,6 +54,11 @@ def _ready(client: httpx.Client, port: int) -> bool:
     return isinstance(voice, dict) and bool(voice.get("name"))
 
 
+def configured_model() -> Path:
+    """Return the selected model path for a managed Piper instance."""
+    return Path(os.getenv("XUPON_PIPER_MODEL", "").strip() or DEFAULT_MODEL)
+
+
 def _start(root: Path, port: int) -> subprocess.Popen[bytes]:
     """Launch the installed engine and selected voice without inheriting the worker protocol."""
     python = (
@@ -61,10 +66,7 @@ def _start(root: Path, port: int) -> subprocess.Popen[bytes]:
         / ".runtime/piper"
         / ("Scripts/python.exe" if os.name == "nt" else "bin/python")
     )
-    model = (
-        root
-        / Path(os.getenv("XUPON_PIPER_MODEL", "").strip() or DEFAULT_MODEL).expanduser()
-    )
+    model = root / configured_model().expanduser()
     if (
         not python.is_file()
         or not model.is_file()

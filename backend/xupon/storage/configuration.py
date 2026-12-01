@@ -9,6 +9,7 @@ import time
 from pathlib import Path
 from typing import cast
 
+from xupon.storage.fallbacks import FALLBACK_FIELDS
 from xupon.storage.database import Database, current
 
 DEFAULT_KILO_MODEL = "kilo-auto/free"
@@ -32,6 +33,7 @@ FIELDS = {
         "audio_queue_chunks",
     ),
     "providers": (
+        *FALLBACK_FIELDS,
         "stt",
         "speaker_identification",
         "llm",

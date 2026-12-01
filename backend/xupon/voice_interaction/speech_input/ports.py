@@ -12,7 +12,8 @@ if TYPE_CHECKING:
 class RecognitionEvent(TypedDict):
     """Progress, transcript or failure delivered by a recognizer for a single utterance."""
 
-    kind: Literal["streaming", "partial", "endpoint", "done", "error"]
+    kind: Literal["retrying", "streaming", "partial", "endpoint", "done", "error"]
+    provides_partials: NotRequired[bool]
     text: NotRequired[str]
     word_end_ms: NotRequired[int]
     result_end_ms: NotRequired[int]
