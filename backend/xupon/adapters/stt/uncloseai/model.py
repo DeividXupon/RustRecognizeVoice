@@ -11,6 +11,7 @@ from onnx_asr import load_model
 from onnxruntime import SessionOptions
 
 from xupon.bootstrap.regional import message as localized
+from xupon.voice_interaction.speech_input.buffered import SpeechError as SpeechError
 
 REPOSITORY = "istupakov/parakeet-tdt-0.6b-v3-onnx"
 REVISION = "8f23f0c03c8761650bdb5b40aaf3e40d2c15f1ce"
@@ -23,10 +24,6 @@ FILES = {
     "nemo128.onnx": 139_764,
     "vocab.txt": 93_939,
 }
-
-
-class SpeechError(RuntimeError):
-    """A localized Parakeet failure safe for the terminal and dashboard."""
 
 
 def model_complete(directory: Path) -> bool:

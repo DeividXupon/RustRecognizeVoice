@@ -13,7 +13,7 @@ from xupon.bootstrap.regional import load_settings
 from xupon.conversation.memory import DEFAULT_CONTEXT_MINUTES
 from xupon.features.research.settings import external_searxng_url
 from xupon.storage import configuration as db_settings
-from xupon.storage.fallbacks import FALLBACK_FIELDS, parse_fallbacks
+from xupon.storage.fallbacks import FALLBACK_FIELDS, PROVIDER_OPTIONS, parse_fallbacks
 from xupon.storage.database import current
 from xupon.voice_interaction.speech_output.ports import VoiceError
 
@@ -271,7 +271,7 @@ def save(
             updates[key_paths[field]] = (value + "\n").encode() if value else None
             credentials.append(("credentials", field))
             continue
-        if field == "stt" and value not in ("elevenlabs", "google", "uncloseai"):
+        if field == "stt" and value not in PROVIDER_OPTIONS["stt"]:
             raise InputError("invalid_settings")
         if (
             field == "voice_id"

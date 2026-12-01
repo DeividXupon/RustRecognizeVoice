@@ -6,6 +6,7 @@
 "frontend/src/interaction/app/tests/replies.rs" = "frontend/src/interaction/app/playback.rs"
 "tests/backend/adapters/audio/portaudio/test_microphone.py" = "backend/xupon/adapters/audio/portaudio"
 "tests/backend/adapters/stt/elevenlabs/test_eleven_stt.py" = "backend/xupon/adapters/stt/elevenlabs"
+"tests/backend/adapters/stt/groq/test_groq_stt.py" = "backend/xupon/adapters/stt/groq"
 "tests/backend/adapters/stt/google/test_transcription__cloud.py" = "backend/xupon/adapters/stt/google"
 "tests/backend/adapters/stt/uncloseai/test_unclose_stt.py" = "backend/xupon/adapters/stt/uncloseai"
 "tests/backend/adapters/tts/elevenlabs/test_streaming__eleven.py" = "backend/xupon/adapters/tts/elevenlabs"

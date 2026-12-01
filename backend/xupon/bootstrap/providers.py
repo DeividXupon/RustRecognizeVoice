@@ -116,6 +116,14 @@ def google_recognizer(project: str | None, streaming: bool) -> SpeechRecognizer:
     return GoogleSpeech(project, smart_turn=streaming)
 
 
+def groq_recognizer(_project: str | None, streaming: bool) -> SpeechRecognizer:
+    """Send completed utterances to Groq in the configured speech language."""
+    from xupon.adapters.stt.groq.recognizer import GroqSpeech
+    from xupon.bootstrap.regional import regional
+
+    return GroqSpeech(regional().speech_code, smart_turn=streaming)
+
+
 def unclose_recognizer(_project: str | None, streaming: bool) -> SpeechRecognizer:
     """Prepare Parakeet V3 inside the voice worker when selected."""
     from xupon.adapters.stt.uncloseai.model import MODEL_DIR, Parakeet
@@ -206,6 +214,7 @@ class Providers:
             {
                 "elevenlabs": eleven_recognizer,
                 "google": google_recognizer,
+                "groq": groq_recognizer,
                 "uncloseai": unclose_recognizer,
             },
             {

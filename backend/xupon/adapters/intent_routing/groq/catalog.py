@@ -2,11 +2,11 @@
 
 import httpx
 
+from xupon.adapters.auth._bearer.credentials import api_key
 from xupon.adapters.intent_routing._chat_completions.catalog import (
     ModelSuggestion,
     suggestion,
 )
-from xupon.adapters.intent_routing._chat_completions.router import api_key
 from xupon.storage import configuration
 
 URL = "https://api.groq.com/openai/v1/models"

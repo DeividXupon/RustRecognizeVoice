@@ -4,7 +4,7 @@ from collections.abc import Mapping
 
 PROVIDER_OPTIONS = {
     "tts": ("elevenlabs", "piper"),
-    "stt": ("elevenlabs", "google", "uncloseai"),
+    "stt": ("elevenlabs", "google", "groq", "uncloseai"),
     "router": ("gemini", "kilo", "groq", "openrouter"),
     "llm": ("gemini", "kilo"),
     "speaker_identification": ("elevenlabs", "sherpa_onnx"),
