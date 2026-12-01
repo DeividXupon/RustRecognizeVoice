@@ -1,5 +1,9 @@
 {
   "version": 1,
+  "storage_failures": {
+    "version": {"error":"unsupported_schema","found":6,"supported":5},
+    "lock": {"error":"installation_in_use"}
+  },
   "valid_commands": [
     {"command":"adjust_threshold","increase":false},
     {"command":"waiting_chime","id":27,"reason":"hesitation"},

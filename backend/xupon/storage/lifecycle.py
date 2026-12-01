@@ -15,6 +15,10 @@ from xupon.storage.telemetry import insert_log
 RETENTION_SECONDS = 30 * 86400
 
 
+class InstallationInUse(BlockingIOError):
+    """Another process holds the exclusive installation lock."""
+
+
 @contextmanager
 def installation_lock(database: Database) -> Iterator[None]:
     """Serialize listening processes while allowing admin and read transactions."""
@@ -24,7 +28,10 @@ def installation_lock(database: Database) -> Iterator[None]:
         directory / ".assistant.lock", os.O_CREAT | os.O_RDWR | os.O_NOFOLLOW, 0o600
     )
     try:
-        fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        try:
+            fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError as error:
+            raise InstallationInUse("The installation lock is already held") from error
         yield
     finally:
         os.close(fd)

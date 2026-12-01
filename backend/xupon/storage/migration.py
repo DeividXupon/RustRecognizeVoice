@@ -14,13 +14,25 @@ from xupon.storage.configuration import FIELDS, ensure_section, legacy_path, rea
 from xupon.storage.database import Database
 
 
+class UnsupportedSchema(sqlite3.DatabaseError):
+    """Identify a database format this build cannot safely open."""
+
+    def __init__(self, found: int) -> None:
+        """Retain both versions for the CLI and the supervisor's startup reply."""
+        self.found = found
+        self.supported = schema.VERSION
+        super().__init__(
+            f"Database format {found} is unsupported. This build supports formats 0 through {self.supported}."
+        )
+
+
 def initialize(database: Database) -> None:
     """Create or open the supported schema and import each installation exactly once."""
     database.prepare()
     with database.transaction() as conn:
         version = conn.execute("PRAGMA user_version").fetchone()[0]
         if not 0 <= version <= schema.VERSION:
-            raise sqlite3.DatabaseError("Unsupported Xupon database version")
+            raise UnsupportedSchema(version)
         if version == 0:
             for statement in (
                 *schema.HOUSEHOLD,
@@ -38,6 +50,9 @@ def initialize(database: Database) -> None:
             )
         if version < 4:
             conn.execute("ALTER TABLE provider_calls ADD COLUMN diagnostics TEXT")
+        if version < 5:
+            for statement in schema.ROUTING_TRACE:
+                conn.execute(statement)
         for section in FIELDS:
             ensure_section(conn, database, section)
         if version == 0:

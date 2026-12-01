@@ -1,5 +1,6 @@
 """Keep voice-process diagnostics and the installation lease independent of the microphone."""
 
+import errno
 import json
 import sqlite3
 import sys
@@ -9,12 +10,13 @@ from pathlib import Path
 from xupon.bootstrap.regional import regional
 from xupon.storage.database import Database, activate
 from xupon.storage.lifecycle import (
+    InstallationInUse,
     begin_run,
     collect_expired,
     installation_lock,
     notify,
 )
-from xupon.storage.migration import initialize
+from xupon.storage.migration import UnsupportedSchema, initialize
 
 
 def supervise(
@@ -55,6 +57,27 @@ def supervise(
                 notify(database, ident, "failed")
 
 
+def startup_failure(error: Exception) -> dict[str, object]:
+    """Report actionable startup failures without passing private exception text to the UI."""
+    if isinstance(error, UnsupportedSchema):
+        return {
+            "error": "unsupported_schema",
+            "found": error.found,
+            "supported": error.supported,
+        }
+    if isinstance(error, InstallationInUse):
+        return {"error": "installation_in_use"}
+    if isinstance(error, PermissionError):
+        return {"error": "permission_denied"}
+    if isinstance(error, ValueError):
+        return {"error": "invalid_data"}
+    if isinstance(error, OSError) and error.errno is not None:
+        detail = errno.errorcode.get(error.errno, str(error.errno))
+    else:
+        detail = getattr(error, "sqlite_errorname", type(error).__name__)
+    return {"error": "storage_unavailable", "detail": detail}
+
+
 def main() -> None:
     """Serve the terminal's private supervisor pipe for one voice worker."""
     if len(sys.argv) != 5:
@@ -62,8 +85,8 @@ def main() -> None:
     database = Database(Path.cwd())
     try:
         supervise(database, *sys.argv[1:5])
-    except (ValueError, RuntimeError, sqlite3.Error, OSError):
-        print(json.dumps({"error": "storage_unavailable"}), flush=True)
+    except (ValueError, RuntimeError, sqlite3.Error, OSError) as error:
+        print(json.dumps(startup_failure(error)), flush=True)
         raise SystemExit(1) from None
 
 

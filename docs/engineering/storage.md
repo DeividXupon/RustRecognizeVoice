@@ -6,6 +6,8 @@ The voice worker, local dashboard and maintenance commands share `data/xupon.sql
 
 Python owns SQL and schema upgrades. Features preserve the transaction boundaries for their data. Connections enable foreign keys and use WAL to allow dashboard queries while the worker writes. The installation lease limits each household database to one listening process. The database file is owner-readable and owner-writable. [Connections](../../backend/xupon/storage/database.py) · [Schema](../../backend/xupon/storage/schema.py)
 
+Xupon opens format 5 databases and upgrades earlier formats in a transaction. Format 5 retains routing trace records linked to their turns. If a database uses a newer format, the terminal shows the database version and the highest version the executable supports. Open that installation with a compatible Xupon build. If another process holds the installation lock, the terminal asks you to close that process first.
+
 - Executions identify each worker generation, including restarts caused by preferences. A turn ID includes its execution, so process-local counters can restart without collisions. Logs, wake outcomes, tool executions, and provider calls refer to those records.
 - Calendar edits and their reminder jobs commit together. A removed event detaches the reminder's event reference and retains the original event key, delivery state, and destination until the scheduler resolves cancellation.
 - A household profile owns its subscriptions, notification tests, speaker associations and enrollment metadata. The voice registration WAVs are stored under `data/people/`. The dashboard shows enrollment counts and delivery states. Credentials, secret verifiers and private notification topics are handled within the local services.
