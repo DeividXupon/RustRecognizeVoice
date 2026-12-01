@@ -94,8 +94,10 @@ class OpenAISpeechTests(unittest.IsolatedAsyncioTestCase):
 
         def respond(request):
             self.assertEqual(request.url.path, "/v1/audio/speech")
+            payload = json.loads(request.content)
+            self.assertIn("conversationally", payload.pop("instructions"))
             self.assertEqual(
-                json.loads(request.content),
+                payload,
                 {
                     "input": "Public sentence.",
                     "model": "gpt-4o-mini-tts",
