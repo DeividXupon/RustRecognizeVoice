@@ -5,6 +5,8 @@ import argparse
 import hashlib
 import urllib.request
 from pathlib import Path
+from urllib.error import HTTPError
+from uuid import uuid4
 
 BASE = "https://github.com/dscripka/openWakeWord/releases/download/v0.5.1/"
 SILERO_BASE = "https://raw.githubusercontent.com/snakers4/silero-vad/v6.2.3/"
@@ -32,15 +34,40 @@ def checksum(path: Path) -> str:
         return hashlib.file_digest(data, "sha256").hexdigest()
 
 
+def download(url: str, temporary: Path) -> None:
+    """Download a pinned asset, renewing an expired GitHub release redirect once."""
+    try:
+        response = urllib.request.urlopen(url, timeout=60)
+    except HTTPError as error:
+        if error.code != 618 or not url.startswith(BASE):
+            raise
+        error.close()
+        # Request a fresh signed redirect from the original public release URL.
+        response = urllib.request.urlopen(f"{url}?refresh={uuid4().hex}", timeout=60)
+    with response, temporary.open("wb") as output:
+        while data := response.read(1024 * 1024):
+            output.write(data)
+
+
 def main() -> None:
     """Install missing shared models and verify their expected digests before use."""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--output", type=Path, default=Path("models"))
-    parser.add_argument("--test-model", action="store_true", help="Also download the public 'hey jarvis' classifier for a reference run.")
+    parser.add_argument(
+        "--test-model",
+        action="store_true",
+        help="Also download the public 'hey jarvis' classifier for a reference run.",
+    )
     args = parser.parse_args()
     args.output.mkdir(parents=True, exist_ok=True)
-    names = ["melspectrogram.onnx", "embedding_model.onnx", "silero_vad.onnx", "silero-vad.LICENSE",
-             "smart-turn-v3.2-cpu.onnx", "smart-turn.LICENSE"]
+    names = [
+        "melspectrogram.onnx",
+        "embedding_model.onnx",
+        "silero_vad.onnx",
+        "silero-vad.LICENSE",
+        "smart-turn-v3.2-cpu.onnx",
+        "smart-turn.LICENSE",
+    ]
     if args.test_model:
         names.append("hey_jarvis_v0.1.onnx")
     for name in names:
@@ -51,15 +78,15 @@ def main() -> None:
         temporary = target.with_suffix(target.suffix + ".part")
         print(f"Downloading {name}…", flush=True)
         try:
-            with urllib.request.urlopen(URLS.get(name, BASE + name), timeout=60) as response, temporary.open("wb") as output:
-                while data := response.read(1024 * 1024):
-                    output.write(data)
+            download(URLS.get(name, BASE + name), temporary)
             if checksum(temporary) != HASHES[name]:
                 raise RuntimeError(f"Checksum verification failed for {name}")
             temporary.replace(target)
         finally:
             temporary.unlink(missing_ok=True)
-    print("Shared audio models are ready. Supply the trained Xupon classifier separately.")
+    print(
+        "Shared audio models are ready. Supply the trained Xupon classifier separately."
+    )
 
 
 if __name__ == "__main__":
