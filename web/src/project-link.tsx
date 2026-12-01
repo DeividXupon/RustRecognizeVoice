@@ -19,6 +19,7 @@ const projects: Record<Capability, Record<string, Project>> = {
   stt: {
     elevenlabs: { name: 'ElevenLabs', url: transcription },
     google: { name: 'Google Cloud Speech-to-Text', url: 'https://cloud.google.com/speech-to-text' },
+    groq: { name: 'Groq Whisper', url: 'https://console.groq.com/docs/speech-to-text' },
     uncloseai: { name: 'Parakeet V3', url: 'https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3' },
   },
   speaker_identification: {

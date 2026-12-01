@@ -16,6 +16,7 @@ The full command attempts every hosted network case once and returns failure if 
 | Selector | Remote work per run | Local environment |
 | --- | --- | --- |
 | `stt.elevenlabs` | One realtime transcription of the public synthetic appointment request | `ELEVENLABS_API_KEY` |
+| `stt.groq` | One final transcription of the synthetic English command with Whisper Large V3 | `GROQ_API_KEY` |
 | `stt.google` | One streaming transcription of the same English PCM | `GOOGLE_CLOUD_PROJECT`, `GOOGLE_APPLICATION_CREDENTIALS` |
 | `tts.elevenlabs` | One short utterance in the selected voice, validated as non-silent mono 24 kHz PCM16 WAV | `ELEVENLABS_API_KEY`, `XUPON_TTS_VOICE_ID` |
 | `speaker_identification.elevenlabs` | One Scribe speaker-library request. The synthetic speaker must be unknown | `ELEVENLABS_API_KEY`, `XUPON_LIVE_SPEAKER_ID` for a different enrolled test voice |

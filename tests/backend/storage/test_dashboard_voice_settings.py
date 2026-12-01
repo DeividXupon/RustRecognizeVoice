@@ -15,6 +15,30 @@ from xupon.storage.migration import initialize
 class DashboardVoiceSettingsTests(unittest.TestCase):
     """Use a private installation database with synthetic voice preferences."""
 
+    def test_groq_speech_selection_and_backup_round_trip(self) -> None:
+        """Given a household choosing Groq in the Services dashboard,
+        When Groq is saved as a primary and then as a reserve,
+        Then the worker loads the same order the dashboard displays.
+
+        Source: docs/engineering/providers.md#groq-whisper-large-v3
+        """
+        with (
+            tempfile.TemporaryDirectory() as directory,
+            patch.dict("os.environ", {}, clear=True),
+        ):
+            db = Database(Path(directory))
+            initialize(db)
+            activate(db)
+            self.addCleanup(activate, None)
+            for primary, reserve in (("groq", "uncloseai"), ("uncloseai", "groq")):
+                settings.save({"stt": primary, "stt_fallbacks": reserve}, str)
+                values = settings.settings(str, False)["values"]
+                self.assertEqual(
+                    (values["stt"], values["stt_fallbacks"]), (primary, reserve)
+                )
+                loaded = ProviderSettings.load()
+                self.assertEqual(loaded.chain("stt", loaded.stt), (primary, reserve))
+
     def test_switches_synthesizer_and_preserves_the_elevenlabs_voice(self) -> None:
         """Given a saved ElevenLabs model and voice ID,
         When the dashboard selects Piper and later switches back,

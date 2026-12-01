@@ -4,7 +4,7 @@ Choose the contract for the capability you want to change. The feature owns the 
 
 | Capability | Contract | Current implementation |
 | --- | --- | --- |
-| Speech to text | [SpeechRecognizer and RecognitionStream](../../backend/xupon/voice_interaction/speech_input/ports.py) | [ElevenLabs, Google or UncloseAI](../../backend/xupon/adapters/stt/) |
+| Speech to text | [SpeechRecognizer and RecognitionStream](../../backend/xupon/voice_interaction/speech_input/ports.py) | [ElevenLabs, Google, Groq or UncloseAI](../../backend/xupon/adapters/stt/) |
 | Speaker identification | [SpeakerRecognizer](../../backend/xupon/features/people/identification.py) | [ElevenLabs](../../backend/xupon/adapters/speaker_identification/elevenlabs/), [Sherpa-ONNX](../../backend/xupon/adapters/speaker_identification/sherpa_onnx/) or `none` |
 | Intent classification and function selection | [IntentRouter](../../backend/xupon/conversation/routing/contracts.py) | [Gemini, Kilo Gateway, Groq and OpenRouter](../../backend/xupon/adapters/intent_routing/) |
 | Reply text | [TextWriter](../../backend/xupon/conversation/routing/replies.py) | [Gemini](../../backend/xupon/adapters/llm/gemini/text.py) or [Kilo Gateway](../../backend/xupon/adapters/llm/kilo/text.py) |
@@ -59,6 +59,10 @@ Compose a replacement writer with the shared route coordinator. It streams reply
 ### Provider failure diagnostics
 
 Every failed provider call preserves the error JSON or text returned by the service. Read streaming error bodies before leaving the response context and carry them on `ProviderFailure`. Use `read_error_response` for async HTTP, `read_sync_error_response` for blocking HTTP, and `payload_details` for error frames or messages. Attach the same details to recognition error callbacks. When no body is available, retain the available transport or application reason. Mask credentials and preserve the original cause when translating exceptions. The activity log stores this evidence separately from the localized message shown to the user. [Shared diagnostic helpers](../../backend/xupon/storage/provider_details.py) · [Installation storage](storage.md#conversation-and-diagnostics)
+
+### Groq Whisper Large V3
+
+Select `groq` for STT in either pipeline or add it to `stt_fallbacks`. The worker buffers ordered mono 16 kHz PCM16 until the local endpoint, then sends one WAV to Groq's transcription API with `whisper-large-v3` and the base speech language. It publishes a single final transcript. A missing key, failed transport, rejected request or malformed transcript counts as a failed attempt. The next configured recognizer receives the captured audio. Groq STT and intent routing share the same saved API key or `GROQ_API_KEY` override. [Groq Speech to Text](https://console.groq.com/docs/speech-to-text)
 
 ### UncloseAI Parakeet V3
 

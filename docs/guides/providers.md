@@ -25,6 +25,10 @@ In **Services → People → Identify the speaker**, select **Sherpa-ONNX · CAM
 
 With enrollment in place, Xupon downloads the public model, about 8.6 MB, when identification first needs it. The worker runs the model on the CPU with a local cache. The downloadable model and local inference require no API key. Audio and voice embeddings stay on the device for this capability. [CAM++ INT8 model](https://huggingface.co/Luigi/campplus-zh-en-onnx)
 
+## Use Groq Whisper for transcription
+
+Under **Services → Voice input**, select **Groq** and save your Groq API key under **API keys**. If you already use Groq for intent, the same key works for transcription. Whisper Large V3 receives the audio at the end of each utterance and transcribes it in your configured speech language. Use the gear on the voice input card to set a backup for API errors or quota limits. To configure Groq through the environment, set `XUPON_STT_PROVIDER=groq` and `GROQ_API_KEY`. [Groq Speech to Text](https://console.groq.com/docs/speech-to-text)
+
 ## Use UncloseAI Parakeet V3 for transcription
 
 In the Xupon dashboard, open **Services** and select **UncloseAI (Parakeet V3)** under **Understand my speech**. You can also select it with `XUPON_STT_PROVIDER=uncloseai`. On the first start with Parakeet selected, Xupon downloads about 2.5 GB of model files into the installation's `models/` directory. Allow the model to finish loading before speaking.
@@ -47,6 +51,8 @@ In **Services → Voice output → Voice model**, choose **Piper · Local** and 
 Set `XUPON_PIPER_MODEL` to use another installed voice and `XUPON_PIPER_PORT` to change the loopback port. An existing server uses its own loaded voice. Piper needs no ElevenLabs key for synthesis. Transcription, speaker identification and reply writing use their configured providers. Piper reads the reply without the ElevenLabs performance cues. [Piper HTTP server](https://github.com/OHF-Voice/piper1-gpl/blob/main/docs/API_HTTP.md) · [Voice licensing](https://github.com/OHF-Voice/piper1-gpl/blob/main/docs/LICENSING.md)
 
 ## Connect Gemini on Google Cloud
+
+**Services → API keys** shows whether Google credentials are configured. Select the Google account row to open account settings.
 
 1. Choose a Google Cloud project with billing and Vertex AI enabled (`aiplatform.googleapis.com`). Grant the account inference access to both the routing and writing models. [Vertex AI authentication](https://cloud.google.com/vertex-ai/generative-ai/docs/start/gcp-auth)
 2. Set `GOOGLE_CLOUD_PROJECT` in the launcher's environment or enter the project ID under **Google account** in the dashboard. You can select another project for a single run with `--cloud-project PROJECT_ID`. [Cloud configuration template](../../config/cloud.example.json)

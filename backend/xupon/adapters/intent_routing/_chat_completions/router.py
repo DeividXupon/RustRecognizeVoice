@@ -2,7 +2,6 @@
 
 import asyncio
 import json
-import os
 import re
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
@@ -11,6 +10,7 @@ from typing import NoReturn, Unpack
 
 import httpx
 
+from xupon.adapters.auth._bearer.credentials import api_key
 from xupon.bootstrap.regional import message
 from xupon.conversation.routing.contracts import (
     Clarification,
@@ -59,19 +59,6 @@ ERROR_KINDS = {
     429: "rate_limited",
     504: "timeout",
 }
-
-
-def api_key(provider: str, key_file: Path) -> str | None:
-    """Read a bounded bearer credential, giving the environment precedence."""
-    key = os.environ.get(f"{provider.upper()}_API_KEY")
-    if not key:
-        try:
-            with key_file.open(encoding="utf-8") as source:
-                key = source.read(4097)
-        except (OSError, UnicodeError):
-            return None
-    key = key.strip()
-    return key if re.fullmatch(r"[!-~]{1,4096}", key) else None
 
 
 @dataclass

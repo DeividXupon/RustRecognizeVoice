@@ -126,7 +126,7 @@
   "stt.session_time_limit_exceeded": "The ElevenLabs transcription session reached its time limit.",
   "stt.timeout": "ElevenLabs transcription timed out. Please try again.",
   "stt.invalid_response": "ElevenLabs returned an invalid transcript.",
-  "stt.uncloseai_audio_limit": "The transcription clip exceeds 30 seconds.",
+  "stt.audio_limit": "The transcription clip exceeds 30 seconds.",
   "stt.uncloseai_unavailable": "Parakeet could not transcribe the audio. Try again.",
   "stt.uncloseai_preparing": "Preparing Parakeet V3…",
   "stt.uncloseai_download_failed": "Could not download Parakeet V3. Check your connection and available disk space, then restart Xupon.",

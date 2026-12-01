@@ -126,7 +126,7 @@
   "stt.session_time_limit_exceeded": "A sessão de transcrição ElevenLabs atingiu seu limite.",
   "stt.timeout": "A ElevenLabs demorou para transcrever. Tente novamente.",
   "stt.invalid_response": "A ElevenLabs retornou uma transcrição inválida.",
-  "stt.uncloseai_audio_limit": "O trecho para transcrição excede 30 segundos.",
+  "stt.audio_limit": "O trecho para transcrição excede 30 segundos.",
   "stt.uncloseai_unavailable": "O Parakeet não conseguiu transcrever o áudio. Tente novamente.",
   "stt.uncloseai_preparing": "Preparando o Parakeet V3…",
   "stt.uncloseai_download_failed": "Não foi possível baixar o Parakeet V3. Confira a conexão e o espaço em disco, depois reinicie o Xupon.",

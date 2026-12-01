@@ -25,11 +25,11 @@ export type FallbackProps = {
   onChange: (order: string[]) => void
   settings: (name: string) => ReactNode
   model: (name: string) => string | undefined
-  free: (name: string, model: string) => boolean
+  costLabel: (name: string, model: string) => string | undefined
   location: (name: string) => { label: string; tone: ServiceLocation } | undefined
 }
 
-export function FallbackOrder({ t, title, providers, selected, primary, busy, onChange, settings, model, free, location }: FallbackProps) {
+export function FallbackOrder({ t, title, providers, selected, primary, busy, onChange, settings, model, costLabel, location }: FallbackProps) {
   const [dialog, setDialog] = useState<HTMLDialogElement | null>(null)
   const id = useId()
   const labels = new Map(providers.map(([name, label]) =>
@@ -44,6 +44,7 @@ export function FallbackOrder({ t, title, providers, selected, primary, busy, on
 
   function preview(name: string) {
     const modelId = model(name)
+    const cost = costLabel(name, modelId ?? '')
     const tag = location(name)
     const tone = tag?.tone === 'cloud' ? 'remote' : tag?.tone
     return <span key={name} className="cascade-step">
@@ -51,7 +52,7 @@ export function FallbackOrder({ t, title, providers, selected, primary, busy, on
       </span>
       <span className="cascade-tags">
         {modelId && <span className="cascade-model">{modelId}</span>}
-        {free(name, modelId ?? '') && <span className="picker-option-tag cascade-free">{t.modelCatalogFree}</span>}
+        {cost && <span className="picker-option-tag cascade-free">{cost}</span>}
         {tone && <span className="picker-option-tag" data-tone={tone}>{t.serviceLocations[tone]}</span>}
       </span>
     </span>

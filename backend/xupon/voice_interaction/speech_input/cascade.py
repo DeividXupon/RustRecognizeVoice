@@ -18,6 +18,7 @@ from xupon.voice_interaction.speech_input.transcription import FINAL_TIMEOUT_S
 
 MAX_BYTES = SAMPLE_RATE * 2 * MAX_COMMAND_MS // 1000
 CHUNK_BYTES = 2560
+FINAL_ONLY = {"uncloseai", "groq"}
 
 
 class RecognitionCascade(ProviderChain[SpeechRecognizer]):
@@ -29,7 +30,7 @@ class RecognitionCascade(ProviderChain[SpeechRecognizer]):
         """Use local endpointing if any selected recognizer only supplies final text."""
         super().__init__(factories, "stt")
         self.smart_turn = streaming
-        self.provides_partials = self.names[0] != "uncloseai"
+        self.provides_partials = self.names[0] not in FINAL_ONLY
         self.initial_text_timeout_s = 5.0
         self.final_timeout_s = len(self.names) * (
             MAX_COMMAND_MS / 1000 + FINAL_TIMEOUT_S
@@ -94,7 +95,7 @@ class _Session:
         with self.condition:
             if not self.finished and not self.cancelled:
                 if len(self.pcm) + len(pcm) > MAX_BYTES:
-                    raise ValueError(message("stt.uncloseai_audio_limit"))
+                    raise ValueError(message("stt.audio_limit"))
                 self.pcm.extend(pcm)
                 self.condition.notify_all()
 
@@ -168,7 +169,7 @@ class _Session:
                 if chunk:
                     stream.send(chunk)
                     cursor += len(chunk)
-                    if name != self.owner.names[0] and name != "uncloseai":
+                    if name != self.owner.names[0] and name not in FINAL_ONLY:
                         # Pace historical data so a healthy cloud adapter's bounded
                         # send queue has time to drain on long utterances.
                         time.sleep(len(chunk) / (SAMPLE_RATE * 2))
@@ -197,7 +198,8 @@ class _Session:
                     if name != self.owner.names[0]:
                         self.callback(
                             RecognitionEvent(
-                                kind="retrying", provides_partials=name != "uncloseai"
+                                kind="retrying",
+                                provides_partials=name not in FINAL_ONLY,
                             )
                         )
                 try:

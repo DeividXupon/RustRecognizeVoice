@@ -38,6 +38,15 @@ ELEVEN = ("ELEVENLABS_API_KEY",)
 GOOGLE = ("GOOGLE_CLOUD_PROJECT", "GOOGLE_APPLICATION_CREDENTIALS")
 CASES = (
     Probe("stt.elevenlabs", "speech", "recognize", "elevenlabs", ELEVEN, 45),
+    Probe(
+        "stt.groq",
+        "speech",
+        "recognize",
+        "groq",
+        ("GROQ_API_KEY",),
+        45,
+        local_only=True,
+    ),
     Probe("stt.google", "speech", "recognize", "google", GOOGLE, 45),
     Probe(
         "stt.uncloseai",
@@ -141,6 +150,7 @@ OTHER_COVERAGE = {
     "audio/portaudio": "audio.microphone",
     "audio/windows_host": "audio.windows_host",
     "wake_word/openwakeword": "tests/backend/wake/integration/test_detector_reset.py",
+    "auth/_bearer": "stt.groq",
     "auth/google": "stt.google",
     "auth/elevenlabs": "stt.elevenlabs",
     "intent_routing/_chat_completions": "tests/backend/adapters/intent_routing/test_chat_completions_router.py",

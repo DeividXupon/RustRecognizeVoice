@@ -76,6 +76,27 @@ class IntentProviderContractTests(unittest.IsolatedAsyncioTestCase):
 
 
 class PlaybackContractTests(unittest.TestCase):
+    def test_groq_stt_is_selectable_in_both_modes(self) -> None:
+        """Given Groq selected for speech recognition,
+        When each worker mode opens its recognizer,
+        Then it uses Whisper Large V3 with local endpointing.
+
+        Source: docs/engineering/providers.md#groq-whisper-large-v3
+        """
+        with patch.object(
+            ProviderSettings, "load", return_value=ProviderSettings(stt="groq")
+        ):
+            providers = Providers.from_config()
+        for streaming in (False, True):
+            with self.subTest(streaming=streaming):
+                speech = providers.recognizer(project=None, streaming=streaming)
+                self.addCleanup(speech.close)
+                self.assertEqual(
+                    (speech.provider, speech.model), ("groq", "whisper-large-v3")
+                )
+                self.assertEqual(speech.smart_turn, streaming)
+                self.assertFalse(speech.provides_partials)
+
     def test_uncloseai_stt_is_selectable_in_both_modes(self) -> None:
         """Given the UncloseAI STT override and independently selected providers,
         When each worker mode constructs its recognizer,

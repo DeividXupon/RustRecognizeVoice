@@ -152,10 +152,17 @@
 
 .credential-label {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: .4rem;
+}
+
+.fields .credential-action {
+  min-height: 1.625rem;
+  height: 1.625rem;
+  gap: .3rem;
+  padding-inline: .5rem;
+  font-size: .75rem;
 }
 
 .credential-tags {

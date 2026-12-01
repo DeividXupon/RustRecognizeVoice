@@ -22,6 +22,10 @@ Em **Serviços → Pessoas → Identificar quem fala**, selecione **Sherpa-ONNX 
 
 Com as gravações cadastradas, o Xupon baixa automaticamente cerca de 8,6 MB para `models/sherpa-onnx-campplus-int8/` na primeira identificação. O próprio worker compara as vozes na CPU. Com o modelo em cache, a identificação roda offline e dispensa chave de API. Os áudios e vetores de voz usados nessa identificação ficam no dispositivo. [Modelo CAM++ INT8](https://huggingface.co/Luigi/campplus-zh-en-onnx)
 
+## Groq Whisper para transcrição
+
+Em **Serviços → Entrada de voz**, selecione **Groq** e salve sua chave da Groq em **Chaves de API**. Se você já usa a Groq para intenção, a transcrição usa a mesma chave. O Whisper Large V3 recebe o áudio quando você termina de falar e transcreve no idioma de fala configurado. Na engrenagem da entrada de voz, escolha uma reserva para falhas de API ou limites de uso. Pelo ambiente, use `XUPON_STT_PROVIDER=groq` e `GROQ_API_KEY`. [Transcrição da Groq](https://console.groq.com/docs/speech-to-text)
+
 ## UncloseAI Parakeet V3 para transcrição
 
 No painel **Serviços**, selecione **UncloseAI (Parakeet V3)** em **Entender minha fala**. Também é possível selecionar pelo `XUPON_STT_PROVIDER=uncloseai`. Na primeira inicialização com o Parakeet selecionado, o Xupon baixa cerca de 2,5 GB para a pasta `models/` da instalação. Aguarde o carregamento antes de falar.
@@ -44,6 +48,8 @@ No painel **Serviços → Saída de voz → Modelo da voz**, selecione **Piper �
 Use `XUPON_PIPER_MODEL` para escolher outra voz instalada e `XUPON_PIPER_PORT` para alterar a porta local. Um servidor reaproveitado usa a voz que já estiver carregada. O Piper dispensa chave ElevenLabs para síntese. A transcrição, a identificação de locutor e a geração de respostas usam os provedores configurados. O Piper lê o texto da resposta sem as marcações de interpretação do ElevenLabs. [Servidor HTTP do Piper](https://github.com/OHF-Voice/piper1-gpl/blob/main/docs/API_HTTP.md) · [Licenças das vozes](https://github.com/OHF-Voice/piper1-gpl/blob/main/docs/LICENSING.md)
 
 ## Google e Gemini
+
+Em **Serviços → Chaves de API**, a linha **Conta Google** mostra se há uma credencial configurada. Selecione a linha para abrir a configuração da conta.
 
 Configure `GOOGLE_CLOUD_PROJECT` ou o projeto em **Conta Google** no painel web. `--cloud-project ID` escolhe o projeto para uma execução. Ative a API Vertex AI (`aiplatform.googleapis.com`), o faturamento e a permissão de inferência para **o modelo de intenção e o redator**. O perfil atual usa `gemini-3.5-flash-lite` para selecionar os ramos e suas ferramentas e `gemini-3.1-flash-lite` para produzir o texto. A escolha do roteador aceita `XUPON_ROUTER_PROVIDER` e `XUPON_ROUTER_MODEL`. [Modelo de configuração Google](../../config/cloud.example.json) · [Roteamento e chamadas aos modelos](../architecture.md#intent-routing)
 
