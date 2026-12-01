@@ -2,6 +2,7 @@
 """Exercise the packaged CLI and worker outside the source tree using synthetic audio devices."""
 
 import os
+import sqlite3
 import subprocess
 import sys
 import tempfile
@@ -54,6 +55,13 @@ def main() -> None:
             [binary, "--demo", "--python", str(root / "missing-python")],
             env,
             "microfone".encode(),
+        )
+        with sqlite3.connect(root / "data/xupon.sqlite3") as conn:
+            conn.execute("PRAGMA user_version = 90")
+        interactive(
+            [binary, *interpreter],
+            env,
+            "Banco no formato 90. Este Xupon aceita até o 5.".encode(),
         )
         assert not list((root / ".runtime/worker").iterdir()), (
             "A worker snapshot survived process shutdown"
