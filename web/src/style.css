@@ -4,6 +4,7 @@
 @import './services.css';
 @import './turn-performance.css';
 @import './select.css';
+@import './preferences.css';
 @source './';
 
 @font-face {

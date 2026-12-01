@@ -1,5 +1,5 @@
 import { useCallback, useState, type FormEvent, type ReactNode } from 'react'
-import { AudioLines, Brain, ChevronRight, ExternalLink, KeyRound, LockKeyhole, MessagesSquare, Mic, Trash2, Undo2, UserRound, Volume2 } from 'lucide-react'
+import { AudioLines, Brain, ChevronDown, ChevronRight, ExternalLink, History, KeyRound, LockKeyhole, MessagesSquare, Mic, Trash2, Undo2, UserRound, Volume2 } from 'lucide-react'
 import { Card, CardContent, CardHeader, CardTitle } from './ui/card'
 import { Input } from './ui/input'
 import { FieldHelp } from './ui/field-help'
@@ -8,6 +8,7 @@ import { post, message, timestamp, type Capability, type FallbackKey, type Field
 
 import { FallbackOrder, type FallbackProps } from './fallback-order'
 import { ProjectLink } from './project-link'
+import { Preferences, type FieldPresentation } from './preferences'
 import { ModelPicker } from './model-picker'
 import { Status } from './observe'
 import { ProviderIcon } from './provider-icon'
@@ -137,12 +138,9 @@ export function SettingsForm({
   const rememberKiloAvailability = useCallback((id: string, free: boolean) => {
     setKiloAvailability((current) => current.get(id) === free ? current : new Map(current).set(id, free))
   }, [])
-  const sections: Record<typeof area, Field[]> = {
-    services: [],
+  const sections: Record<'google' | 'websearch', Field[]> = {
     google: ['project_id'],
     websearch: ['research_enabled', 'search_engines', 'searxng_url'],
-    prefs: ['ui_language', 'speech_language', 'timezone', 'holiday_region', 'weather_location', 'units',
-      'conversation_initial_minutes', 'conversation_extension_minutes'],
   }
   const writer = draft.llm ?? settings.values.llm
   const kiloSelected = writer === 'kilo'
@@ -294,7 +292,7 @@ export function SettingsForm({
     </div>
   }
 
-  function field(key: Field, display: { provider?: string; label?: string } = {}) {
+  function field(key: Field, display: FieldPresentation & { provider?: string } = {}) {
     const id = 'setting-' + key
     const value = draft[key] ?? settings.values[key] ?? ''
     const locked = settings.locked.includes(key)
@@ -308,17 +306,25 @@ export function SettingsForm({
     const onChange = (next: string) => setDraft((current) => ({ ...current, ...(providerSelect ? primaryEdit(key as Capability, next) : {}), [key]: next }))
     const providerSelect = key === 'router' || key === 'llm' || key === 'stt' || key === 'speaker_identification'
     const providerTag = display.label && providerSelect ? locationTag(value) : undefined
+    const description = [display.hint && id + '-hint', display.unit && id + '-unit', locked && id + '-lock'].filter(Boolean).join(' ') || undefined
     const props = {
       id,
+      'aria-describedby': description,
       value,
       disabled,
-      onChange: (event: React.ChangeEvent<HTMLInputElement>) => onChange(event.target.value),
+      onChange: ({ currentTarget }: React.ChangeEvent<HTMLInputElement>) => {
+        const integer = currentTarget.type === 'number' && Number.isInteger(currentTarget.valueAsNumber)
+        onChange(integer ? String(currentTarget.valueAsNumber) : currentTarget.value)
+      },
     }
+    const input = <Input {...props} spellCheck={false} maxLength={256}
+      placeholder={key === 'searxng_url' ? t.managedSearxng : undefined} {...display.input}
+      required={display.input?.required && draft[key] !== undefined && draft[key] !== settings.values[key]} />
     return (
       <div className="setting-field" key={key}>
         <label className={hideLabel ? 'sr-only' : undefined} htmlFor={id}>{label}</label>
         {options[key] ? (
-          <SelectField id={id} label={label} value={value} disabled={disabled}
+          <SelectField id={id} label={label} description={description} value={value} disabled={disabled}
             options={options[key].map(([value, label, detail]) => ({
               value, label, detail,
               icon: providerSelect && <ProviderIcon brand={value} />,
@@ -330,20 +336,16 @@ export function SettingsForm({
             credentialsConfigured={provider === 'groq' && settings.groq_key_configured}
             onAvailability={provider === 'kilo' ? rememberKiloAvailability : undefined}
             excluded={provider === 'gemini' && uses('router', 'gemini') && uses('llm', 'gemini') ? (draft[otherModel] ?? settings.values[otherModel]) : undefined} />
-        ) : (
-          <Input
-            {...props}
-            spellCheck={false}
-            maxLength={256}
-            placeholder={key === 'searxng_url' ? t.managedSearxng : undefined}
-          />
-        )}
+        ) : display.unit ? (
+          <div className="preferences-duration">{input}<span id={id + '-unit'}>{display.unit}</span></div>
+        ) : input}
+        {display.hint && <p className="preferences-hint" id={id + '-hint'}>{display.hint}</p>}
         {(key === 'stt' || key === 'speaker_identification') && <ProjectLink service={key} provider={value} t={t} />}
         {(key === 'router' || key === 'llm') && <div className="provider-field-tags">
           <ProjectLink service={key} provider={value} t={t} />
           {providerTag && <span className="provider-field-tag picker-option-tag" data-tone={providerTag.tone}>{providerTag.label}</span>}
         </div>}
-        {locked && <small><LockKeyhole size={12} /> {t.locked}</small>}
+        {locked && <small id={id + '-lock'}><LockKeyhole size={12} /> {t.locked}</small>}
       </div>
     )
   }
@@ -392,10 +394,12 @@ export function SettingsForm({
   }
 
   const controls = (
-    <div className={area === 'services' ? 'service-actions' + (dirty ? ' service-actions-pending' : '') : 'actions'}>
+    <div className={area === 'prefs' ? 'preferences-actions' : area === 'services' ? 'service-actions' + (dirty ? ' service-actions-pending' : '') : 'actions'}
+      data-pending={dirty || undefined}>
+      {area === 'prefs' && <p role="status">{dirty ? t.preferencesUnsaved : ''}</p>}
       {notice && <p role="alert">{notice}</p>}
       <div className="actions">
-        {area === 'services' && dirty && (
+        {(area === 'prefs' || area === 'services') && dirty && (
           <Button type="button" variant="outline" disabled={busy} onClick={() => { setDraft({}); setNotice('') }}>
             {t.discardChanges}
           </Button>
@@ -405,11 +409,11 @@ export function SettingsForm({
     </div>
   )
 
+  if (area === 'prefs') return <Preferences t={t} field={field} controls={controls} save={save} />
+
   if (area !== 'services') return (
     <Card><CardContent>
       <form onSubmit={save} className="fields">
-        {area === 'prefs' && !settings.locked.includes('timezone') &&
-          <FieldHelp label={t.labels.info + ' · ' + t.timezone} notes={[t.timeHint]} />}
         {sections[area].map(key => field(key))}
         {controls}
       </form>
@@ -519,32 +523,35 @@ function ServiceCard({ heading: Heading = 'h3', title, description, icon, helpLa
   )
 }
 
-export function SettingsHistory({ settings, t, zone }: { settings: Settings; t: Labels; zone?: string }) {
+export function SettingsHistory({ settings, t, zone, collapsible }: { settings: Settings; t: Labels; zone?: string; collapsible?: boolean }) {
   if (!settings.revisions.length) return null
-  return (
-    <Card>
-      <CardHeader><CardTitle>{t.settingsHistory}</CardTitle></CardHeader>
-      <CardContent><ul className="record-list">
-        {settings.revisions.map((revision) => <li key={revision.id}>
-          <div>
-            <strong>{revision.fields.map((field) => {
-              const names: Record<string, string> = {
-                tts_fallbacks: t.voiceOutput + ' · ' + t.fallbackOrder,
-                stt_fallbacks: t.voiceInput + ' · ' + t.fallbackOrder,
-                speaker_identification_fallbacks: t.speakerIdentification + ' · ' + t.fallbackOrder,
-                llm_fallbacks: t.replyService + ' · ' + t.fallbackOrder,
-                router_fallbacks: t.intentService + ' · ' + t.fallbackOrder,
-                active_id: t.activePersonality, profiles: t.personalityProfiles,
-                model: t.tts_model, enabled: t.research_enabled, engines: t.search_engines,
-              }
-              const value = t[field as keyof Labels]
-              return names[field] ?? (typeof value === 'string' ? value : field)
-            }).join(', ')}</strong>
-            <small>{timestamp(revision.saved_at, zone)}{revision.completed_at ? ' → ' + timestamp(revision.completed_at, zone) : ''}</small>
-          </div>
-          <Status value={revision.state} t={t} />
-        </li>)}
-      </ul></CardContent>
-    </Card>
-  )
+  const records = <ul className="record-list">
+    {settings.revisions.map((revision) => <li key={revision.id}>
+      <div>
+        <strong>{revision.fields.map((field) => {
+          const names: Record<string, string> = {
+            tts_fallbacks: t.voiceOutput + ' · ' + t.fallbackOrder,
+            stt_fallbacks: t.voiceInput + ' · ' + t.fallbackOrder,
+            speaker_identification_fallbacks: t.speakerIdentification + ' · ' + t.fallbackOrder,
+            llm_fallbacks: t.replyService + ' · ' + t.fallbackOrder,
+            router_fallbacks: t.intentService + ' · ' + t.fallbackOrder,
+            active_id: t.activePersonality, profiles: t.personalityProfiles,
+            model: t.tts_model, enabled: t.research_enabled, engines: t.search_engines,
+          }
+          const value = t[field as keyof Labels]
+          return names[field] ?? (typeof value === 'string' ? value : field)
+        }).join(', ')}</strong>
+        <small>{timestamp(revision.saved_at, zone)}{revision.completed_at ? ' → ' + timestamp(revision.completed_at, zone) : ''}</small>
+      </div>
+      <Status value={revision.state} t={t} />
+    </li>)}
+  </ul>
+  if (collapsible) return <details className="preferences-history">
+    <summary><History size={17} aria-hidden="true" />{t.settingsHistory}<ChevronDown size={16} aria-hidden="true" /></summary>
+    {records}
+  </details>
+  return <Card>
+    <CardHeader><CardTitle>{t.settingsHistory}</CardTitle></CardHeader>
+    <CardContent>{records}</CardContent>
+  </Card>
 }
