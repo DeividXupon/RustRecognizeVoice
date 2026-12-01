@@ -5,6 +5,7 @@
 @import './turn-performance.css';
 @import './select.css';
 @import './preferences.css';
+@import './google-account.css';
 @source './';
 
 @font-face {

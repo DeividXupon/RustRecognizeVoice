@@ -10,8 +10,16 @@ import { Main } from './ui/main'
 import { Card, CardContent } from './ui/card'
 import { Button } from './ui/button'
 import { catalog, readSettings, type Snapshot, type Settings } from './api'
-import { GoogleAccount, SettingsForm, SettingsHistory } from './settings'
+import { SettingsForm, SettingsHistory } from './settings'
+import { GoogleAccount } from './google-account'
 import './style.css'
+
+const settingsLayout = {
+  services: 'services-page',
+  prefs: 'preferences-page',
+  google: 'google-page',
+  websearch: 'form-column',
+}
 
 function decodeTurn(value: string) {
   try { return decodeURIComponent(value) } catch { return '' }
@@ -104,10 +112,10 @@ function App() {
             {failed && <Button onClick={refresh}>{t.retry}</Button>}
           </CardContent></Card>
         ) : (
-          <div className={page === 'services' ? 'stack services-page' : page === 'prefs' ? 'stack preferences-page' : 'stack form-column'}>
-            <SettingsForm key={page} area={page} settings={settings} t={t} reload={reload} />
-            {page === 'google' && <GoogleAccount settings={settings} t={t} reload={reload} />}
-            <SettingsHistory settings={settings} t={t} zone={zone} collapsible={page === 'prefs'} />
+          <div className={'stack ' + settingsLayout[page]}>
+            {page === 'google' ? <GoogleAccount settings={settings} t={t} reload={reload} />
+              : <SettingsForm key={page} area={page} settings={settings} t={t} reload={reload} />}
+            <SettingsHistory settings={settings} t={t} zone={zone} collapsible={page === 'prefs' || page === 'google'} />
           </div>
         ))}
       </Main>

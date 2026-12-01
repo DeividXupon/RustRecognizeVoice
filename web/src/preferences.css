@@ -5,7 +5,7 @@
 }
 .preferences-form, .preferences-sections, .preferences-fields { display: grid; }
 .preferences-form { gap: .85rem; }
-.preferences-sections, .preferences-history {
+.preferences-sections, .settings-history {
   border: 1px solid var(--border);
   border-radius: .85rem;
   background: var(--card);
@@ -80,7 +80,7 @@
 .preferences-actions [role='status'] { color: var(--muted-foreground); }
 .preferences-actions [role='alert'] { color: var(--destructive); }
 .preferences-actions .actions { margin-left: auto; flex-wrap: wrap; }
-.preferences-history summary {
+.settings-history summary {
   display: flex;
   align-items: center;
   gap: .65rem;
@@ -90,12 +90,12 @@
   font-size: .9rem;
   font-weight: 550;
 }
-.preferences-history summary::-webkit-details-marker { display: none; }
-.preferences-history summary:hover { background: var(--muted); }
-.preferences-history summary svg { color: var(--muted-foreground); }
-.preferences-history summary svg:last-child { margin-left: auto; }
-.preferences-history[open] summary svg:last-child { transform: rotate(180deg); }
-.preferences-history .record-list { padding: 0 1.25rem 1rem; }
+.settings-history summary::-webkit-details-marker { display: none; }
+.settings-history summary:hover { background: var(--muted); }
+.settings-history summary svg { color: var(--muted-foreground); }
+.settings-history summary svg:last-child { margin-left: auto; }
+.settings-history[open] summary svg:last-child { transform: rotate(180deg); }
+.settings-history .record-list { padding: 0 1.25rem 1rem; }
 @container (max-width: 33.99rem) {
   .preferences-fields .dashboard-control { height: 2.75rem; font-size: 1rem; }
   .preferences-actions button { min-height: 2.75rem; }

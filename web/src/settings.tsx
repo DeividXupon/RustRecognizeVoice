@@ -1,5 +1,5 @@
 import { useCallback, useState, type FormEvent, type ReactNode } from 'react'
-import { AudioLines, Brain, ChevronDown, ChevronRight, ExternalLink, History, KeyRound, LockKeyhole, MessagesSquare, Mic, Trash2, Undo2, UserRound, Volume2 } from 'lucide-react'
+import { AudioLines, Brain, ChevronDown, ChevronRight, History, KeyRound, LockKeyhole, MessagesSquare, Mic, Trash2, Undo2, UserRound, Volume2 } from 'lucide-react'
 import { Card, CardContent, CardHeader, CardTitle } from './ui/card'
 import { Input } from './ui/input'
 import { FieldHelp } from './ui/field-help'
@@ -14,7 +14,7 @@ import { Status } from './observe'
 import { ProviderIcon } from './provider-icon'
 import { SelectField, type ServiceLocation } from './ui/select'
 
-type FormProps = { settings: Settings; t: Labels; reload: () => Promise<void> }
+export type SettingsFormProps = { settings: Settings; t: Labels; reload: () => Promise<void> }
 type ProviderKey = 'kilo_api_key' | 'groq_api_key' | 'openrouter_api_key'
 
 const routerModels: Record<string, Field> = {
@@ -30,105 +30,12 @@ const serviceLocations = new Map<string, ServiceLocation>([
   ['groq', 'remote'], ['kilo', 'remote'], ['openrouter', 'remote'],
 ])
 
-export function GoogleAccount({ settings, reload, t }: FormProps) {
-  const [flow, setFlow] = useState<{ url: string; flow: string } | null>(null)
-  const [code, setCode] = useState('')
-  const [notice, setNotice] = useState('')
-  const [busy, setBusy] = useState(false)
-  async function connect(event: FormEvent) {
-    event.preventDefault()
-    setBusy(true)
-    setNotice('')
-    try {
-      if (!flow) {
-        const result = await post<{ url: string; flow: string }>(
-          'google/start',
-          {},
-        )
-        if (new URL(result.url).origin !== 'https://accounts.google.com')
-          throw new Error('google_failed')
-        setFlow(result)
-      } else {
-        await post('google/finish', { flow: flow.flow, code: code.trim() })
-        setFlow(null)
-        setCode('')
-        await reload()
-        setNotice(t.submitted)
-      }
-    } catch (error) {
-      setFlow(null)
-      setCode('')
-      setNotice(message(error, t))
-    } finally {
-      setBusy(false)
-    }
-  }
-  return (
-    <Card>
-      <CardHeader>
-        <CardTitle>{t.google}</CardTitle>
-      </CardHeader>
-      <CardContent>
-        <form onSubmit={connect} className="fields">
-          <p>{settings.google_configured ? t.connected : t.unconnected}</p>
-          {settings.locked.includes('google') && <small>{t.locked}</small>}
-          {flow && (
-            <>
-              <a
-                className="auth-link"
-                href={flow.url}
-                target="_blank"
-                rel="noopener noreferrer"
-              >
-                {t.openGoogle} <ExternalLink size={15} />
-              </a>
-              <label>
-                {t.code}
-                <Input
-                  type="password"
-                  autoComplete="off"
-                  required
-                  value={code}
-                  onChange={(e) => setCode(e.target.value)}
-                />
-              </label>
-            </>
-          )}
-          <div className="actions">
-            <Button disabled={busy || settings.locked.includes('google')}>
-              {busy ? t.opening : flow ? t.complete : t.connect}
-            </Button>
-            {flow && (
-              <Button
-                type="button"
-                variant="outline"
-                disabled={busy}
-                onClick={async () => {
-                  setBusy(true)
-                  try { await post('google/cancel', {flow: flow.flow}) }
-                  catch (error) { setNotice(message(error, t)) }
-                  finally {setBusy(false)}
-                  setFlow(null)
-                  setCode('')
-                }}
-              >
-                {t.cancel}
-              </Button>
-            )}
-          </div>
-          {notice && <p role="status">{notice}</p>}
-        </form>
-      </CardContent>
-    </Card>
-  )
-}
-
 export function SettingsForm({
   area,
   settings,
   reload,
   t,
-}: FormProps & { area: 'services' | 'prefs' | 'google' | 'websearch' }) {
+}: SettingsFormProps & { area: 'services' | 'prefs' | 'google' | 'websearch' }) {
   const [draft, setDraft] = useState<
     Partial<Record<Field | FallbackKey | 'api_key' | 'tts_provider' | ProviderKey, string>>
   >({})
@@ -138,10 +45,6 @@ export function SettingsForm({
   const rememberKiloAvailability = useCallback((id: string, free: boolean) => {
     setKiloAvailability((current) => current.get(id) === free ? current : new Map(current).set(id, free))
   }, [])
-  const sections: Record<'google' | 'websearch', Field[]> = {
-    google: ['project_id'],
-    websearch: ['research_enabled', 'search_engines', 'searxng_url'],
-  }
   const writer = draft.llm ?? settings.values.llm
   const kiloSelected = writer === 'kilo'
   const router = draft.router ?? settings.values.router
@@ -399,7 +302,7 @@ export function SettingsForm({
       {area === 'prefs' && <p role="status">{dirty ? t.preferencesUnsaved : ''}</p>}
       {notice && <p role="alert">{notice}</p>}
       <div className="actions">
-        {(area === 'prefs' || area === 'services') && dirty && (
+        {area !== 'websearch' && dirty && (
           <Button type="button" variant="outline" disabled={busy} onClick={() => { setDraft({}); setNotice('') }}>
             {t.discardChanges}
           </Button>
@@ -411,10 +314,17 @@ export function SettingsForm({
 
   if (area === 'prefs') return <Preferences t={t} field={field} controls={controls} save={save} />
 
-  if (area !== 'services') return (
+  if (area === 'google') return <form className="google-project-form" onSubmit={save}>
+    {field('project_id', { label: t.googleProjectId, input: { placeholder: t.googleProjectExample } })}
+    {controls}
+  </form>
+
+  if (area === 'websearch') return (
     <Card><CardContent>
       <form onSubmit={save} className="fields">
-        {sections[area].map(key => field(key))}
+        {field('research_enabled')}
+        {field('search_engines')}
+        {field('searxng_url')}
         {controls}
       </form>
     </CardContent></Card>
@@ -546,7 +456,7 @@ export function SettingsHistory({ settings, t, zone, collapsible }: { settings: 
       <Status value={revision.state} t={t} />
     </li>)}
   </ul>
-  if (collapsible) return <details className="preferences-history">
+  if (collapsible) return <details className="settings-history">
     <summary><History size={17} aria-hidden="true" />{t.settingsHistory}<ChevronDown size={16} aria-hidden="true" /></summary>
     {records}
   </details>
