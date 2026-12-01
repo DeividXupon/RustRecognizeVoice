@@ -21,7 +21,8 @@
   "serviceGroups": {
     "audio": "Audio",
     "people": "People",
-    "language": "Interpretation and response"
+    "language": "Interpretation and response",
+    "tools": "Tools"
   },
   "fallbackOrder": "Fallback order",
   "noFallbacks": "No backup providers",
@@ -85,6 +86,9 @@
     "recover_transcript": "Recover transcription"
   },
   "providerReasons": {
+    "missing_key": "A valid API key is required for this service.",
+    "invalid_response": "The service returned an unreadable or unexpected response.",
+    "no_sources": "The search returned no usable public sources.",
     "http_error": "The service returned an HTTP error.",
     "connection_error": "The request failed at the connection or transport layer.",
     "timeout": "The service took too long to respond.",
@@ -172,6 +176,18 @@
   "kilo_model": "Kilo Gateway reply model",
   "kilo_api_key": "Kilo Gateway API key",
   "groq_api_key": "Groq API key",
+  "claude_model": "Claude reply model",
+  "claude_router_model": "Claude intent model",
+  "claude_search_model": "Claude web search model",
+  "anthropic_api_key": "Anthropic API key",
+  "openai_model": "OpenAI reply model",
+  "openai_router_model": "OpenAI intent model",
+  "openai_search_model": "OpenAI web search model",
+  "openai_stt_model": "OpenAI transcription model",
+  "openai_tts_model": "OpenAI speech model",
+  "openai_voice": "OpenAI voice",
+  "openai_api_key": "OpenAI API key",
+  "exa_api_key": "Exa API key",
   "openrouter_api_key": "OpenRouter API key",
   "kiloFreeLimit": "Kilo Gateway: free models allow 200 requests per hour per IP.",
   "kiloKeyHint": "A key is optional for free models.",
@@ -239,6 +255,7 @@
   "agenda": "Calendar",
   "people": "People",
   "websearch": "Web research",
+  "websearchHint": "Each lookup starts with the primary engine. If it fails or returns no usable sources, Xupon tries the backups in order.",
   "hideGenericLogs": "Hide generic logs",
   "activityHints": {
     "worker": "The voice worker handles wake detection, speech recognition and responses.",
@@ -371,7 +388,9 @@
   "elevenV3Languages": "70+ languages",
   "windows_output_device": "Windows output device",
   "research_enabled": "Allow web research",
-  "search_engines": "Search engines in order",
+  "search_engines": "Primary search engine",
+  "exa_model": "Exa search mode",
+  "legacySearchMode": "Legacy",
   "searxng_url": "External SearXNG address",
   "managedSearxng": "Automatic (managed by Xupon)",
   "holiday_region": "Holiday region",

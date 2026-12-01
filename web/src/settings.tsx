@@ -1,12 +1,12 @@
 import { useCallback, useState, type FormEvent, type ReactNode } from 'react'
-import { AudioLines, Brain, ChevronDown, ChevronRight, History, KeyRound, LockKeyhole, MessagesSquare, Mic, Trash2, Undo2, UserRound, Volume2 } from 'lucide-react'
+import { AudioLines, Brain, ChevronDown, ChevronRight, Globe, History, KeyRound, LockKeyhole, MessagesSquare, Mic, Trash2, Undo2, UserRound, Volume2 } from 'lucide-react'
 import { Card, CardContent, CardHeader, CardTitle } from './ui/card'
 import { Input } from './ui/input'
 import { FieldHelp } from './ui/field-help'
 import { Button } from './ui/button'
 import { post, message, timestamp, type Capability, type FallbackKey, type Field, type Settings, type Labels } from './api'
 
-import { FallbackOrder, type FallbackProps } from './fallback-order'
+import { FallbackOrder, backupsAfterPrimaryChange, type FallbackProps } from './fallback-order'
 import { ProjectLink } from './project-link'
 import { Preferences, type FieldPresentation } from './preferences'
 import { ModelPicker } from './model-picker'
@@ -15,18 +15,23 @@ import { ProviderIcon } from './provider-icon'
 import { SelectField, type ServiceLocation } from './ui/select'
 
 export type SettingsFormProps = { settings: Settings; t: Labels; reload: () => Promise<void> }
-type ProviderKey = 'kilo_api_key' | 'groq_api_key' | 'openrouter_api_key'
+type ProviderKey = 'kilo_api_key' | 'groq_api_key' | 'openrouter_api_key' | 'exa_api_key' | 'openai_api_key' | 'anthropic_api_key'
 
 const routerModels: Record<string, Field> = {
   gemini: 'router_model',
   kilo: 'kilo_router_model',
   groq: 'groq_router_model',
+  claude: 'claude_router_model',
+  openai: 'openai_router_model',
   openrouter: 'openrouter_router_model',
 }
+const writerModels: Record<string, Field> = { gemini: 'gemini_model', kilo: 'kilo_model', openai: 'openai_model', claude: 'claude_model' }
 const routerModelFields = Object.values(routerModels)
+const searchEngines: FallbackProps['providers'] = [['ddgs', 'DDGS'], ['searxng', 'SearXNG'], ['exa', 'Exa'], ['openai', 'OpenAI'], ['claude', 'Claude']]
+const legacyExaModels = new Set(['instant', 'fast', 'deep-reasoning'])
 const serviceLocations = new Map<string, ServiceLocation>([
   ['piper', 'local'], ['sherpa_onnx', 'local'], ['uncloseai', 'local'],
-  ['elevenlabs', 'cloud'], ['google', 'cloud'], ['gemini', 'cloud'],
+  ['elevenlabs', 'cloud'], ['google', 'cloud'], ['openai', 'cloud'], ['claude', 'cloud'], ['gemini', 'cloud'],
   ['groq', 'remote'], ['kilo', 'remote'], ['openrouter', 'remote'],
 ])
 
@@ -35,7 +40,7 @@ export function SettingsForm({
   settings,
   reload,
   t,
-}: SettingsFormProps & { area: 'services' | 'prefs' | 'google' | 'websearch' }) {
+}: SettingsFormProps & { area: 'services' | 'prefs' | 'google' }) {
   const [draft, setDraft] = useState<
     Partial<Record<Field | FallbackKey | 'api_key' | 'tts_provider' | ProviderKey, string>>
   >({})
@@ -46,14 +51,20 @@ export function SettingsForm({
     setKiloAvailability((current) => current.get(id) === free ? current : new Map(current).set(id, free))
   }, [])
   const writer = draft.llm ?? settings.values.llm
-  const kiloSelected = writer === 'kilo'
   const router = draft.router ?? settings.values.router
   const routerModel = routerModels[router] ?? 'router_model'
+  const engineOrder = (draft.search_engines ?? settings.values.search_engines).split(',')
+  const [primaryEngine, ...backupEngines] = engineOrder
+  const usesExa = engineOrder.includes('exa')
+  const exaModel = draft.exa_model ?? settings.values.exa_model
+  function setEngineOrder(primary: string, backups: string[]) {
+    setDraft(current => ({ ...current, search_engines: [primary, ...backups].join(',') }))
+  }
 
   const savedTtsProvider = settings.values.tts_provider ?? settings.tts_provider ?? 'elevenlabs'
   const ttsProvider = draft.tts_provider ?? savedTtsProvider
-  const usesPiper = ttsProvider === 'piper'
-  const voiceSelection = usesPiper ? 'piper' : (draft.tts_model ?? settings.values.tts_model)
+  const usesElevenVoice = ttsProvider === 'elevenlabs'
+  const voiceSelection = usesElevenVoice ? (draft.tts_model ?? settings.values.tts_model) : ttsProvider
   const ttsProviderLocked = settings.locked.includes('tts_provider')
   const primary = { stt: draft.stt ?? settings.values.stt, speaker_identification: draft.speaker_identification ?? settings.values.speaker_identification, tts: ttsProvider, llm: writer, router }
   function reserves(cap: Capability) {
@@ -69,6 +80,8 @@ export function SettingsForm({
   function providerNotes(cap: Capability, hints: Partial<Record<string, string>>) {
     return selectedProviders(cap).flatMap(name => hints[name] ?? [])
   }
+  const usesClaude = engineOrder.includes('claude') || uses('router', 'claude') || uses('llm', 'claude')
+  const usesOpenAI = engineOrder.includes('openai') || uses('tts', 'openai') || uses('stt', 'openai') || uses('router', 'openai') || uses('llm', 'openai')
   const needsElevenLabs = uses('tts', 'elevenlabs') || uses('stt', 'elevenlabs') || uses('speaker_identification', 'elevenlabs')
   const usesGroq = uses('stt', 'groq') || uses('router', 'groq')
   const usesKilo = uses('llm', 'kilo') || uses('router', 'kilo')
@@ -80,8 +93,7 @@ export function SettingsForm({
     const key = `${cap}_fallbacks` as const
     if (next === 'none') return { [key]: '' }
     if (!current.includes(next)) return {}
-    const order = current.map(name => name === next ? primary[cap] : name)
-    return { [key]: order.filter(name => name && name !== 'none').join(',') }
+    return { [key]: backupsAfterPrimaryChange(primary[cap], current, next).join(',') }
   }
 
   function kiloIsFree(model: string) {
@@ -94,7 +106,7 @@ export function SettingsForm({
   }
 
   function selectVoice(value: string) {
-    const provider = value === 'piper' ? 'piper' : 'elevenlabs'
+    const provider = ['piper', 'openai'].includes(value) ? value : 'elevenlabs'
     setDraft(current => ({ ...current, ...primaryEdit('tts', provider), tts_provider: provider,
       ...(provider === 'elevenlabs' && { tts_model: value }) }))
   }
@@ -107,21 +119,22 @@ export function SettingsForm({
       ['elevenlabs', 'ElevenLabs'],
       ['google', 'Google'],
       ['groq', 'Groq'],
+      ['openai', 'OpenAI'],
       ['uncloseai', 'UncloseAI (Parakeet V3)'],
     ],
-    llm: [['gemini', 'Gemini'], ['kilo', 'Kilo Gateway']],
-    router: [['gemini', 'Gemini'], ['kilo', 'Kilo Gateway'], ['groq', 'Groq'], ['openrouter', 'OpenRouter']],
+    llm: [['gemini', 'Gemini'], ['kilo', 'Kilo Gateway'], ['openai', 'OpenAI'], ['claude', 'Claude']],
+    router: [['gemini', 'Gemini'], ['kilo', 'Kilo Gateway'], ['groq', 'Groq'], ['openrouter', 'OpenRouter'], ['openai', 'OpenAI'], ['claude', 'Claude']],
     speaker_identification: [
       ['elevenlabs', 'ElevenLabs'],
       ['sherpa_onnx', 'Sherpa-ONNX · CAM++ INT8'],
       ['none', t.disabled],
     ],
     tts_model: [['eleven_v3', 'Eleven v3'], ['eleven_v4', 'Eleven v4']],
+    openai_stt_model: [['gpt-transcribe', 'GPT Transcribe'], ['gpt-4o-mini-transcribe', 'GPT-4o mini Transcribe']],
+    openai_tts_model: [['gpt-realtime-2.1-mini', 'GPT Realtime 2.1 mini'], ['gpt-4o-mini-tts', 'GPT-4o mini TTS']],
+    openai_voice: ['marin', 'cedar', 'alloy', 'ash', 'coral', 'echo', 'sage', 'shimmer', 'verse'].map(id => [id, id]),
     research_enabled: [['false', t.disabled], ['true', t.enabled]],
-    search_engines: [
-      ['ddgs,searxng', 'DDGS → SearXNG'], ['searxng,ddgs', 'SearXNG → DDGS'],
-      ['ddgs', 'DDGS'], ['searxng', 'SearXNG'],
-    ],
+    exa_model: settings.exa_models.map(([id, name]) => [id, name, legacyExaModels.has(id) ? t.legacySearchMode : undefined]),
     units: [
       ['metric', t.metric],
       ['imperial', t.imperial],
@@ -132,11 +145,22 @@ export function SettingsForm({
       if (value === undefined) return false
       if (key === 'kilo_api_key') return usesKilo
       if (key === 'groq_api_key') return usesGroq
+      if (key === 'anthropic_api_key') return usesClaude
+      if (key === 'claude_model' && !uses('llm', 'claude')) return false
+      if (key === 'claude_search_model' && !engineOrder.includes('claude')) return false
+      if (key === 'openai_api_key') return usesOpenAI
+      if (key === 'openai_model' && !uses('llm', 'openai')) return false
+      if (key === 'openai_stt_model' && !uses('stt', 'openai')) return false
+      if ((key === 'openai_tts_model' || key === 'openai_voice') && !uses('tts', 'openai')) return false
+      if (key === 'openai_search_model' && !engineOrder.includes('openai')) return false
+      if (key === 'exa_api_key') return usesExa
+      if (key === 'exa_model' && !usesExa) return false
       if (key === 'openrouter_api_key') return uses('router', 'openrouter')
       if (key === 'kilo_model' && !uses('llm', 'kilo')) return false
       if (key === 'gemini_model' && !uses('llm', 'gemini')) return false
       if (routerModelFields.includes(key as Field) && !Object.entries(routerModels).some(([name, model]) => model === key && uses('router', name))) return false
       if (key === 'tts_provider') return savedTtsProvider !== value
+      if (key === 'searxng_url' && !engineOrder.includes('searxng')) return false
       if (!uses('tts', 'elevenlabs') && (key === 'tts_model' || key === 'voice_id')) return false
       if (key === 'api_key') return needsElevenLabs && Boolean(value)
       return settings.values[key as Field] !== value
@@ -163,8 +187,12 @@ export function SettingsForm({
     const key = `${cap}_fallbacks` as const
     function model(name: string) {
       if (cap === 'router' || cap === 'llm') {
-        const field = cap === 'router' ? routerModels[name] : name === 'kilo' ? 'kilo_model' : 'gemini_model'
+        const field = cap === 'router' ? routerModels[name] : writerModels[name]
         return draft[field] ?? settings.values[field]
+      }
+      if (name === 'openai' && (cap === 'stt' || cap === 'tts')) {
+        const key = cap === 'stt' ? 'openai_stt_model' : 'openai_tts_model'
+        return draft[key] ?? settings.values[key]
       }
       if (cap === 'tts') return name === 'piper' ? settings.piper_model : draft.tts_model ?? settings.values.tts_model
       if (cap === 'speaker_identification') return name === 'elevenlabs' ? 'Scribe v2' : 'CAM++ INT8'
@@ -177,14 +205,16 @@ export function SettingsForm({
     const primaryName = primary[cap]
     if (primaryName === 'none') return
     const providers: FallbackProps['providers'] = cap === 'tts'
-      ? [['elevenlabs', 'ElevenLabs'], ['piper', 'Piper']] : options[cap] ?? []
+      ? [['elevenlabs', 'ElevenLabs'], ['piper', 'Piper'], ['openai', 'OpenAI']] : options[cap] ?? []
     const selected = reserves(cap)
     return <FallbackOrder t={t} title={title} primary={primaryName} selected={selected} busy={busy}
       providers={providers}
       model={model} costLabel={costLabel}
       location={locationTag} onChange={names => setDraft(current => ({ ...current, [key]: names.join(',') }))}
       settings={name => cap === 'router' ? field(routerModels[name], { provider: name })
-        : cap === 'llm' ? field(name === 'gemini' ? 'gemini_model' : 'kilo_model', { provider: name })
+        : cap === 'llm' ? field(writerModels[name], { provider: name })
+        : cap === 'stt' && name === 'openai' ? field('openai_stt_model')
+        : cap === 'tts' && name === 'openai' ? <>{field('openai_tts_model')}{field('openai_voice')}</>
         : cap === 'tts' && name === 'elevenlabs' ? <>{field('tts_model')}{field('voice_id')}</> : null} />
   }
 
@@ -200,7 +230,8 @@ export function SettingsForm({
     const value = draft[key] ?? settings.values[key] ?? ''
     const locked = settings.locked.includes(key)
     const intentModel = routerModelFields.includes(key)
-    const writerModel = key === 'kilo_model' || key === 'gemini_model'
+    const writerModel = Object.values(writerModels).includes(key)
+    const searchModel = key === 'openai_search_model' || key === 'claude_search_model'
     const provider = display.provider ?? (intentModel ? router : writer)
     const label = display.label ?? t[key]
     const hideLabel = !display.label && (intentModel || writerModel || key === 'tts_model')
@@ -233,7 +264,7 @@ export function SettingsForm({
               icon: providerSelect && <ProviderIcon brand={value} />,
               tag: providerSelect ? locationTag(value) : undefined,
             }))} onChange={onChange} />
-        ) : intentModel || writerModel ? (
+        ) : intentModel || writerModel || searchModel ? (
           <ModelPicker id={id} provider={provider} capability={intentModel ? 'intent' : 'writer'}
             language={settings.values.ui_language} value={value} disabled={disabled} onChange={onChange} t={t}
             credentialsConfigured={provider === 'groq' && settings.groq_key_configured}
@@ -251,6 +282,14 @@ export function SettingsForm({
         {locked && <small id={id + '-lock'}><LockKeyhole size={12} /> {t.locked}</small>}
       </div>
     )
+  }
+
+  function searchSettings(name: string) {
+    if (name === 'claude') return field('claude_search_model', { provider: 'claude' })
+    if (name === 'openai') return field('openai_search_model', { provider: 'openai' })
+    if (name === 'exa') return field('exa_model')
+    if (name === 'searxng') return field('searxng_url')
+    return null
   }
 
   function credential(key: 'api_key' | ProviderKey, configured: boolean, required = true) {
@@ -302,7 +341,7 @@ export function SettingsForm({
       {area === 'prefs' && <p role="status">{dirty ? t.preferencesUnsaved : ''}</p>}
       {notice && <p role="alert">{notice}</p>}
       <div className="actions">
-        {area !== 'websearch' && dirty && (
+        {dirty && (
           <Button type="button" variant="outline" disabled={busy} onClick={() => { setDraft({}); setNotice('') }}>
             {t.discardChanges}
           </Button>
@@ -319,17 +358,6 @@ export function SettingsForm({
     {controls}
   </form>
 
-  if (area === 'websearch') return (
-    <Card><CardContent>
-      <form onSubmit={save} className="fields">
-        {field('research_enabled')}
-        {field('search_engines')}
-        {field('searxng_url')}
-        {controls}
-      </form>
-    </CardContent></Card>
-  )
-
   const credentialNotes: string[] = []
   function keyNote(key: 'api_key' | ProviderKey, note: string) {
     if (!settings.locked.includes(key)) credentialNotes.push(t[key] + ' · ' + note)
@@ -337,6 +365,9 @@ export function SettingsForm({
   if (needsElevenLabs && settings.key_configured) keyNote('api_key', t.replace)
   if (usesKilo) keyNote('kilo_api_key', needsKiloKey ? t.kiloPaidKeyHint : t.kiloKeyHint)
   if (usesGroq) keyNote('groq_api_key', settings.groq_key_configured ? t.replace : t.apiKeyRequired)
+  if (usesClaude) keyNote('anthropic_api_key', settings.anthropic_key_configured ? t.replace : t.apiKeyRequired)
+  if (usesOpenAI) keyNote('openai_api_key', settings.openai_key_configured ? t.replace : t.apiKeyRequired)
+  if (usesExa) keyNote('exa_api_key', settings.exa_key_configured ? t.replace : t.apiKeyRequired)
   if (uses('router', 'openrouter')) keyNote('openrouter_api_key', settings.openrouter_key_configured ? t.replace : t.apiKeyRequired)
 
   return (
@@ -347,21 +378,24 @@ export function SettingsForm({
             <h2 id="services-audio">{t.serviceGroups.audio}</h2>
             <ServiceCard cascade={fallback('stt', t.voiceInput)} title={t.voiceInput} helpLabel={t.labels.info} notes={providerNotes('stt', { groq: t.groqSpeechHint, uncloseai: t.parakeetHint })} description={t.voiceInputHint} icon={<Mic size={18} />}>
               {field('stt')}
+              {primary.stt === 'openai' && field('openai_stt_model')}
             </ServiceCard>
             <ServiceCard cascade={fallback('tts', t.voiceOutput)} title={t.voiceOutput} helpLabel={t.labels.info} notes={providerNotes('tts', { piper: t.piperVoiceHint })} description={t.voiceOutputHint} icon={<Volume2 size={18} />}>
               <div className="setting-field">
                 <label className="sr-only" htmlFor="setting-voice-selection">{t.tts_model}</label>
                 <SelectField id="setting-voice-selection" label={t.tts_model} value={voiceSelection}
-                  disabled={busy || (ttsProviderLocked && usesPiper)} onChange={selectVoice}
+                  disabled={busy || (ttsProviderLocked && !usesElevenVoice)} onChange={selectVoice}
                   options={[
                     {value: 'eleven_v3', label: 'Eleven v3', detail: t.elevenV3Languages, icon: <ProviderIcon brand="elevenlabs" />, tag: locationTag('elevenlabs')},
                     {value: 'eleven_v4', label: 'Eleven v4', detail: t.elevenV4Languages, icon: <ProviderIcon brand="elevenlabs" />, tag: locationTag('elevenlabs')},
-                    {value: 'piper', label: 'Piper', icon: <AudioLines size={16} aria-hidden="true" />, tag: locationTag('piper'), disabled: ttsProviderLocked && !usesPiper},
+                    {value: 'openai', label: 'OpenAI', icon: <ProviderIcon brand="openai" />, tag: locationTag('openai'), disabled: ttsProviderLocked && ttsProvider !== 'openai'},
+                    {value: 'piper', label: 'Piper', icon: <AudioLines size={16} aria-hidden="true" />, tag: locationTag('piper'), disabled: ttsProviderLocked && ttsProvider !== 'piper'},
                   ]} />
                 <ProjectLink service="tts" provider={ttsProvider} t={t} />
                 {ttsProviderLocked && <small><LockKeyhole size={12} /> {t.locked}</small>}
               </div>
-              {!usesPiper && field('voice_id')}
+              {usesElevenVoice && field('voice_id')}
+              {ttsProvider === 'openai' && <>{field('openai_tts_model')}{field('openai_voice')}</>}
               {field('windows_output_device')}
             </ServiceCard>
           </section>
@@ -377,7 +411,31 @@ export function SettingsForm({
               {providerModelRow('router', routerModel)}
             </ServiceCard>
             <ServiceCard cascade={fallback('llm', t.replyService)} title={t.replyService} helpLabel={t.labels.info} notes={providerNotes('llm', { kilo: t.kiloFreeLimit })} description={t.replyServiceHint} icon={<MessagesSquare size={18} />}>
-              {providerModelRow('llm', kiloSelected ? 'kilo_model' : 'gemini_model')}
+              {providerModelRow('llm', writerModels[writer])}
+            </ServiceCard>
+          </section>
+          <section className="service-section" aria-labelledby="services-tools">
+            <h2 id="services-tools">{t.serviceGroups.tools}</h2>
+            <ServiceCard title={t.websearch} icon={<Globe size={18} />} helpLabel={t.labels.info} description={t.websearchHint} notes={[]}
+              cascade={<FallbackOrder t={t} title={t.websearch} providers={searchEngines} primary={primaryEngine} selected={backupEngines}
+                busy={busy} onChange={names => setEngineOrder(primaryEngine, names)}
+                model={name => {
+                  if (name === 'exa') return exaModel
+                  if (name === 'claude' || name === 'openai') {
+                    const key = `${name}_search_model` as const
+                    return draft[key] ?? settings.values[key]
+                  }
+                }}
+                settings={searchSettings} />}>
+              {field('research_enabled')}
+              <div className="setting-field">
+                <label htmlFor="setting-search_engines">{t.search_engines}</label>
+                <SelectField id="setting-search_engines" label={t.search_engines} value={primaryEngine} disabled={busy}
+                  options={searchEngines.map(([value, label]) => ({ value, label, icon: <ProviderIcon brand={value} /> }))}
+                  onChange={next => setEngineOrder(next, backupsAfterPrimaryChange(primaryEngine, backupEngines, next))} />
+                <ProjectLink service="research" provider={primaryEngine} t={t} />
+              </div>
+              {searchSettings(primaryEngine)}
             </ServiceCard>
           </section>
         </div>
@@ -397,6 +455,9 @@ export function SettingsForm({
             {needsElevenLabs && credential('api_key', settings.key_configured)}
             {usesKilo && credential('kilo_api_key', settings.kilo_key_configured, needsKiloKey)}
             {usesGroq && credential('groq_api_key', settings.groq_key_configured)}
+            {usesClaude && credential('anthropic_api_key', settings.anthropic_key_configured)}
+            {usesOpenAI && credential('openai_api_key', settings.openai_key_configured)}
+            {usesExa && credential('exa_api_key', settings.exa_key_configured)}
             {uses('router', 'openrouter') && credential('openrouter_api_key', settings.openrouter_key_configured)}
           </ServiceCard>
         </aside>
@@ -446,7 +507,7 @@ export function SettingsHistory({ settings, t, zone, collapsible }: { settings: 
             llm_fallbacks: t.replyService + ' · ' + t.fallbackOrder,
             router_fallbacks: t.intentService + ' · ' + t.fallbackOrder,
             active_id: t.activePersonality, profiles: t.personalityProfiles,
-            model: t.tts_model, enabled: t.research_enabled, engines: t.search_engines,
+            model: t.tts_model, enabled: t.research_enabled, engines: t.websearch + ' · ' + t.fallbackOrder,
           }
           const value = t[field as keyof Labels]
           return names[field] ?? (typeof value === 'string' ? value : field)

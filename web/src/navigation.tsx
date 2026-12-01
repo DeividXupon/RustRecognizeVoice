@@ -3,7 +3,6 @@ import {
   Activity,
   AudioLines,
   CalendarDays,
-  Globe,
   Users,
   Check,
   Cloud,
@@ -32,14 +31,15 @@ const entries = [
   { id: 'agenda', label: 'agenda', icon: CalendarDays },
   { id: 'people', label: 'people', icon: Users },
   { id: 'services', label: 'services', icon: Speech },
-  { id: 'websearch', label: 'websearch', icon: Globe },
   { id: 'personality', label: 'personality', icon: Drama },
   { id: 'google', label: 'google', icon: Cloud },
   { id: 'prefs', label: 'prefs', icon: SlidersHorizontal },
 ] as const
 export type Page = (typeof entries)[number]['id']
 export function currentPage(hash: string): Page {
-  return entries.find((e) => e.id === hash.slice(1).split('/')[0])?.id ?? 'activity'
+  const id = hash.slice(1).split('/')[0]
+  if (id === 'websearch') return 'services'
+  return entries.find((e) => e.id === id)?.id ?? 'activity'
 }
 type NavProps = { page: Page; t: Labels; online: boolean; onToggle: () => void }
 

@@ -16,10 +16,11 @@ class DashboardJourney(TerminalJourney):
 
     def test_configure_during_reply(self) -> None:
         """Given a fresh installation with synthetic audio, an active spoken reply and a separate Cloud SDK profile,
-        When a browser selects Parakeet and Sherpa-ONNX during playback and configures Groq and OpenRouter for intent,
+        When a browser selects Parakeet and Sherpa-ONNX during playback and configures cloud intent providers,
         Then settings apply after the reply, the active speech provider is visible, key values remain private,
         bundled provider marks are served as SVG, and Activity can hide generic startup logs.
         New personalities stay inactive until selected. The selected profile applies after playback.
+        The research engine order, Exa mode and SearXNG address persist, and only provider key status reaches the browser.
         Google is configured only after dashboard login. The saved Piper selection applies on restart.
 
         Source: docs/engineering/frontend-worker.md#local-web-dashboard
@@ -78,11 +79,17 @@ class DashboardJourney(TerminalJourney):
                     client.close()
 
             self.assertIn(b"app.js", request("/")[1])
-            status, raw = request(
-                "/provider-icons/groq.svg", content_type="image/svg+xml"
-            )
-            self.assertEqual(status, 200, raw)
-            self.assertIn(b"<title>Groq</title>", raw)
+            for asset, brand in (
+                ("groq", "Groq"),
+                ("exa-color", "Exa"),
+                ("searxng-color", "SearXNG"),
+            ):
+                with self.subTest(asset=asset):
+                    status, raw = request(
+                        f"/provider-icons/{asset}.svg", content_type="image/svg+xml"
+                    )
+                    self.assertEqual(status, 200, raw)
+                    self.assertIn(f"<title>{brand}</title>".encode(), raw)
             status, raw = request("/api/sessions")
             self.assertEqual(status, 200, raw)
             self.assertEqual(json.loads(raw)["items"], [])
@@ -93,6 +100,7 @@ class DashboardJourney(TerminalJourney):
             self.assertFalse(data["key_configured"])
             self.assertFalse(data["google_configured"])
             self.assertFalse(data["groq_key_configured"])
+            self.assertFalse(data["exa_key_configured"])
             self.assertFalse(data["openrouter_key_configured"])
             status, raw = request("/api/intent-models?provider=groq")
             self.assertEqual(status, 200, raw)
@@ -160,6 +168,11 @@ class DashboardJourney(TerminalJourney):
             self.assertEqual(flow_status, 200)
             self.assertIn(b"data-flow-node", flow_script)
             self.assertIn(b"200 requests per hour per IP", app_script)
+            self.assertEqual(data["values"]["research_enabled"], "false")
+            self.assertEqual(data["values"]["search_engines"], "ddgs,searxng")
+            self.assertEqual(data["values"]["exa_model"], "lite")
+            self.assertIn(["deep", "Deep"], data["exa_models"])
+            self.assertEqual(request("/api/settings", {"exa_model": "unknown"})[0], 400)
             self.assertEqual(data["values"]["searxng_url"], "")
             self.assertEqual(data["values"]["conversation_initial_minutes"], "15")
             self.assertEqual(data["values"]["conversation_extension_minutes"], "15")
@@ -232,6 +245,11 @@ class DashboardJourney(TerminalJourney):
                 {
                     "stt": "uncloseai",
                     "speaker_identification": "sherpa_onnx",
+                    "research_enabled": "true",
+                    "search_engines": "searxng,exa,ddgs",
+                    "exa_model": "deep",
+                    "exa_api_key": "fixture-exa-credential",
+                    "searxng_url": "https://search.example.org",
                     "api_key": "fictional-key-for-test",
                     "llm": "kilo",
                     "router": "kilo",
@@ -249,6 +267,7 @@ class DashboardJourney(TerminalJourney):
             self.assertNotIn(b"fictional-key", raw)
             self.assertTrue(json.loads(raw)["key_configured"])
             self.assertNotIn(b"fictional-kilo-key", raw)
+            self.assertNotIn(b"fixture-exa-credential", raw)
             configured = json.loads(raw)
             self.assertTrue(configured["kilo_key_configured"])
             self.assertEqual(configured["values"]["stt"], "uncloseai")
@@ -256,6 +275,16 @@ class DashboardJourney(TerminalJourney):
                 configured["values"]["speaker_identification"], "sherpa_onnx"
             )
             self.assertEqual(configured["values"]["llm"], "kilo")
+            self.assertEqual(configured["values"]["research_enabled"], "true")
+            self.assertEqual(configured["values"]["search_engines"], "searxng,exa,ddgs")
+            self.assertEqual(configured["values"]["exa_model"], "deep")
+            self.assertTrue(configured["exa_key_configured"])
+            exa_key = self.root / "data/dashboard/exa/api-key"
+            self.assertEqual(exa_key.stat().st_mode & 0o777, 0o600)
+            self.assertEqual(exa_key.read_text().strip(), "fixture-exa-credential")
+            self.assertEqual(
+                configured["values"]["searxng_url"], "https://search.example.org"
+            )
             self.assertEqual(configured["values"]["router"], "kilo")
             self.assertEqual(configured["values"]["kilo_router_model"], "vendor/intent")
             self.assertEqual(configured["values"]["kilo_model"], "vendor/replies:free")
@@ -271,10 +300,20 @@ class DashboardJourney(TerminalJourney):
             )
             self.assertEqual(request("/api/settings", {"llm": "groq"})[0], 400)
             self.assertEqual(request("/api/settings", {"llm": "openrouter"})[0], 400)
-            for provider in ("groq", "openrouter"):
+            self.assertEqual(request("/api/settings", {"exa_api_key": ""})[0], 200)
+            self.assertFalse(exa_key.exists())
+            self.assertFalse(
+                json.loads(request("/api/settings")[1])["exa_key_configured"]
+            )
+            for provider in ("groq", "openrouter", "openai", "claude"):
+                credential = "anthropic" if provider == "claude" else provider
                 model_field = f"{provider}_router_model"
-                key_field = f"{provider}_api_key"
-                model = "fixture/intent:free"
+                key_field = f"{credential}_api_key"
+                model = (
+                    "fixture-intent"
+                    if provider in ("claude", "openai")
+                    else "fixture/intent:free"
+                )
                 key = f"fixture-{provider}-credential"
                 status, raw = request(
                     "/api/settings",
@@ -284,11 +323,11 @@ class DashboardJourney(TerminalJourney):
                 raw = request("/api/settings")[1]
                 self.assertNotIn(key.encode(), raw)
                 configured = json.loads(raw)
-                self.assertTrue(configured[f"{provider}_key_configured"])
+                self.assertTrue(configured[f"{credential}_key_configured"])
                 self.assertEqual(configured["values"]["router"], provider)
                 self.assertEqual(configured["values"][model_field], model)
                 self.assertEqual(configured["values"]["llm"], "kilo")
-                key_file = self.root / "data/dashboard" / provider / "api-key"
+                key_file = self.root / "data/dashboard" / credential / "api-key"
                 self.assertEqual(key_file.read_text().strip(), key)
                 self.assertEqual(key_file.stat().st_mode & 0o777, 0o600)
                 status, raw = request("/api/settings", {key_field: "invalid key"})
@@ -298,7 +337,7 @@ class DashboardJourney(TerminalJourney):
                 self.assertFalse(key_file.exists())
                 self.assertFalse(
                     json.loads(request("/api/settings")[1])[
-                        f"{provider}_key_configured"
+                        f"{credential}_key_configured"
                     ]
                 )
             term.until(

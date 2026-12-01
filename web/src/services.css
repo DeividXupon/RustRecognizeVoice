@@ -396,7 +396,7 @@
   padding-inline-start: .45rem;
   border-inline-start: 1px solid var(--input);
 }
-.cascade-logos > span { display: grid; place-items: center; }
+.cascade-logos > span { display: grid; place-items: center; font-size: .75rem; font-weight: 600; }
 .cascade-arrow, .cascade-header small, .cascade-title-help svg { color: var(--muted-foreground); }
 .cascade-header, .cascade-edit-row, .cascade-name, .fallback-actions { display: flex; align-items: center; }
 .cascade-step { display: grid; align-content: start; min-width: 0; gap: .4rem; }
