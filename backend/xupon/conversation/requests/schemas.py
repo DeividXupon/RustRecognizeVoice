@@ -1,5 +1,6 @@
 """Bound and validate structured output shared by the request model providers."""
 
+from collections.abc import Sequence
 from typing import Literal, cast
 
 from jsonschema import Draft202012Validator
@@ -16,6 +17,7 @@ from xupon.conversation.requests.contracts import (
     object_value,
     strings,
 )
+from xupon.conversation.routing.contracts import ToolSpec
 
 
 def _text(length: int = 1200, *, empty: bool = False) -> JsonObject:
@@ -47,8 +49,6 @@ _BOOL: JsonObject = {"type": "boolean"}
 _JSON: JsonObject = {"type": "object", "maxProperties": 24}
 _STRINGS = _array(_text())
 _LEVEL = _enum("low", "medium", "high")
-_DECISION = _enum("execute_tool", "respond", "clarify", "confirm")
-_STEP = {"decision": _DECISION, "action": _JSON}
 _INDEXES = _array({"type": "integer", "minimum": 0})
 
 CONTEXT_SCHEMA = _object(
@@ -101,19 +101,6 @@ INTENT_SCHEMA = _object(
     },
     "topic_note",
 )
-POLICY_SCHEMA = _object(
-    {
-        **_STEP,
-        "ambiguity": _object(
-            {"blocking": _BOOL, "missing_required_information": _STRINGS}
-        ),
-        "assumptions": _STRINGS,
-        "risk": _object({"action_risk": _LEVEL, "wrong_assumption_cost": _LEVEL}),
-        "reason": _text(),
-        "remaining_actions": _array(_object(_STEP), 15),
-    },
-    "remaining_actions",
-)
 EVALUATION_SCHEMA = _object(
     {
         "goal_satisfied": _BOOL,
@@ -128,16 +115,46 @@ EVALUATION_SCHEMA = _object(
     "candidate_supported",
 )
 
-_ACTIONS = {
-    "execute_tool": _object(
-        {"tool": _text(100), "arguments": _JSON, "source_quote": _text(8000)}
-    ),
-    "confirm": _object(
-        {"tool": _text(100), "arguments": _JSON, "source_quote": _text(8000)}
-    ),
+
+def _tool_action(tool: JsonObject, arguments: JsonObject) -> JsonObject:
+    """Describe a tool proposal and its quote from the current request."""
+    return _object({"tool": tool, "arguments": arguments, "source_quote": _text(8000)})
+
+
+_TOOL_ACTION = _tool_action(_text(100), _JSON)
+_ACTIONS: dict[Decision, JsonObject] = {
+    "execute_tool": _TOOL_ACTION,
+    "confirm": _TOOL_ACTION,
     "respond": _object({"focus": _text(empty=True)}),
     "clarify": _object({"question": _text()}),
 }
+
+
+def policy_schema(tools: Sequence[ToolSpec]) -> JsonObject:
+    """Expose required fields for each step and reuse enabled tool input schemas."""
+    step: dict[str, JsonObject] = {
+        "decision": _enum(*_ACTIONS) if tools else _enum("respond", "clarify"),
+        "action": {
+            "anyOf": [
+                _ACTIONS["respond"],
+                _ACTIONS["clarify"],
+                *(_tool_action(_enum(tool.name), tool.input_schema) for tool in tools),
+            ]
+        },
+    }
+    return _object(
+        {
+            **step,
+            "ambiguity": _object(
+                {"blocking": _BOOL, "missing_required_information": _STRINGS}
+            ),
+            "assumptions": _STRINGS,
+            "risk": _object({"action_risk": _LEVEL, "wrong_assumption_cost": _LEVEL}),
+            "reason": _text(),
+            "remaining_actions": _array(_object(step), 15),
+        },
+        "remaining_actions",
+    )
 
 
 def checked(value: object, schema: JsonObject) -> JsonObject:
@@ -147,9 +164,9 @@ def checked(value: object, schema: JsonObject) -> JsonObject:
     return object_value(value)
 
 
-def parse_policy(value: JsonObject) -> Policy:
+def parse_policy(value: JsonObject, schema: JsonObject) -> Policy:
     """Validate the decision-specific action contracts and the ordered suffix."""
-    root = checked(value, POLICY_SCHEMA)
+    root = checked(value, schema)
     steps = [root, *cast(list[JsonObject], root.get("remaining_actions", []))]
     actions = []
     for step in steps:

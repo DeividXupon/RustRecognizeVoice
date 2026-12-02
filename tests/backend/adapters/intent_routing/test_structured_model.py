@@ -6,7 +6,9 @@ import unittest
 from unittest.mock import Mock, patch
 
 import httpx
+from jsonschema import Draft202012Validator
 
+from tests.support.request_steps import policy
 from xupon.adapters.intent_routing.claude.router import ClaudeIntentRouter
 from xupon.adapters.intent_routing.gemini.client import VertexClient
 from xupon.adapters.intent_routing.gemini.router import GeminiIntentRouter
@@ -14,7 +16,14 @@ from xupon.adapters.intent_routing.groq.router import GroqIntentRouter
 from xupon.adapters.intent_routing.kilo.router import KiloIntentRouter
 from xupon.adapters.intent_routing.openai.router import OpenAIIntentRouter
 from xupon.adapters.intent_routing.openrouter.router import OpenRouterIntentRouter
+from xupon.conversation.requests.contracts import (
+    Input,
+    RequestContext,
+    StructuredIntent,
+)
+from xupon.conversation.requests.semantics import Semantics
 from xupon.conversation.routing.cascade import RouterCascade
+from xupon.conversation.routing.catalogue import tools_for
 from xupon.conversation.routing.contracts import RoutingError
 
 OPERATION = "understand_intent"
@@ -39,6 +48,64 @@ class FixtureAuth:
 
 class StructuredModelTests(unittest.IsolatedAsyncioTestCase):
     """Evaluate transport encoding, local schema enforcement and cancellation."""
+
+    async def test_policy_schema_requires_action_fields_on_the_wire(self):
+        """Given a forecast tool and a policy with a direct reply after the lookup,
+        When the policy stage sends its response schema through Kilo,
+        Then it accepts the typed plan and rejects empty reply actions and tool arguments.
+
+        Source: docs/engineering/intent-routing.md#follow-a-request
+        """
+        text = "What is the weather in Lisbon?"
+        action = {
+            "tool": "consultar_clima",
+            "arguments": {"local": "Lisbon", "dias_a_frente": 0},
+            "source_quote": text,
+        }
+        reply = {"decision": "respond", "action": {"focus": "Report the forecast."}}
+        plan = policy("execute_tool", action, remaining=[reply])
+
+        def respond(request):
+            """Check the policy stage schema actually transmitted to the gateway."""
+            body = json.loads(request.content)
+            schema = body["response_format"]["json_schema"]["schema"]
+            validator = Draft202012Validator(schema)
+            self.assertTrue(validator.is_valid(plan))
+            self.assertTrue(validator.is_valid(policy("respond", reply["action"])))
+            for invalid in (
+                policy("respond", {}),
+                policy("execute_tool", {**action, "arguments": {}}),
+                {**plan, "remaining_actions": [{**reply, "action": {}}]},
+            ):
+                self.assertFalse(validator.is_valid(invalid), invalid)
+            return httpx.Response(
+                200,
+                json={
+                    "choices": [
+                        {
+                            "finish_reason": "stop",
+                            "message": {"content": json.dumps(plan)},
+                        }
+                    ]
+                },
+            )
+
+        router = KiloIntentRouter("fixture-model", "en", httpx.MockTransport(respond))
+        self.addAsyncCleanup(router.aclose)
+        semantics = Semantics(router)
+        item = Input(text, text)
+        request = RequestContext("forecast", [item], max_replans=0)
+        request.resolutions.append(await semantics.resolve(item, (), "", None))
+        request.intents.append(
+            StructuredIntent(text, text, "information_retrieval", (), {}, (), (), ())
+        )
+        with patch(
+            "xupon.adapters.intent_routing.kilo.router.api_key", return_value=""
+        ):
+            result = await semantics.decide(request, tools_for("tools.weather"), {})
+        self.assertEqual(
+            [step.decision for step in result.steps], ["execute_tool", "respond"]
+        )
 
     def mock_response(self, payload, valid):
         """Assert that the operation sends only its assigned payload and result schema."""
