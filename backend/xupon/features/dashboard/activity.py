@@ -10,6 +10,7 @@ from collections.abc import Mapping
 from typing import cast
 
 from xupon.storage.database import Database
+from xupon.storage.request_activity import request_details
 
 TIMELINE = """
 SELECT started_at AS at,'run' AS kind,id, id AS run_id,NULL AS turn_id,
@@ -214,6 +215,7 @@ def turn_details(database: Database, ident: str) -> dict[str, object] | None:
                 (ident,),
             )
         ]
+        request = request_details(conn, ident)
         sources = [
             dict(row)
             for row in conn.execute(
@@ -231,4 +233,5 @@ def turn_details(database: Database, ident: str) -> dict[str, object] | None:
         "wake": wakes,
         "sources": sources,
         "routing_trace": routing_trace,
+        "request": request,
     }

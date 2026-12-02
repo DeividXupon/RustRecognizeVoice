@@ -86,6 +86,19 @@ The adapter now saves the model's temporal buffers immediately after the startup
 
 All three runs passed the turn behavior, including one calendar write, completed playback and one total dispatch after retry. They used software-paced audio on the physical board. The kernel booted with `cgroup_disable=memory`, leaving the 384 MiB budget unmeasured. Rerun `voice.turn` under `pi3bplus-384` after the memory controller is available. These working-tree runs establish the outcome for the short replay only.
 
+## Evaluate request behavior
+
+Run the same English and Brazilian Portuguese dialogue fixtures through classified routing and the request orchestrator. Both variants use a disposable SQLite installation and simulated public lookup, weather and device operations. The reference transcript stays the same across variants. The corpus covers pronoun resolution, missing information, an instruction to stop searching, confirmation and a lookup whose first result is empty. [Evaluation driver](../../scripts/evaluate-requests.py) · [Dialogue fixtures](../../tests/fixtures/request-dialogues.json)
+
+```sh
+.venv/bin/python scripts/evaluate-requests.py
+.venv/bin/python scripts/evaluate-requests.py --language pt --max-replans 0
+```
+
+Run with `--live` to evaluate the configured intent and reply models on the same synthetic questions. The tool results still come from fixtures. Each output line contains paired per-turn observations for one language. Include both the report and model settings when making a quality or latency comparison.
+
+Task success checks the expected reply evidence, interaction type and tool calls. Goal accuracy checks the structured goal category and expected terms when the architecture produces that data. Clarification metrics count extra and missing clarification or confirmation. The tool metric checks the expected number of distinct calls and required subject. Policy violations count dispatches forbidden for that turn. Replanning success counts scenarios recovered with an alternate strategy. Total latency spans accepted text through the last response fragment and excludes speech recognition and synthesis. Token totals contain only provider-reported numeric counts. The offline run exercises workflow behavior and leaves model token counts unset.
+
 ## Comparing revisions
 
 Use one harness checkout, one virtual environment and the same model files for both application revisions. Prepare a clean baseline and candidate checkout, for example with `git worktree add --detach ../xupon-base <base-commit>` and a second worktree at `../xupon-candidate`. Keep the three checkouts fixed during collection. Choose the case affected by the change and give each series its own output directory.

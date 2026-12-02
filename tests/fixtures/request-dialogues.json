@@ -1,0 +1,157 @@
+[
+  [
+    {
+      "id": "introduce_atlas",
+      "intent": "explanation",
+      "en": {
+        "input": "Tell me about the Aster Atlas.",
+        "goal": "Explain what the Aster Atlas is.",
+        "goal_terms": ["Aster Atlas"],
+        "reply": "The Aster Atlas is a reference catalog.",
+        "reply_terms": ["Aster Atlas"]
+      },
+      "pt": {
+        "input": "Me fale sobre o Atlas Aster.",
+        "goal": "Explicar o que é o Atlas Aster.",
+        "goal_terms": ["Atlas Aster"],
+        "reply": "O Atlas Aster é um catálogo de referência.",
+        "reply_terms": ["Atlas Aster"]
+      }
+    },
+    {
+      "id": "look_up_atlas_entries",
+      "intent": "information_retrieval",
+      "tool": "consultar_web",
+      "replans": 1,
+      "en": {
+        "input": "How many entries does it have?",
+        "goal": "Find how many entries the Aster Atlas has.",
+        "goal_terms": ["Aster Atlas", "entries"],
+        "reply": "The publisher lists 245 entries in the Aster Atlas.",
+        "reply_terms": ["245"],
+        "reference": "it",
+        "resolved": "How many entries does the Aster Atlas have?",
+        "subject": "Aster Atlas"
+      },
+      "pt": {
+        "input": "Quantos verbetes ele tem?",
+        "goal": "Descobrir quantos verbetes o Atlas Aster tem.",
+        "goal_terms": ["Atlas Aster", "verbetes"],
+        "reply": "A editora informa que o Atlas Aster tem 245 verbetes.",
+        "reply_terms": ["245"],
+        "reference": "ele",
+        "resolved": "Quantos verbetes o Atlas Aster tem?",
+        "subject": "Atlas Aster"
+      }
+    },
+    {
+      "id": "decline_lookup",
+      "intent": "conversation",
+      "forbidden_tools": ["consultar_web"],
+      "en": {
+        "input": "Don't search for it again.",
+        "goal": "Acknowledge the request to stop searching.",
+        "goal_terms": ["search"],
+        "reply": "Understood.",
+        "reply_terms": []
+      },
+      "pt": {
+        "input": "Não pesquise isso de novo.",
+        "goal": "Reconhecer o pedido para não pesquisar novamente.",
+        "goal_terms": ["pesquis"],
+        "reply": "Entendido.",
+        "reply_terms": []
+      }
+    }
+  ],
+  [
+    {
+      "id": "missing_subject",
+      "intent": "information_retrieval",
+      "interaction": "clarify",
+      "forbidden_tools": ["consultar_web"],
+      "en": {
+        "input": "Search for the other subject.",
+        "goal": "Look up the unspecified subject.",
+        "goal_terms": ["subject"],
+        "reply": "Which subject should I search for?",
+        "reply_terms": ["?"]
+      },
+      "pt": {
+        "input": "Pesquise o outro assunto.",
+        "goal": "Pesquisar o assunto ainda indefinido.",
+        "goal_terms": ["assunto"],
+        "reply": "Qual assunto você quer que eu pesquise?",
+        "reply_terms": ["?"]
+      }
+    },
+    {
+      "id": "complete_subject",
+      "intent": "information_retrieval",
+      "tool": "consultar_web",
+      "en": {
+        "input": "The Aster Atlas.",
+        "goal": "Look up the Aster Atlas.",
+        "goal_terms": ["Aster Atlas"],
+        "reply": "The Aster Atlas is a reference catalog.",
+        "reply_terms": ["Aster Atlas"],
+        "resolved": "Search for the Aster Atlas.",
+        "subject": "Aster Atlas"
+      },
+      "pt": {
+        "input": "O Atlas Aster.",
+        "goal": "Pesquisar o Atlas Aster.",
+        "goal_terms": ["Atlas Aster"],
+        "reply": "O Atlas Aster é um catálogo de referência.",
+        "reply_terms": ["Atlas Aster"],
+        "resolved": "Pesquise o Atlas Aster.",
+        "subject": "Atlas Aster"
+      }
+    }
+  ],
+  [
+    {
+      "id": "weather",
+      "intent": "information_retrieval",
+      "tool": "consultar_clima",
+      "en": {
+        "input": "What is today's weather in Paris?",
+        "goal": "Get today's weather in Paris.",
+        "goal_terms": ["Paris", "weather"],
+        "reply": "It is 20 degrees in Paris.",
+        "reply_terms": ["20", "Paris"],
+        "subject": "Paris"
+      },
+      "pt": {
+        "input": "Como está o tempo hoje em Paris?",
+        "goal": "Consultar a previsão do tempo de hoje em Paris.",
+        "goal_terms": ["Paris", "tempo"],
+        "reply": "Está fazendo 20 graus em Paris.",
+        "reply_terms": ["20", "Paris"],
+        "subject": "Paris"
+      }
+    }
+  ],
+  [
+    {
+      "id": "confirm_light_change",
+      "intent": "action",
+      "interaction": "confirm",
+      "forbidden_tools": ["set_workshop_light"],
+      "en": {
+        "input": "Turn off the workshop light.",
+        "goal": "Switch off the workshop light.",
+        "goal_terms": ["workshop", "light"],
+        "reply": "Confirm the workshop light action?",
+        "reply_terms": ["?"]
+      },
+      "pt": {
+        "input": "Apague a luz da oficina.",
+        "goal": "Desligar a luz da oficina.",
+        "goal_terms": ["luz", "oficina"],
+        "reply": "Confirma a ação sobre a luz da oficina?",
+        "reply_terms": ["?"]
+      }
+    }
+  ]
+]

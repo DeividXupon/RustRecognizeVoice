@@ -3,7 +3,7 @@
 import asyncio
 import json
 import re
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 
 import httpx
 
@@ -36,6 +36,11 @@ from xupon.conversation.routing.recovery import (
     read_recovery,
     recovery_request,
 )
+from xupon.conversation.routing.structured_model import (
+    ModelUsage,
+    structured_input,
+    structured_result,
+)
 from xupon.conversation.tools import ToolCall
 from xupon.storage.configuration import DEFAULT_KILO_ROUTER_MODEL
 from xupon.storage.provider_details import (
@@ -62,18 +67,13 @@ class KiloIntentRouter:
             timeout=httpx.Timeout(20, connect=5), transport=transport
         )
 
-    def _request(
-        self, instruction: str, text: str, context: RouteContext
-    ) -> dict[str, object]:
-        """Build a single request containing only routing evidence and instructions."""
+    def _request(self, instruction: str, evidence: str) -> dict[str, object]:
+        """Build a request with separate operation evidence and instructions."""
         return {
             "model": self.model,
             "messages": [
                 {"role": "system", "content": instruction},
-                {
-                    "role": "user",
-                    "content": evidence_json(text, self.language, context),
-                },
+                {"role": "user", "content": evidence},
             ],
             "max_tokens": 4096,
         }
@@ -83,6 +83,7 @@ class KiloIntentRouter:
         payload: dict[str, object],
         finish_reason: str,
         diagnostics: ProviderDetails,
+        usage: ModelUsage | None = None,
     ) -> tuple[dict[str, object], dict[str, int]]:
         """Require one complete candidate and record gateway failure evidence."""
         if self.client.is_closed:
@@ -121,6 +122,17 @@ class KiloIntentRouter:
             raise RouterUnavailable(
                 message(failure.response["reason"], spoken=True)
             ) from failure
+        counts = token_usage(data.get("usage"))
+        if usage is not None:
+            usage.last_usage = {
+                label: counts[field]
+                for field, label in (
+                    ("prompt_tokens", "promptTokenCount"),
+                    ("completion_tokens", "candidatesTokenCount"),
+                    ("total_tokens", "totalTokenCount"),
+                )
+                if field in counts
+            }
         choices = data.get("choices")
         validation: dict[str, object] = {"expected_candidate_count": 1}
         diagnostics["response"]["validation"] = validation
@@ -144,28 +156,52 @@ class KiloIntentRouter:
             or not isinstance(reply := choice.get("message"), dict)
         ):
             raise RoutingError("Incomplete Kilo routing candidate")
-        return reply, token_usage(data.get("usage"))
+        return reply, counts
 
     async def _structured(
         self,
         instruction: str,
         schema: dict[str, object],
         name: str,
-        text: str,
-        context: RouteContext,
+        evidence: str,
         diagnostics: ProviderDetails,
+        usage: ModelUsage | None = None,
     ) -> tuple[str, dict[str, int]]:
         """Return one complete JSON message with no native function call."""
-        payload = self._request(instruction, text, context)
+        payload = self._request(instruction, evidence)
         payload["response_format"] = {
             "type": "json_schema",
             "json_schema": {"name": name, "schema": schema},
         }
-        reply, usage = await self._complete(payload, "stop", diagnostics)
+        reply, counts = await self._complete(payload, "stop", diagnostics, usage)
         encoded = reply.get("content")
         if reply.get("tool_calls") or not isinstance(encoded, str):
             raise RoutingError("Expected a structured route decision")
-        return encoded, usage
+        return encoded, counts
+
+    async def complete_structured(
+        self,
+        operation: str,
+        system: str,
+        payload: Mapping[str, object],
+        schema: dict[str, object],
+    ) -> dict[str, object]:
+        """Run one structured request through the configured Kilo model."""
+        evidence = structured_input(operation, payload)
+        usage = ModelUsage()
+        with provider_attempt(
+            "kilo",
+            "routing",
+            self.model,
+            owner=usage,
+            operation=operation,
+            include_failed_usage=True,
+        ) as diagnostics:
+            encoded, counts = await self._structured(
+                system, schema, operation, evidence, diagnostics, usage
+            )
+            diagnostics["response"] = completion_diagnostic("stop", counts)
+            return structured_result(encoded, schema)
 
     async def classify(
         self, text: str, routes: Sequence[str], context: RouteContext = ()
@@ -176,7 +212,11 @@ class KiloIntentRouter:
         ) as diagnostics:
             instruction, schema = classification_request(routes)
             encoded, usage = await self._structured(
-                instruction, schema, "route_decision", text, context, diagnostics
+                instruction,
+                schema,
+                "route_decision",
+                evidence_json(text, self.language, context),
+                diagnostics,
             )
             steps = route_decision(encoded, schema, text, routes, context)
             diagnostics["response"] = completion_diagnostic(
@@ -195,7 +235,11 @@ class KiloIntentRouter:
         ) as diagnostics:
             instruction, schema = recovery_request(routes)
             encoded, usage = await self._structured(
-                instruction, schema, "transcript_recovery", text, context, diagnostics
+                instruction,
+                schema,
+                "transcript_recovery",
+                evidence_json(text, self.language, context),
+                diagnostics,
             )
             recovery = read_recovery(encoded, text, routes, context)
             diagnostics["response"] = completion_diagnostic(
@@ -217,7 +261,9 @@ class KiloIntentRouter:
             "kilo", "routing", self.model, operation="select"
         ) as diagnostics:
             instruction, specs = selection_request(tools, hints)
-            payload = self._request(instruction, step.text, context)
+            payload = self._request(
+                instruction, evidence_json(step, self.language, context)
+            )
             payload["tools"] = [
                 {
                     "type": "function",

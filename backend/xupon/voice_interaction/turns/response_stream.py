@@ -83,6 +83,11 @@ async def stream_response(runtime: ResponseRuntime, turn: Turn) -> None:
             context["turn_id"] = turn.memory_token
         if getattr(runtime.answers, "supports_people_context", False) is True:
             context["speaker"] = turn.speaker
+        if (
+            getattr(runtime.answers, "supports_request_context", False) is True
+            and turn.original_message is not None
+        ):
+            context["original_message"] = turn.original_message
         if decides_intent:
 
             def decided(intent: str) -> None:

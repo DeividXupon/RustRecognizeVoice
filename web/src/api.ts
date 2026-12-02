@@ -43,6 +43,7 @@ export type Field =
   | 'windows_output_device'
   | 'conversation_initial_minutes'
   | 'conversation_extension_minutes'
+  | 'max_replans'
 export type Settings = {
   values: Record<Field, string> & { tts_provider?: string } & Partial<Record<FallbackKey, string>>
   exa_models: [string, string][]
@@ -189,6 +190,18 @@ export type RoutingEvent = {
   routes: string[]
   tool: string | null
 }
+export type RequestEvent = {
+  id: number
+  occurred_at: number
+  iteration: number
+  stage: string
+  status: string
+  duration_ms: number | null
+  decision: string | null
+  tool: string | null
+  outcome: string | null
+  retry_count: number | null
+}
 export type TurnDetails = {
   turn: {
     id: string
@@ -202,6 +215,17 @@ export type TurnDetails = {
   providers: Provider[]
   tools: { id: string; tool: string; step: number | null; occurred_at: number; outcome: string; duration_ms: number; error_code: string | null }[]
   routing_trace?: RoutingEvent[]
+  request?: {
+    id: string
+    status: string
+    max_replans: number
+    replan_count: number
+    started_at: number
+    updated_at: number
+    finished_at: number | null
+    usage: Record<string, number>
+    events: RequestEvent[]
+  } | null
   logs: Log[]
   sources: Source[]
   wake: { detector: string; score: number | null; threshold: number | null; recognized: number | null }[]

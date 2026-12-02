@@ -150,11 +150,11 @@ def _listen_legacy(args: WorkerOptions, lifecycle: contextlib.ExitStack) -> None
         if event == "speaker":
             publish_speaker(event, **fields)
             return
+        original = fields.get("text", "")
         if event == "transcription" and fields.get("phase") == "done":
-            fields["text"] = clean_question(fields.get("text", ""))
-            publish_question(
-                fields, context, answers, speaker_states.get(fields["id"]), emit
-            )
+            fields["text"] = clean_question(original)
+            speaker = speaker_states.get(fields["id"])
+            publish_question(fields, original, context, answers, emit, speaker)
         else:
             emit(event, **fields)
 
@@ -345,15 +345,12 @@ def _listen_legacy(args: WorkerOptions, lifecycle: contextlib.ExitStack) -> None
                         turn_id += 1
                         activate_turn(turn_id)
                         emit("turn_started", id=turn_id, trigger="text")
+                        text = command["text"].strip()
                         publish_question(
-                            {
-                                "id": turn_id,
-                                "phase": "done",
-                                "text": command["text"].strip(),
-                            },
+                            {"id": turn_id, "phase": "done", "text": text},
+                            text,
                             context,
                             answers,
-                            None,
                             emit,
                         )
                     if (

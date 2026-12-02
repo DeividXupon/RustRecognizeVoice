@@ -44,7 +44,7 @@ export function QueryState({ error, refresh, t }: { error?: boolean; refresh: ()
 export function Status({ value, t }: { value: string; t: Labels }) {
   const group = ['failed', 'error', 'degraded', 'uncertain', 'lost', 'missed'].includes(value)
     ? 'danger'
-    : ['done', 'ready', 'applied', 'confirmed', 'recovered', 'recognized', 'scheduled'].includes(value)
+    : ['done', 'completed', 'committed', 'success', 'ready', 'applied', 'confirmed', 'recovered', 'recognized', 'scheduled'].includes(value)
       ? 'success'
       : 'neutral'
   return <span className={'status-pill ' + group}>{label(t, value)}</span>

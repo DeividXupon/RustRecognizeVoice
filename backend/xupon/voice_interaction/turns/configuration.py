@@ -7,6 +7,7 @@ from typing import NotRequired, TypedDict, cast
 
 from xupon.bootstrap.regional import message as localized
 from xupon.conversation.memory import DEFAULT_CONTEXT_MINUTES
+from xupon.storage.configuration import DEFAULT_MAX_REPLANS, MAX_REPLANS
 from xupon.storage.configuration import profile as stored_profile
 
 
@@ -17,6 +18,7 @@ class PipelineConfig(TypedDict):
     hesitation_seconds: NotRequired[int]
     conversation_initial_minutes: NotRequired[int]
     conversation_extension_minutes: NotRequired[int]
+    max_replans: NotRequired[int]
     audio_queue_chunks: int
     metrics_file: str
     conversation_file: NotRequired[str]
@@ -33,6 +35,7 @@ def load_config() -> PipelineConfig:
     config.setdefault("audio_queue_chunks", 40)
     config.setdefault("conversation_initial_minutes", DEFAULT_CONTEXT_MINUTES)
     config.setdefault("conversation_extension_minutes", DEFAULT_CONTEXT_MINUTES)
+    config.setdefault("max_replans", DEFAULT_MAX_REPLANS)
     config.setdefault("conversation_file", "data/conversation.json")
     config.setdefault("hesitation_seconds", 8)
     for key, lower, upper in (
@@ -40,6 +43,7 @@ def load_config() -> PipelineConfig:
         ("hesitation_seconds", 4, 15),
         ("conversation_initial_minutes", 1, 1440),
         ("conversation_extension_minutes", 1, 1440),
+        ("max_replans", 0, MAX_REPLANS),
         ("audio_queue_chunks", 2, 100),
     ):
         value = config[key]

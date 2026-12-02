@@ -7,6 +7,7 @@ from unittest.mock import AsyncMock, patch
 
 import httpx
 
+from tests.support.structured_weather import weather_output
 from xupon.adapters.intent_routing.kilo.router import KiloIntentRouter
 from xupon.bootstrap.providers import ProviderSettings, ReplyOptions
 from xupon.bootstrap.regional import message
@@ -153,7 +154,7 @@ class KiloIntentTests(unittest.IsolatedAsyncioTestCase):
     ) -> None:
         """Given the Kilo router and writer with independent model IDs,
         When a Portuguese weather turn goes through production composition,
-        Then the default ERNIE router requires a validated weather function and Kimi writes the result without Google auth.
+        Then the default ERNIE model proposes the forecast and verifies Kimi's reply without Google auth.
 
         Source: docs/engineering/intent-routing.md#follow-a-request
         """
@@ -187,19 +188,13 @@ class KiloIntentTests(unittest.IsolatedAsyncioTestCase):
                     )
                     + "data: [DONE]\n\n",
                 )
-            if "tools" in body:
-                return completion(
-                    "tool_calls",
-                    tool_calls=[
-                        function(
-                            "consultar_clima", '{"local":"Lisboa","dias_a_frente":0}'
-                        )
-                    ],
-                )
+            operation = body["response_format"]["json_schema"]["name"]
             return completion(
                 "stop",
                 content=json.dumps(
-                    {"steps": [{"path": "tools.weather", "text": text}]}
+                    weather_output(
+                        operation, text, {"local": "Lisboa", "dias_a_frente": 0}
+                    )
                 ),
             )
 
@@ -243,29 +238,35 @@ class KiloIntentTests(unittest.IsolatedAsyncioTestCase):
                 await answers.aclose()
         self.assertIn("Lisboa está amena.", reply)
         forecast.assert_awaited_once()
-        classification, selection, writing = bodies
+        understanding, policy, evaluation, writing, final_evaluation = bodies
         self.assertEqual(
-            [body["model"] for body in bodies],
             [
-                "baidu/ernie-5.5-flash-preview:free",
-                "baidu/ernie-5.5-flash-preview:free",
-                "moonshotai/kimi-k2.5",
+                body["model"]
+                for body in (understanding, policy, evaluation, final_evaluation)
             ],
+            ["baidu/ernie-5.5-flash-preview:free"] * 4,
         )
-        self.assertEqual(classification["response_format"]["type"], "json_schema")
+        self.assertEqual(writing["model"], "moonshotai/kimi-k2.5")
+        self.assertEqual(understanding["response_format"]["type"], "json_schema")
         self.assertEqual(
-            json.loads(classification["messages"][1]["content"])["utterance"], text
+            json.loads(understanding["messages"][1]["content"])["original_message"],
+            text,
         )
-        self.assertNotIn("tools", classification)
+        self.assertNotIn("tools", understanding)
         self.assertEqual(
-            [item["function"]["name"] for item in selection["tools"]],
-            ["consultar_clima", "clarify_consultar_clima"],
+            [
+                item["name"]
+                for item in json.loads(policy["messages"][1]["content"])["tools"]
+            ],
+            ["consultar_clima"],
         )
-        self.assertEqual(selection["tool_choice"], "required")
-        self.assertFalse(selection["parallel_tool_calls"])
+        self.assertNotIn("tools", policy)
         self.assertNotIn("tools", writing)
-        self.assertNotIn("writer-only fixture", json.dumps([classification, selection]))
-        self.assertIn("writer-only fixture", json.dumps(writing))
+        self.assertNotIn(
+            "writer-only fixture",
+            json.dumps([understanding, policy, evaluation, final_evaluation]),
+        )
+        self.assertNotIn("writer-only fixture", json.dumps(writing))
         self.assertIn("18", json.dumps(writing))
         self.assertTrue(router_http.is_closed)
         self.assertTrue(writer_http.is_closed)

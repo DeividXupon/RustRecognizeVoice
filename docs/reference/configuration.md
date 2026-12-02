@@ -48,8 +48,10 @@ To set overrides, copy `.env.example` to `.env` at the installation root and ena
 | [Research template](../../config/research.example.json) | Opt-in switch, search engine order, SearXNG base URL, Exa search mode (`exa_model`, default `lite`), Claude web search model (`claude_search_model`, default `claude-sonnet-5-5`) and OpenAI web search model (`openai_search_model`, default `gpt-5.4-mini`). |
 | [Audio template](../../config/audio.example.json) | Optional output selection for the legacy Windows player. The streaming host follows the Windows defaults. |
 | [Personality template](../../config/personality.example.json) | Initial profile selection and saved reply instructions. An empty `active_id` leaves personality instructions empty. |
-| [Pipeline settings](../../config/pipeline.json) | Defaults for follow-up, hesitation, context lifetime and playback buffering. |
+| [Pipeline settings](../../config/pipeline.json) | Defaults for follow-up, hesitation, context lifetime, request replanning and playback buffering. |
 | [English feedback bank](../../config/waiting-audio.en.json) and [Portuguese feedback bank](../../config/waiting-audio.json) | Waiting and listening audio settings, delay and preset definitions. |
+
+Set **Maximum replans** in Preferences to an integer from 0 through 3. The default is 3. The initial attempt is available at every setting, so a limit of 3 allows one initial attempt and up to three changes of approach. Each request keeps the limit it started with.
 
 ## Local files
 

@@ -33,6 +33,7 @@ class AnswerWorker:
                 str | None,
                 dict[str, object] | None,
                 str | None,
+                str | None,
             ]
         ] = queue.Queue(maxsize=1)
         self.results: queue.Queue[dict[str, object]] = queue.Queue(maxsize=16)
@@ -53,6 +54,7 @@ class AnswerWorker:
         conversation_id: str | None = None,
         speaker: dict[str, object] | None = None,
         turn_id: str | None = None,
+        original_message: str | None = None,
     ) -> bool:
         """Snapshot this turn's history before enqueueing it. Reject stale IDs and empty questions."""
         if self.stopped.is_set() or request_id <= self.last_id or not text.strip():
@@ -71,6 +73,7 @@ class AnswerWorker:
                 conversation_id,
                 speaker,
                 turn_id,
+                original_message,
             )
         )
         self.emit("answer", id=request_id, phase="generating")
@@ -98,6 +101,7 @@ class AnswerWorker:
                     conversation_id,
                     speaker,
                     turn_id,
+                    original_message,
                 ) = self.jobs.get(timeout=0.1)
             except queue.Empty:
                 continue
@@ -126,6 +130,8 @@ class AnswerWorker:
                         context["turn_id"] = turn_id
                     if getattr(self.api, "supports_people_context", False) is True:
                         context["speaker"] = speaker
+                    if original_message is not None and self.supports_request_context:
+                        context["original_message"] = original_message
                     text, message = self.api.generate(
                         text,
                         cancelled,
@@ -152,6 +158,11 @@ class AnswerWorker:
                 turn.reset(token)
             if not cancelled.is_set() and not self.stopped.is_set():
                 self._enqueue(result)
+
+    @property
+    def supports_request_context(self) -> bool:
+        """Indicate that semantic routing accepts the original STT and turn metadata."""
+        return getattr(self.api, "supports_request_context", False) is True
 
     def _enqueue(self, result: dict[str, object]) -> None:
         """Apply backpressure only while the originating request is current."""

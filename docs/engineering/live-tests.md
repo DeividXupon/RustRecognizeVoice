@@ -16,10 +16,10 @@ The full command attempts every hosted network case once and returns failure if 
 | Selector | Remote work per run | Local environment |
 | --- | --- | --- |
 | `stt.openai` | One final transcription of a synthetic English appointment request | `OPENAI_API_KEY` |
-| `intent_routing.claude` | Classify a Lisbon forecast request and select the weather tool | `ANTHROPIC_API_KEY` |
+| `intent_routing.claude` | Understand a Lisbon forecast request and select the weather tool | `ANTHROPIC_API_KEY` |
 | `llm.claude` | Stream a reply naming a fictional station from supplied evidence | `ANTHROPIC_API_KEY` |
 | `research.claude` | Run one hosted web search and verify a cited public source | `ANTHROPIC_API_KEY` |
-| `intent_routing.openai` | Classify a Lisbon forecast request and select the weather tool | `OPENAI_API_KEY` |
+| `intent_routing.openai` | Understand a Lisbon forecast request and select the weather tool | `OPENAI_API_KEY` |
 | `llm.openai` | Stream a reply that identifies a fictional station from supplied evidence | `OPENAI_API_KEY` |
 | `tts.openai` | Request a whispered sentence in both modes and verify non-silent 24 kHz streaming PCM and batch WAV | `OPENAI_API_KEY`, optional `XUPON_OPENAI_TTS_MODEL` to select the speech model |
 | `research.openai` | Run hosted web search for Python documentation and require a public citation | `OPENAI_API_KEY` |
@@ -28,10 +28,10 @@ The full command attempts every hosted network case once and returns failure if 
 | `stt.google` | One streaming transcription of the same English PCM | `GOOGLE_CLOUD_PROJECT`, `GOOGLE_APPLICATION_CREDENTIALS` |
 | `tts.elevenlabs` | One short utterance in the selected voice, validated as non-silent mono 24 kHz PCM16 WAV | `ELEVENLABS_API_KEY`, `XUPON_TTS_VOICE_ID` |
 | `speaker_identification.elevenlabs` | One Scribe speaker-library request. The synthetic speaker must be unknown | `ELEVENLABS_API_KEY`, `XUPON_LIVE_SPEAKER_ID` for a different enrolled test voice |
-| `intent_routing.gemini` | One classification and one schema-validated tool selection for Lisbon. No tool dispatch | Google project and ADC as above |
-| `intent_routing.kilo` | Local classification and one schema-validated tool selection for Lisbon using the default ERNIE router | Public free model |
-| `intent_routing.groq` | One classification and one schema-validated tool selection for Lisbon using the configured Groq adapter | `GROQ_API_KEY` |
-| `intent_routing.openrouter` | One classification and one schema-validated tool selection for Lisbon using the configured OpenRouter adapter | `OPENROUTER_API_KEY` |
+| `intent_routing.gemini` | Extract a Lisbon forecast goal and validate its policy proposal | Google project and ADC as above |
+| `intent_routing.kilo` | Extract a Lisbon forecast goal and validate its policy proposal using the default ERNIE model | Public free model |
+| `intent_routing.groq` | Extract a Lisbon forecast goal and validate its policy proposal using the configured Groq adapter | `GROQ_API_KEY` |
+| `intent_routing.openrouter` | Extract a Lisbon forecast goal and validate its policy proposal using the configured OpenRouter adapter | `OPENROUTER_API_KEY` |
 | `llm.gemini` | One streamed answer naming the fictional station supplied as evidence | Google project and ADC as above |
 | `llm.kilo` | One streamed answer naming the fictional station supplied as evidence | Public free model |
 | `weather.open_meteo` | Geocoding and a forecast for Lisbon with a dated metric temperature | Public |
@@ -46,7 +46,7 @@ The deterministic offline tests still cover malformed replies, timeouts, cancell
 
 ### Intent provider contracts
 
-These explicit probes send a synthetic weather question and validate that the router selects the weather tool with Lisbon as the location. The probe ends at tool selection. Kilo uses anonymous access. Export the corresponding API key for Claude, Groq, OpenAI or OpenRouter. The probes use each adapter's default model. Run them individually from the checkout.
+These probes send a synthetic weather question and validate the information request and policy proposal. The proposal must select the weather tool with Lisbon as the location. Each probe stops before dispatch. Kilo uses anonymous access. Export the corresponding API key for Claude, Groq, OpenAI or OpenRouter. The probes use each adapter's default model. Run them individually from the checkout.
 
 ```sh
 make test-live CASE=intent_routing.kilo

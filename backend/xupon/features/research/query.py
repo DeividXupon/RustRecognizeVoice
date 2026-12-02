@@ -137,7 +137,7 @@ def _literal(term: str) -> re.Pattern[str]:
     return re.compile(r"(?<!\w)" + re.escape(term) + r"(?!\w|\.\d)", re.IGNORECASE)
 
 
-def _quoted_terms(utterance: str, terms: object) -> list[str]:
+def quoted_terms(utterance: str, terms: object) -> list[str]:
     """Verify that terms selected by the router are exact quotes of the request."""
     if not isinstance(terms, list):
         return []
@@ -160,8 +160,8 @@ def prepare_search(
     query = arguments.get("consulta")
     if not isinstance(query, str) or not 1 <= len(query.strip()) <= QUERY_LIMIT:
         raise ValueError("Invalid public search query")
-    literals = _quoted_terms(utterance, arguments.get("termos_exatos"))
-    relative = _quoted_terms(utterance, arguments.get("datas_relativas"))
+    literals = quoted_terms(utterance, arguments.get("termos_exatos"))
+    relative = quoted_terms(utterance, arguments.get("datas_relativas"))
     missing: list[str] = []
     query = query.strip()
     for term in [

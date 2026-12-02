@@ -6,9 +6,10 @@ from dataclasses import dataclass
 from xupon.bootstrap.providers import ProviderSettings, ReplyOptions
 from xupon.bootstrap.router import build_router
 from xupon.conversation.ports import StructuredReply
-from xupon.conversation.routing.coordinator import RouteCoordinator
+from xupon.conversation.requests.orchestrator import RequestOrchestrator
 from xupon.conversation.routing.replies import RoutedAnswers, TextWriter
 from xupon.conversation.tools import ToolServices
+from xupon.storage.configuration import request_replan_limit
 
 
 @dataclass(frozen=True)
@@ -87,7 +88,7 @@ def routed_replies(
         binding = build_writer(options)
     services = ToolServices(options.research, options.weather, options.calendar)
     return RoutedAnswers(
-        RouteCoordinator(router),
+        RequestOrchestrator(router, max_replans=request_replan_limit()),
         binding.writer,
         services,
         options.people,

@@ -6,6 +6,7 @@ from typing import Protocol
 
 from xupon.bootstrap.regional import message
 from xupon.conversation.ports import AnswerError, HistoryItem, StructuredReply
+from xupon.conversation.requests.orchestrator import RequestOrchestrator
 from xupon.conversation.routing.coordinator import RouteCoordinator
 from xupon.conversation.tools import ToolServices
 from xupon.features.people.profiles import PeopleError
@@ -40,7 +41,7 @@ class RoutedAnswers:
 
     def __init__(
         self,
-        coordinator: RouteCoordinator,
+        coordinator: RouteCoordinator | RequestOrchestrator,
         writer: TextWriter,
         services: ToolServices,
         people: PeopleWorkflow | None = None,
@@ -54,6 +55,7 @@ class RoutedAnswers:
         self.people = people
         self.project = project
         self.structured_reply = structured_reply
+        self.supports_request_context = isinstance(coordinator, RequestOrchestrator)
 
     async def stream(
         self,
@@ -65,11 +67,21 @@ class RoutedAnswers:
         speaker: dict[str, object] | None = None,
         clarify: bool = False,
         on_intent: Callable[[str], None] | None = None,
+        original_message: str | None = None,
     ) -> AsyncGenerator[str | dict[str, object], None]:
         """Resolve the current speaker and stream the coordinator's text and feature progress."""
         if not text.strip():
             raise AnswerError(message("streaming.the_request_is_empty"))
-        writer_history = history
+        writer_history: Sequence[HistoryItem] = [
+            {"role": item["role"], "text": item["text"]} for item in history
+        ]
+        if self.supports_request_context:
+            writer_history = ()
+
+        def replace_writer_history(selected: Sequence[HistoryItem]) -> None:
+            """Give the writer the same scoped excerpts used to resolve the request."""
+            nonlocal writer_history
+            writer_history = selected
 
         def write(
             question: str, evidence: dict[str, object] | None
@@ -85,17 +97,33 @@ class RoutedAnswers:
         try:
             if self.people is not None and not clarify:
                 person = await self.people.turn(conversation_id, speaker, text, history)
-            stream = self.coordinator.stream(
-                text,
-                writer=write,
-                services=self.services,
-                conversation_id=conversation_id,
-                turn_id=turn_id,
-                speaker=speaker,
-                people=person,
-                on_intent=on_intent,
-                clarify=clarify,
-            )
+            if isinstance(self.coordinator, RequestOrchestrator):
+                stream = self.coordinator.stream(
+                    text,
+                    writer=write,
+                    services=self.services,
+                    conversation_id=conversation_id,
+                    turn_id=turn_id,
+                    speaker=speaker,
+                    people=person,
+                    on_intent=on_intent,
+                    clarify=clarify,
+                    original_message=original_message,
+                    history=history,
+                    on_writer_history=replace_writer_history,
+                )
+            else:
+                stream = self.coordinator.stream(
+                    text,
+                    writer=write,
+                    services=self.services,
+                    conversation_id=conversation_id,
+                    turn_id=turn_id,
+                    speaker=speaker,
+                    people=person,
+                    on_intent=on_intent,
+                    clarify=clarify,
+                )
             async with aclosing(stream):
                 async for item in stream:
                     if isinstance(item, dict) and item.get("event") == "routed_reset":

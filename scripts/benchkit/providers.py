@@ -5,7 +5,7 @@ from __future__ import annotations
 import io
 import threading
 import wave
-from collections.abc import AsyncGenerator, Callable, Sequence
+from collections.abc import AsyncGenerator, Callable, Mapping, Sequence
 
 from benchkit.catalog import ASSETS
 from benchkit.signals import mark
@@ -15,7 +15,7 @@ from xupon.conversation.ports import HistoryItem
 from xupon.conversation.routing.batch import BatchRoutedAnswers
 from xupon.conversation.routing.contracts import RouteContext, RouteStep, ToolSpec
 from xupon.conversation.tools import ToolCall
-from xupon.features.calendar.records import CalendarResult
+from xupon.features.calendar.records import CalendarCommit, CalendarResult
 from xupon.features.calendar.service import CalendarService
 from xupon.voice_interaction.speech_input.ports import RecognitionEvent
 
@@ -75,7 +75,71 @@ class Identity:
 
 
 class Router:
-    """Provide the two decisions normally returned by the independent intent model."""
+    """Supply independent model results at the real request coordinator's provider boundary."""
+
+    async def complete_structured(
+        self,
+        operation: str,
+        system: str,
+        payload: Mapping[str, object],
+        schema: dict[str, object],
+    ) -> dict[str, object]:
+        """Select the reference calendar action only when its real capability is offered."""
+        if payload.get("original_message") != QUESTION:
+            raise ValueError("Unexpected transcript in calendar benchmark")
+        if operation == "context_resolver":
+            return {
+                "resolved_message": QUESTION,
+                "resolved_references": [],
+                "relevant_context": {"current_topic": "", "history_ids": []},
+                "unresolved_references": [],
+                "resumes_pending": False,
+            }
+        if operation == "understand_intent":
+            return {
+                "goal": "Schedule the benchmark appointment on January 8, 2035.",
+                "intent": "action",
+                "explicit_requirements": ["Schedule the benchmark appointment."],
+                "entities": {"title": TITLE, "date": "2035-01-08"},
+                "constraints": [],
+                "preferences": [],
+                "implicit_inferences": [],
+            }
+        if operation == "decide_policy":
+            available = payload.get("tools")
+            if not isinstance(available, list) or not any(
+                isinstance(tool, dict) and tool.get("name") == "calendario"
+                for tool in available
+            ):
+                raise ValueError("Reference calendar capability was unavailable")
+            mark("route")
+            return {
+                "ambiguity": {"blocking": False, "missing_required_information": []},
+                "assumptions": [],
+                "risk": {"action_risk": "low", "wrong_assumption_cost": "low"},
+                "reason": "The speaker requested a single calendar appointment.",
+                "decision": "execute_tool",
+                "action": {
+                    "tool": "calendario",
+                    "arguments": {
+                        "acao": "criar",
+                        "data": "2035-01-08",
+                        "titulo": TITLE,
+                    },
+                    "source_quote": QUESTION,
+                },
+            }
+        if operation == "evaluate_result":
+            return {
+                "goal_satisfied": True,
+                "requirements_satisfied": [0],
+                "unmet_requirements": [],
+                "reason": "The reference appointment has been scheduled.",
+                "can_replan": False,
+                "decision": "finalize",
+                "feedback": "",
+            }
+        raise ValueError("Unexpected intent-model operation in calendar benchmark")
 
     async def classify(
         self, text: str, routes: Sequence[str], context: RouteContext = ()
@@ -145,11 +209,15 @@ class ObservedCalendar(CalendarService):
     """Time the production calendar transaction with the normal household authorization."""
 
     async def execute(
-        self, arguments: dict[str, object], author: dict[str, str] | None = None
+        self,
+        arguments: dict[str, object],
+        author: dict[str, str] | None = None,
+        *,
+        on_commit: CalendarCommit | None = None,
     ) -> CalendarResult:
         """Measure only committed work and count each dispatch, including unwanted retries."""
         mark("dispatch")
-        value = await super().execute(arguments, author)
+        value = await super().execute(arguments, author, on_commit=on_commit)
         mark("commit")
         return value
 
@@ -168,6 +236,7 @@ class RetryProbe(BatchRoutedAnswers):
         conversation_id: str | None = None,
         speaker: dict[str, object] | None = None,
         turn_id: str | int | None = None,
+        original_message: str | None = None,
     ) -> tuple[str, str]:
         """Preserve conversation and turn identity for the repeated application-level request."""
         generate = super().generate
@@ -184,9 +253,17 @@ class RetryProbe(BatchRoutedAnswers):
                 conversation_id,
                 speaker,
                 turn_id,
+                original_message,
             )
 
         self.retry = replay
         return generate(
-            text, cancelled, history, on_research, conversation_id, speaker, turn_id
+            text,
+            cancelled,
+            history,
+            on_research,
+            conversation_id,
+            speaker,
+            turn_id,
+            original_message,
         )

@@ -117,22 +117,15 @@ def prepare_voice(
 
 def publish_question(
     fields: TurnFields,
+    original: str,
     context: LegacyConversationMemory | None,
     answers: AnswerWorker | None,
-    speaker: dict[str, object] | None,
     emit: EventPublisher,
+    speaker: dict[str, object] | None = None,
 ) -> None:
-    """Publish accepted input and submit it with the active conversation history."""
+    """Publish accepted input and give routing the original message and conversation history."""
     emit("transcription", **fields)
     if context:
-        text = fields.get("text", "")
-        history = context.begin(fields["id"], text)
-        if answers and history is not None:
-            answers.start(
-                fields["id"],
-                text,
-                history=history,
-                conversation_id=context.memory.session_id,
-                turn_id=context.token,
-                speaker=speaker or {"phase": "idle", "speaker_id": ""},
-            )
+        context.handoff(
+            fields, original, answers, speaker or {"phase": "idle", "speaker_id": ""}
+        )

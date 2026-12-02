@@ -1,5 +1,5 @@
 import { useMemo, type ComponentProps, type FormEventHandler, type ReactNode } from 'react'
-import { Globe2, Languages, MessagesSquare, type LucideIcon } from 'lucide-react'
+import { Globe2, Languages, MessagesSquare, RotateCcw, type LucideIcon } from 'lucide-react'
 import type { Field, Labels } from './api'
 
 export type FieldPresentation = {
@@ -53,6 +53,9 @@ export function Preferences({ t, field, controls, save }: {
       <Section id="preferences-memory" icon={MessagesSquare} title={t.preferencesMemory} description={t.preferencesMemoryHint}>
         {field('conversation_initial_minutes', { label: t.memoryInitialLabel, unit: t.minutesUnit, input: minutes })}
         {field('conversation_extension_minutes', { label: t.memoryExtensionLabel, unit: t.minutesUnit, input: minutes })}
+      </Section>
+      <Section id="preferences-request" icon={RotateCcw} title={t.preferencesRequests} description={t.preferencesRequestsHint}>
+        {field('max_replans', { input: { type: 'number', inputMode: 'numeric', min: 0, max: 3, step: 1, required: true } })}
       </Section>
     </div>
     {controls}

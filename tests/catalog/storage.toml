@@ -5,3 +5,5 @@
 "tests/backend/storage/test_dashboard_voice_settings.py" = "backend/xupon/features/dashboard/settings.py"
 "tests/backend/storage/test_installation.py" = "backend/xupon/storage"
 "tests/backend/storage/test_sessions.py" = "backend/xupon/storage/session_history.py"
+"tests/backend/storage/test_request_journal.py" = "backend/xupon/storage/requests.py"
+"tests/backend/storage/test_request_journal_cancellation.py" = "backend/xupon/storage/request_lifecycle.py"

@@ -58,8 +58,12 @@ class VertexClient:
         if self._client is not None:
             await self._client.aclose()
 
-    async def parts(self, payload: dict[str, object]) -> list[dict[str, object]]:
-        """Return validated candidate parts or raise RoutingError for unusable model output."""
+    async def parts(
+        self,
+        payload: dict[str, object],
+        usage: dict[str, int] | None = None,
+    ) -> list[dict[str, object]]:
+        """Return validated parts and optionally collect token counts for this request."""
         try:
             async with asyncio.timeout(25):
                 http = self._http()
@@ -101,6 +105,21 @@ class VertexClient:
             details["reason"] = "gemini.unavailable"
             raise RoutingError("Invalid routing service response") from ProviderFailure(
                 details
+            )
+        if usage is not None and isinstance(counts := data.get("usageMetadata"), dict):
+            usage.update(
+                {
+                    key: count
+                    for key in (
+                        "promptTokenCount",
+                        "candidatesTokenCount",
+                        "totalTokenCount",
+                        "cachedContentTokenCount",
+                        "thoughtsTokenCount",
+                        "toolUsePromptTokenCount",
+                    )
+                    if type(count := counts.get(key)) is int and count >= 0
+                }
             )
         candidates = data.get("candidates")
         if (

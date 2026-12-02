@@ -1,7 +1,7 @@
 {
   "version": 1,
   "storage_failures": {
-    "version": {"error":"unsupported_schema","found":6,"supported":5},
+    "version": {"error":"unsupported_schema","found":7,"supported":6},
     "lock": {"error":"installation_in_use"}
   },
   "valid_commands": [

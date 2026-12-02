@@ -140,7 +140,7 @@ export function turnFlow(data: TurnDetails, milestones: Milestone[]): FlowStep[]
     const calls = data.providers.filter(call => capabilities[id].includes(call.capability))
     const tools = id === 'tool' ? data.tools : []
     const routeEvents = id === 'routing' ? data.routing_trace ?? [] : []
-    if (!phaseMarks.length && !calls.length && !tools.length && !routeEvents.length) return false
+    if (!phaseMarks.length && !calls.length && !tools.length && !routeEvents.length && !(id === 'routing' && data.request?.events.length)) return false
     const routes = routeEvents.length
       ? routeEvents.filter(event => event.stage === 'dispatch').flatMap(event => event.routes)
       : id === 'routing' ? calls.flatMap(recordedRoutes) : []

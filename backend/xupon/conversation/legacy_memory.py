@@ -10,6 +10,7 @@ from xupon.conversation.ports import HistoryItem
 from xupon.voice_interaction.events import EventPublisher, TurnFields
 
 if TYPE_CHECKING:
+    from xupon.conversation.legacy import AnswerWorker
     from xupon.features.people.registration import Interview
 
 
@@ -37,7 +38,13 @@ class LegacyConversationMemory:
         self.generating = self.interrupted = False
         return True
 
-    def begin(self, request_id: int, question: str) -> list[HistoryItem] | None:
+    def begin(
+        self,
+        request_id: int,
+        question: str,
+        *,
+        include_turn_ids: bool = False,
+    ) -> list[HistoryItem] | None:
         """Record the accepted question and return its preceding history."""
         if (
             request_id != self.request_id
@@ -46,7 +53,10 @@ class LegacyConversationMemory:
         ):
             return None
         self.token, history = self.memory.begin(
-            question.strip(), automatic_reset=not self.routed, worker_turn=request_id
+            question.strip(),
+            automatic_reset=not self.routed,
+            worker_turn=request_id,
+            include_turn_ids=include_turn_ids,
         )
         self.poll()
         from xupon.conversation.memory import requests_new_conversation
@@ -58,6 +68,31 @@ class LegacyConversationMemory:
     def accepts(self, request_id: int) -> bool:
         """Check that an asynchronous event still belongs to the current request."""
         return self.token is not None and request_id == self.request_id
+
+    def handoff(
+        self,
+        fields: TurnFields,
+        original: str,
+        answers: AnswerWorker | None,
+        speaker: dict[str, object],
+    ) -> None:
+        """Record the final recognition and start the answer using its original STT text."""
+        text = fields.get("text", "")
+        history = self.begin(
+            fields["id"],
+            text,
+            include_turn_ids=bool(answers and answers.supports_request_context),
+        )
+        if answers and history is not None:
+            answers.start(
+                fields["id"],
+                text,
+                history=history,
+                conversation_id=self.memory.session_id,
+                speaker=speaker,
+                turn_id=self.token,
+                original_message=original,
+            )
 
     def apply_control(
         self, event: str, fields: TurnFields, interview: Interview
