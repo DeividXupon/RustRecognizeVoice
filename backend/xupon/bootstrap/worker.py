@@ -153,8 +153,8 @@ def _listen_legacy(args: WorkerOptions, lifecycle: contextlib.ExitStack) -> None
         original = fields.get("text", "")
         if event == "transcription" and fields.get("phase") == "done":
             fields["text"] = clean_question(original)
-            speaker = speaker_states.get(fields["id"])
-            publish_question(fields, original, context, answers, emit, speaker)
+            identified = speaker_states.get(fields["id"])
+            publish_question(fields, original, context, answers, emit, identified)
         else:
             emit(event, **fields)
 
@@ -193,8 +193,9 @@ def _listen_legacy(args: WorkerOptions, lifecycle: contextlib.ExitStack) -> None
                 research = start_research()
                 if research:
                     lifecycle.callback(research.close)
+                calendar = calendar_service()
                 answers, interview, project = prepare_replies(
-                    args, providers, context, research, publish_answer
+                    args, providers, context, research, publish_answer, calendar
                 )
                 if not args.no_voice:
                     voice = prepare_voice(args, providers, lifecycle, emit)

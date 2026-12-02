@@ -7,7 +7,6 @@ from contextlib import ExitStack
 from typing import TYPE_CHECKING
 
 from xupon.adapters.weather.open_meteo.forecast import OpenMeteo
-from xupon.bootstrap.calendar import calendar_service
 from xupon.bootstrap.cli import WorkerOptions
 from xupon.bootstrap.providers import Providers, waiting_bank
 from xupon.conversation.legacy_memory import LegacyConversationMemory
@@ -19,6 +18,7 @@ from xupon.voice_interaction.events import EventPublisher, TurnFields, turn_fiel
 
 if TYPE_CHECKING:
     from xupon.conversation.legacy import AnswerWorker
+    from xupon.features.calendar.service import CalendarService
     from xupon.features.people.identification import SpeakerWorker
     from xupon.voice_interaction.speech_input.ports import SpeechRecognizer
     from xupon.voice_interaction.speech_input.transcription import CommandTranscriber
@@ -72,6 +72,7 @@ def prepare_replies(
     context: LegacyConversationMemory,
     research: Research | None,
     publish: EventPublisher,
+    calendar: CalendarService,
 ) -> tuple[AnswerWorker, Interview, str | None]:
     """Bind batch replies and private interviews to the same routing and memory owner."""
     from xupon.conversation.legacy import AnswerWorker
@@ -82,7 +83,7 @@ def prepare_replies(
         voice_enabled=not args.no_voice,
         research=research,
         weather=OpenMeteo(),
-        calendar=calendar_service(),
+        calendar=calendar,
     )
     context.routed = getattr(api, "uses_intent_router", False) is True
     if context.routed:
