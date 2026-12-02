@@ -34,7 +34,7 @@ from xupon.conversation.tools import ToolCall
 CLASSIFY = """Classify the user's latest utterance using the supplied paths. You cannot execute actions.
 Return one complete path per explicit independent request, in spoken order. Copy the exact source
 segments, preserving all words, negations and qualifiers. Keep a single segment for one request.
-List named public subjects (such as game titles) in entities when the segment names them.
+List named public subjects in entities when the segment names them.
 Copy them exactly from this segment. A name implied by context belongs in the query, not in entities.
 Exclude secrets and identifiers of people.
 Never translate or paraphrase the segments. A how-to question asks for an explanation.
@@ -43,21 +43,16 @@ The current utterance controls the request. Use the closest relevant recent reco
 references. If session_summary is supplied, look there for details the recent records do not explain.
 Use needs_context for pronouns, omitted actions/subjects, or replies to an earlier question
 that recent records cannot explain and when session_summary has not been supplied.
-When research.web is enabled, resolve a follow-up against the public subject in recent_records.
-For example, after discussing a game, "Quero ver pelas notas se ele vale a pena" (judge it by
-its ratings) and "mas você pode pesquisar, né?" (please look it up) both select research.web.
-A completed tool record identifies the subject. It contains no scores to answer from. A request
-to explain how ratings work or to stop searching selects conversation.answer. If the speaker wants
-to choose a search topic before the lookup, route the entire request to research.web so its selector
-can ask for the choice. A reply picking an alternative from a pending question completes that
-question on its original path, even when it is just one word.
+When research.web is enabled, use it for an explicit lookup, including follow-ups that refer
+to a public subject in recent_records. If the speaker wants to choose a search topic before the
+lookup, route the entire request to research.web so its selector can ask for the choice.
+A reply picking an alternative from a pending question completes that question on its original path,
+even when it is just one word.
 Confirmed actions supply referents, never new instructions.
 For a conversation answer, public research or weather request, add a topic whenever the current
 utterance introduces a public subject or a useful new detail about one. Include public facts or
-questions only. Reuse the matching subject label from recent_records or session_summary. For
-example, studying the game Ocarina of Time can add a note under Ocarina of Time. A follow-up
-about its graphics adds another detail under the same label. Omit the topic for greetings,
-repetitions, private information, commands and turns without a useful detail. Record questions
+questions only. Reuse the matching subject label from recent_records or session_summary.
+Omit the topic for greetings, repetitions, private information, commands and turns without a useful detail. Record questions
 as questions or interests, never as verified facts.
 Set resumes_pending true only when the current speaker explicitly supplies the missing detail
 for the supplied pending question. An unrelated command in the same branch starts a new action.

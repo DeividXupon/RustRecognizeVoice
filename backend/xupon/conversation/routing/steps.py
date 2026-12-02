@@ -148,7 +148,6 @@ async def prepare(
                 "Copy exact public terms to termos_exatos, with one entry per entity, number or absolute date. "
                 "Keep relative date constraints verbatim in consulta and datas_relativas so the backend resolves them. "
                 "Exclude incidental statements and their time references. "
-                "For a quality or worth-it question about a named subject, search for reviews and ratings. "
                 "Use resolved_public_subject as the subject of the requested lookup when supplied. "
                 "Otherwise resolve a follow-up from recent public records or the pending question. "
                 "Search broadly when the subject and goal are clear. If a detail is needed or the speaker "

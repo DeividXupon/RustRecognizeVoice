@@ -12,7 +12,7 @@ START_REGISTRATION = "start_registration"
 ROUTE_DESCRIPTIONS = {
     "conversation.answer": "Conversation, greetings, explanations and how-to questions the assistant can answer directly.",
     "conversation.reset": "An explicit request to discard the conversation context or start a new conversation.",
-    "research.web": "Look up public evidence for explicit searches, current facts, prices, availability, reviews and ratings. Whether a named game, product or venue is good or worth trying calls for reviews even if the speaker does not say 'search'. Use a dedicated enabled tool for its own domain.",
+    "research.web": "Use public external sources for research or time-sensitive facts. Purely conversational requests go to conversation.answer.",
     "tools.weather": "Weather conditions and forecasts for a place or configured home location.",
     "tools.calendar": "Inspect, add or remove personal calendar events. A request to create multiple events together is one batch operation.",
     "tools.people": "Start a speaker profile interview, or identify the author of a pending calendar operation.",
