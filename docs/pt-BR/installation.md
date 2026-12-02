@@ -43,7 +43,7 @@ Se você ainda não tem o classificador Xupon, pode verificar o reconhecimento c
 make dev ARGS='--no-transcription --model models/hey_jarvis_v0.1.onnx --word "hey jarvis"'
 ```
 
-Diga a frase para a qual o classificador foi treinado. `--word` altera o rótulo da interface. Ajuste o limiar ao seu classificador e ao ambiente. No Linux nativo, inclua `--pipeline legacy` dentro de `ARGS`. Para preparar os extratores em outra pasta, use `python3 scripts/download-models.py --output /pasta/dos/modelos`.
+Diga a frase para a qual o classificador foi treinado. `--word` altera o rótulo da interface. Ajuste o limiar ao seu classificador e ao ambiente. Para preparar os extratores em outra pasta, use `python3 scripts/download-models.py --output /pasta/dos/modelos`.
 
 ## Escolher idioma e serviços
 
@@ -69,8 +69,7 @@ Para conversar com voz, **configure a credencial e a voz ElevenLabs e o projeto 
 | O que você quer fazer | Comando a partir da raiz |
 | --- | --- |
 | Testar a ativação local com microfone | `make dev ARGS=--no-transcription` |
-| Conversar na tela dos olhos com o áudio padrão do Windows no WSL | `make run` |
-| Conversar na tela dos olhos no Linux com PortAudio/PulseAudio | `make run ARGS="--pipeline legacy"` |
+| Conversar na tela dos olhos com o microfone padrão do sistema | `make run` |
 | Transcrever um comando sem gerar resposta | `make dev ARGS=--no-answer` |
 | Ler a resposta escrita sem síntese de voz | `make dev ARGS=--no-voice` |
 | Conversar pelo teclado, sem abrir dispositivos de áudio | `make dev` |
@@ -78,7 +77,7 @@ Para conversar com voz, **configure a credencial e a voz ElevenLabs e o projeto 
 
 Com `make dev`, o campo de mensagem abre focado. Digite ou cole e pressione **Enter** para enviar. **Esc** volta aos atalhos e preserva o rascunho. Pressione **/** para voltar ao campo. As mensagens digitadas usam os mesmos provedores de resposta, ferramentas e histórico das perguntas faladas.
 
-O modo streaming usa um host WASAPI em Rust no Windows, executado a partir do WSL Ubuntu x86_64. O setup o prepara quando encontra a interoperabilidade do Windows. Para reconstruí-lo, execute `bash scripts/setup-audio-host.sh`. O script usa `curl`, `dpkg-deb` e `sha256sum`, compila com as dependências fixadas e grava o executável, seu hash e as licenças em `.runtime/audio-host/`. A opção `--device` ou `--playback-backend pulse` também seleciona o fluxo legacy.
+O modo automático usa o host WASAPI quando ele está instalado no Windows ou no WSL. No macOS e no Linux, usa PortAudio e abre o microfone padrão do sistema. `make dev ARGS=--list-devices` marca essa entrada com `*` e mostra a saída padrão. Use `--device` para selecionar outra entrada. No WSL, `bash scripts/setup-audio-host.sh` prepara o host em `.runtime/audio-host/`. A opção `--pipeline streaming` exige esse host.
 
 O launcher usa o worker Python embutido no binário Rust e o interpretador da instalação em `.venv`. A opção `--python /caminho/do/python` seleciona outro ambiente. Chaves, configurações locais, amostras, modelos, bancos, sessões e logs ficam fora do controle de versão.
 

@@ -167,9 +167,9 @@ class WindowsPlaybackTests(unittest.TestCase):
             self.start("emit('error','audio unavailable')\nsys.exit(1)")
 
     def test_wsl_defaults_to_windows_and_explicit_pulse_is_respected(self) -> None:
-        """Given a synthetic Windows player,
-        When WSL uses defaults or explicitly requests PulseAudio,
-        Then the default selects Windows and the explicit choice uses PulseAudio.
+        """Given a WSL installation with possible Windows playback support,
+        When the audio backend is selected,
+        Then automatic mode uses the installed player or the system default and honors PulseAudio.
 
         Source: docs/engineering/voice-interaction.md#legacy-playback
         """
@@ -182,8 +182,14 @@ class WindowsPlaybackTests(unittest.TestCase):
                 "xupon.voice_interaction.speech_output.playback.Path.read_text",
                 return_value="6.6-microsoft-standard-WSL2",
             ),
+            patch(
+                "xupon.voice_interaction.speech_output.playback.shutil.which",
+                return_value="/fixture/powershell.exe",
+            ) as executable,
         ):
             self.assertEqual(resolve_playback_backend("auto"), "windows")
+            executable.return_value = None
+            self.assertEqual(resolve_playback_backend("auto"), "system")
             self.assertEqual(resolve_playback_backend("pulse"), "pulse")
         with patch(
             "xupon.voice_interaction.speech_output.playback.Path.is_file",

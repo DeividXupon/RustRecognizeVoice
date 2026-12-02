@@ -32,6 +32,7 @@ class StorageStartupTests(unittest.TestCase):
                 "new",
                 "launch",
                 "test",
+                "--pipeline",
                 "legacy",
             ],
             cwd=self.db.root,

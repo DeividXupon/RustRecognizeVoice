@@ -14,7 +14,7 @@ Press **Space** to simulate a wake and **Q** to quit. You can also start the dem
 
 Use `make bootstrap` to install the assistant and its local dependencies. To run the demo with Docker, use `make docker-build`, `make docker-up` and `make docker-attach`. [Installation guide](docs/guides/installation.md)
 
-Run `make dev` to chat by keyboard. After voice setup, use `make run` to start in the eyes view on WSL, or `make run ARGS="--pipeline legacy"` on native Linux, including Raspberry Pi. The Xupon wake-word classifier is supplied separately. [Voice installation guide](docs/guides/installation.md)
+Run `make dev` to chat by keyboard. After voice setup, use `make run` to start in the eyes view with the system's default microphone. The Xupon wake-word classifier is supplied separately. [Voice installation guide](docs/guides/installation.md)
 
 ## Semantic code search with Codex
 

@@ -13,7 +13,7 @@ from xupon.adapters.wake_word.openwakeword.scorer import (
     reset_model,
 )
 from xupon.bootstrap.calendar import calendar_service
-from xupon.bootstrap.cli import WorkerOptions, run_worker
+from xupon.bootstrap.cli import WorkerOptions, audio_pipeline, run_worker
 from xupon.bootstrap.legacy_services import (
     prepare_input,
     prepare_replies,
@@ -417,12 +417,7 @@ def _listen_legacy(args: WorkerOptions, lifecycle: contextlib.ExitStack) -> None
 
 def listen(args: WorkerOptions) -> None:
     """Run streaming or batch capture with the selected providers, devices and keyboard controls."""
-    if (
-        args.text_only
-        or args.pipeline == "legacy"
-        or args.playback_backend == "pulse"
-        or args.device is not None
-    ):
+    if audio_pipeline(args) == "legacy":
         return listen_legacy(args)
     from xupon.bootstrap.streaming_worker import listen_streaming
 

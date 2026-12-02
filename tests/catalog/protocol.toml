@@ -1,4 +1,5 @@
 [suites]
 "frontend/src/backend_client/mod.rs" = "frontend/src/backend_client/mod.rs"
 "tests/contracts/terminal_worker/test_wake_policy__wirecontract.py" = "backend/xupon/bootstrap/protocol.py"
+"tests/contracts/terminal_worker/test_audio_selection.py" = "backend/xupon/bootstrap/cli.py"
 "tests/e2e/test_terminal_errors.py" = "frontend/src/interaction"

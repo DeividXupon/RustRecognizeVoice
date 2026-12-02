@@ -7,6 +7,7 @@ import sys
 import time
 from pathlib import Path
 
+from xupon.bootstrap.cli import audio_pipeline, parse_args
 from xupon.bootstrap.regional import regional
 from xupon.storage.database import Database, activate
 from xupon.storage.lifecycle import (
@@ -80,11 +81,14 @@ def startup_failure(error: Exception) -> dict[str, object]:
 
 def main() -> None:
     """Serve the terminal's private supervisor pipe for one voice worker."""
-    if len(sys.argv) != 5:
+    if len(sys.argv) < 4:
         raise SystemExit(2)
     database = Database(Path.cwd())
     try:
-        supervise(database, *sys.argv[1:5])
+        ident, launch, version = sys.argv[1:4]
+        supervise(
+            database, ident, launch, version, audio_pipeline(parse_args(sys.argv[4:]))
+        )
     except (ValueError, RuntimeError, sqlite3.Error, OSError) as error:
         print(json.dumps(startup_failure(error)), flush=True)
         raise SystemExit(1) from None

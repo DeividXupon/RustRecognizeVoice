@@ -5,9 +5,11 @@ from __future__ import annotations
 import argparse
 import sys
 import traceback
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from pathlib import Path
+from typing import Literal
 
+from xupon.adapters.audio.windows_host.paths import host_available
 from xupon.bootstrap.regional import message
 
 
@@ -31,7 +33,7 @@ class WorkerOptions(argparse.Namespace):
     pipeline: str
 
 
-def parse_args() -> WorkerOptions:
+def parse_args(argv: Sequence[str] | None = None) -> WorkerOptions:
     """Parse worker flags with typed defaults for audio, activation and provider settings."""
     parser = argparse.ArgumentParser(description="Local voice worker")
     parser.add_argument("--model", type=Path, default=Path("models/xupon.onnx"))
@@ -53,9 +55,9 @@ def parse_args() -> WorkerOptions:
     )
     parser.add_argument("--cloud-project")
     parser.add_argument(
-        "--pipeline", choices=("streaming", "legacy"), default="streaming"
+        "--pipeline", choices=("auto", "streaming", "legacy"), default="auto"
     )
-    args = parser.parse_args(namespace=WorkerOptions())
+    args = parser.parse_args(argv, namespace=WorkerOptions())
     if args.text_only:
         if args.no_answer or args.no_transcription or args.list_devices:
             parser.error(
@@ -65,32 +67,43 @@ def parse_args() -> WorkerOptions:
     return args
 
 
-def list_devices(args: WorkerOptions) -> None:
-    """List Windows host endpoints or native input devices according to the selected pipeline."""
+def audio_pipeline(args: WorkerOptions) -> Literal["streaming", "legacy"]:
+    """Use the installed WASAPI host automatically on Windows or WSL and PortAudio elsewhere."""
     if (
-        args.pipeline == "streaming"
-        and args.playback_backend != "pulse"
-        and args.device is None
+        args.text_only
+        or args.pipeline == "legacy"
+        or args.playback_backend == "pulse"
+        or args.device is not None
     ):
+        return "legacy"
+    if args.pipeline == "streaming" or host_available(Path.cwd()):
+        return "streaming"
+    return "legacy"
+
+
+def list_devices(args: WorkerOptions) -> None:
+    """Report the active WASAPI endpoints or mark the PortAudio system defaults."""
+    if audio_pipeline(args) == "streaming":
         from xupon.adapters.audio.windows_host.client import AudioHost
 
         with AudioHost() as host:
             print(message("windows_input") + ": " + host.name)
             print(message("windows_output") + ": " + host.output_name)
         return
-    import sounddevice as sd
+    from xupon.adapters.audio.portaudio.devices import system_devices
 
-    default = sd.default.device[0]
-    inputs = [
-        (i, device)
-        for i, device in enumerate(sd.query_devices())
-        if device["max_input_channels"] > 0
-    ]
+    inputs, default, output = system_devices()
     if not inputs:
         raise RuntimeError(message("no_microphones"))
-    for index, device in inputs:
-        print(f"{'*' if index == default else ' '} {index}: {device['name']}")
-    print("* " + message("default_input"))
+    for index, name in inputs:
+        print(f"{'*' if index == default else ' '} {index}: {name}")
+    print(
+        "* " + message("default_input")
+        if default is not None
+        else message("microphone.no_default_input")
+    )
+    if output is not None:
+        print(f"{message('default_output')}: {output}")
 
 
 def dispatch(listen: Callable[[WorkerOptions], None]) -> None:

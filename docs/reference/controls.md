@@ -8,22 +8,22 @@ Run commands from the checkout. The installed command-line interface lists its o
 | --- | --- |
 | Try the dashboard without audio or accounts | `make dev ARGS=--demo` |
 | Preview animated eyes | `make run ARGS=--demo` |
-| Talk from the eyes view with Windows streaming audio in WSL | `make run` |
-| Talk from the eyes view with Linux audio | `make run ARGS="--pipeline legacy"` |
+| Talk from the eyes view with the default system microphone | `make run` |
 | Detect the wake word locally | `make dev ARGS=--no-transcription` |
 | Transcribe without generating a reply | `make dev ARGS=--no-answer` |
 | Read replies with voice synthesis off | `make dev ARGS=--no-voice` |
 | Chat without audio devices | `make dev` |
 
-Add `--pipeline legacy` to listening modes on native Linux. On WSL, choosing an explicit PortAudio device with `--device` or PulseAudio with `--playback-backend pulse` also selects the legacy listening path.
+Automatic audio uses the installed WASAPI host on Windows or WSL and the portable pipeline elsewhere. An explicit PortAudio device or PulseAudio output also selects the portable pipeline.
 
 | Option | Effect |
 | --- | --- |
-| `--list-devices`, `--device INDEX` | Inspect the default streaming devices, or add `--pipeline legacy` to list PortAudio inputs and select an index. |
+| `--list-devices`, `--device INDEX` | Inspect the WASAPI endpoints or list PortAudio inputs with the system default marked `*`. Use an index to override the input. |
+| `--pipeline MODE` | Use `auto` for system selection, `legacy` for portable audio, or `streaming` to require the WASAPI host. |
 | `--model PATH`, `--word LABEL` | Select the ONNX wake classifier and its display name. Keep shared extractors beside the classifier. |
 | `--threshold SCORE`, `--confirm-frames COUNT`, `--cooldown-ms MS` | Set minimum score, consecutive 80 ms frames, and minimum time between activations. Use the measured settings for your classifier. [Detector evaluation](../wake-word.md) |
 | `--raw-audio`, `--denoise` | Raw audio is the default. Select optional noise reduction explicitly and evaluate the detector with the same preprocessing. |
-| `--playback-backend BACKEND` | Choose `auto`, `windows` or `pulse`. The streaming host uses Windows WASAPI. In legacy mode, `auto` can use the Windows player on WSL. |
+| `--playback-backend BACKEND` | Choose `auto`, `windows` or `pulse`. In the portable pipeline, automatic output uses the installed Windows player on WSL or the system output. |
 | `--python PATH`, `--cloud-project PROJECT_ID` | Override the worker's Python interpreter or the Google Cloud project for one invocation. |
 
 A relative path supplied with `--model` is resolved from your shell's current directory. The default model path is relative to the installation.

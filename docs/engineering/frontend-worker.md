@@ -14,6 +14,8 @@ The keyboard and eyes views display an error dialog for worker startup failures 
 
 ## Native host and distribution
 
+The worker and its supervisor resolve the same audio options. Automatic mode uses the installed WASAPI executable on Windows or WSL and the portable pipeline on other hosts. The portable pipeline opens the system-selected PortAudio input at its native rate and publishes its name when samples arrive. Device listing reports the default PortAudio input and output without opening a stream.
+
 The Windows host exchanges length-prefixed packets with the worker. Capture packets carry device generation, sequence and PCM. Output control and playback acknowledgements are associated with a turn. A disconnected device can produce late packets, so keep these identifiers intact when changing the framing. The terminal receives derived levels and status through its separate JSON protocol. [Native packet codec and tests](../../native/audio-host/src/protocol.rs) · [Python host tests](../../tests/contracts/audio_host/test_audio_host.py)
 
 The host follows the Windows default input and output for the console role. Endpoint changes reopen the devices and invalidate queued audio for the old generation. During playback, wake detection depends on a usable echo-cancellation reference and timestamps. Use the host fixture for framing and test the real devices for acoustic behavior. [Windows endpoint changes](https://learn.microsoft.com/en-us/windows/win32/api/mmdeviceapi/nn-mmdeviceapi-immnotificationclient) · [Sonora audio processing](https://docs.rs/sonora/0.3.0/sonora/)

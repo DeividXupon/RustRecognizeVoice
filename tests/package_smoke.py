@@ -13,10 +13,14 @@ sys.path.insert(0, str(ROOT))
 from tests.support.terminal import Terminal, household  # noqa: E402
 
 
-def interactive(args: list[str], env: dict[str, str], expected: bytes) -> None:
+def interactive(
+    args: list[str], env: dict[str, str], expected: bytes, *, dashboard: bool = False
+) -> None:
     """Drive one packaged entry point and preserve its final screen if it fails."""
     reports = Path(os.environ.get("XUPON_TEST_REPORT", ROOT / "logs/tests"))
     with Terminal(args, env, reports / "package_smoke") as term:
+        if dashboard:
+            term.key(b"\t")
         term.shows(expected.decode())
         term.quit()
 
@@ -28,7 +32,7 @@ def main() -> None:
         root = Path(directory)
         env = household(root)
         interpreter = ["--python", sys.executable]
-        for flags in ([], ["--pipeline", "legacy"]):
+        for flags in (["--pipeline", "streaming"], ["--pipeline", "legacy"]):
             result = subprocess.run(
                 [binary, *interpreter, "--list-devices", *flags],
                 env=env,
@@ -42,12 +46,34 @@ def main() -> None:
             [binary, "--demo", "--python", str(root / "missing-python")], env, b"Demo"
         )
         for flags, indicator in (
-            ([], b"FixtureSpeaker"),
-            (["--device", "0"], b"FixtureMic"),
+            (["--pipeline", "streaming"], b"FixtureSpeaker"),
+            (["--device", "0"], b"SecondaryMic"),
         ):
             interactive(
                 [binary, *interpreter, "--no-transcription", *flags], env, indicator
             )
+        (root / ".runtime/audio-host/xupon-audio-host.exe").unlink()
+        devices = subprocess.run(
+            [binary, *interpreter, "--list-devices"],
+            env=env,
+            cwd=root,
+            check=True,
+            capture_output=True,
+            timeout=20,
+        ).stdout
+        assert b"* 1: FixtureMic" in devices
+        assert b"  0: SecondaryMic" in devices
+        assert b"FixtureOutput" in devices
+        interactive(
+            [binary, *interpreter, "--eyes", "--no-transcription"],
+            env,
+            b"FixtureMic",
+            dashboard=True,
+        )
+        with sqlite3.connect(root / "data/xupon.sqlite3") as conn:
+            assert conn.execute(
+                "SELECT mode FROM assistant_runs ORDER BY started_at DESC LIMIT 1"
+            ).fetchone() == ("legacy",)
         (root / ".env").write_text(
             "XUPON_UI_LANGUAGE=pt-BR\nXUPON_SPEECH_LANGUAGE=pt-BR\n"
         )
@@ -66,7 +92,9 @@ def main() -> None:
         assert not list((root / ".runtime/worker").iterdir()), (
             "A worker snapshot survived process shutdown"
         )
-        print("Packaged streaming, legacy, device listing and bilingual demo passed.")
+        print(
+            "Packaged WASAPI, system-default audio, device listing and bilingual demo passed."
+        )
 
 
 if __name__ == "__main__":

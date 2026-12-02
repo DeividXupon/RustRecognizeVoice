@@ -43,8 +43,8 @@ pub struct Args {
     /// Microphone index. Defaults to the system input
     #[arg(help = crate::tr!("Microphone index. Defaults to the system input", "Índice do microfone; por padrão usa a entrada padrão do sistema ao iniciar"), long)]
     pub device: Option<u32>,
-    /// List default devices, or all available inputs in legacy mode
-    #[arg(help = crate::tr!("List default devices, or all available inputs in legacy mode", "Mostra os dispositivos padrão; no modo legacy, lista as entradas disponíveis"), long, conflicts_with = "demo")]
+    /// List system audio devices and identify the default microphone
+    #[arg(help = crate::tr!("List audio devices and the default input", "Lista os dispositivos de áudio e a entrada padrão"), long, conflicts_with = "demo")]
     pub list_devices: bool,
     /// Python interpreter with dependencies installed. Uses the local .venv when available
     #[arg(help = crate::tr!("Python interpreter with dependencies installed. Uses the local .venv when available", "Interpretador com as dependências instaladas; procura .venv automaticamente"), long)]
@@ -61,11 +61,11 @@ pub struct Args {
     /// Apply optional noise reduction, which can affect voice timbre
     #[arg(help = crate::tr!("Apply optional noise reduction, which can affect voice timbre", "Ativa o filtro opcional de ruído; pode alterar o timbre da voz"), long, conflicts_with = "raw_audio")]
     pub denoise: bool,
-    /// Playback backend. Auto uses Windows on WSL and Pulse uses the Linux sound server
-    #[arg(help = crate::tr!("Playback backend. Auto uses Windows on WSL and Pulse uses the Linux sound server", "Saída de áudio: auto usa Windows no WSL; pulse usa o servidor Linux"), long, default_value = "auto", value_parser = ["auto", "windows", "pulse"])]
+    /// Playback backend. Auto selects an available system output
+    #[arg(help = crate::tr!("Playback backend. Auto selects the default audio output", "Saída de áudio: auto usa a saída padrão do sistema"), long, default_value = "auto", value_parser = ["auto", "windows", "pulse"])]
     pub playback_backend: String,
     /// Enable voice and select its audio pipeline
-    #[arg(help = crate::tr!("Enable voice and select its audio pipeline", "Ativa a voz e seleciona o pipeline de áudio"), long, default_value = "streaming", hide_default_value = true, value_parser = ["streaming", "legacy"])]
+    #[arg(help = crate::tr!("Audio pipeline. Auto selects the installed Windows host or system audio", "Pipeline de áudio. Auto seleciona o host Windows instalado ou o áudio do sistema"), long, default_value = "auto", value_parser = ["auto", "streaming", "legacy"])]
     pub pipeline: String,
 }
 

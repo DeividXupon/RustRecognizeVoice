@@ -4,6 +4,8 @@ Follow the recording through capture, recognition, response and playback. Use th
 
 ## From wake to a final transcript
 
+The portable capture adapter reads the current default PortAudio input when opening or reopening a stream. It pins the selected index for the device name, format and capture stream. An explicit device index overrides the system default. WSLg can use its default PulseAudio source. [Device discovery](../../backend/xupon/adapters/audio/portaudio/devices.py) · [Capture and reconnection](../../backend/xupon/adapters/audio/portaudio/microphone.py)
+
 The capture layer resamples device input to mono 16 kHz. Flushing the resampler returns its buffered tail so the result preserves the duration of the input. The worker feeds ordered frames to the classifier. A confirmed threshold crossing starts a backend turn. The wake decision has its own threshold, confirmation count and cooldown. Adjusting those settings changes false activations and missed calls. [Activation policy](../../backend/xupon/voice_interaction/wake_word/policy.py) · [Detector evaluation](../wake-word.md)
 
 After activation, the streaming pipeline waits for speech onset. It can send up to 320 ms of buffered audio so the recognizer receives the first phonemes. During a pause, Silero VAD and Smart Turn help decide when to finish. Smart Turn runs off the capture loop. Speech resuming invalidates an older completion decision. Streaming recognizers can publish partials to the display. Parakeet buffers the utterance through the local endpoint and provides the final transcript. Legacy uses a local silence timeout and also tracks transcript progress when the provider supplies it. Test both paths when changing their shared recognition interface. [Capture](../../backend/xupon/voice_interaction/capture/) · [Recognition providers](providers.md#uncloseai-parakeet-v3) · [Endpoint tests](../../tests/backend/voice/application/test_transcription__endpoints.py)
@@ -32,7 +34,7 @@ Local waiting sounds, attention cues and research confirmations share the same o
 
 ### Legacy playback
 
-The legacy player uses Windows output by default on WSL and system output elsewhere. An explicit PulseAudio selection uses the Linux sound server. PulseAudio playback completes when the output drains. Stopping playback interrupts the writer, and output failures are reported to the caller.
+The legacy player uses the installed Windows helper on WSL and system output elsewhere. An explicit PulseAudio selection uses the Linux sound server. PulseAudio playback completes when the output drains. Stopping playback interrupts the writer, and output failures are reported to the caller.
 
 The Windows helper opens the configured endpoint and confirms that audio has started. An invalid endpoint, startup error or missing confirmation fails playback. The helper accepts cancellation through a separate signal so closing standard input allows playback to continue. Stopping playback waits for the helper to exit. [Playback implementation](../../backend/xupon/voice_interaction/speech_output/playback.py)
 

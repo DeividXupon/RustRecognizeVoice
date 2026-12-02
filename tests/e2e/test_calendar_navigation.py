@@ -29,7 +29,14 @@ class CalendarJourney(TerminalJourney):
                 )
             )
         with Terminal(
-            [self.binary, "--python", sys.executable, "--no-transcription"],
+            [
+                self.binary,
+                "--python",
+                sys.executable,
+                "--no-transcription",
+                "--pipeline",
+                "streaming",
+            ],
             self.env,
             self.artifacts,
         ) as term:
