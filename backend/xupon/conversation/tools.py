@@ -4,7 +4,7 @@ from collections.abc import AsyncGenerator, Sequence
 from dataclasses import dataclass
 from typing import Protocol, TypedDict
 
-from xupon.features.calendar.records import CalendarResult
+from xupon.features.calendar.records import CalendarCommit, CalendarResult
 from xupon.features.people.records import Profile
 
 
@@ -92,7 +92,12 @@ class Calendar(Protocol):
         ...
 
     async def execute(
-        self, arguments: dict[str, object], /, *, author: dict[str, str] | None = None
+        self,
+        arguments: dict[str, object],
+        /,
+        *,
+        author: dict[str, str] | None = None,
+        on_commit: CalendarCommit | None = None,
     ) -> CalendarResult:
         """Apply the operation under the supplied author and return committed calendar state."""
         ...

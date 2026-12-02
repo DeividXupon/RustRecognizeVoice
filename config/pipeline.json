@@ -3,5 +3,6 @@
   "hesitation_seconds": 8,
   "conversation_initial_minutes": 15,
   "conversation_extension_minutes": 15,
+  "max_replans": 3,
   "audio_queue_chunks": 40
 }

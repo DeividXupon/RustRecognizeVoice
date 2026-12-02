@@ -22,6 +22,7 @@ from xupon.features.calendar.events import (
 from xupon.features.calendar.events import (
     validate_arguments as validate_calendar,
 )
+from xupon.features.calendar.records import CalendarCommit
 from xupon.features.calendar.service import spoken_result as calendar_spoken_result
 from xupon.features.people.profiles import PeopleError
 from xupon.features.people.workflow import AUTHOR_FUNCTION, NOTIFICATION_FUNCTION
@@ -34,7 +35,7 @@ from xupon.storage.spans import measure_tool
 async def execute_call(
     services: ToolServices,
     call: ToolCall,
-    render: Callable[[ToolCall, dict[str, object]], AsyncGenerator[str, None]],
+    render: Callable[[ToolCall, dict[str, object]], AsyncGenerator[str, None]] | None,
     *,
     conversation_id: str | None = None,
     on_intent: Callable[[str], None] | None = None,
@@ -42,6 +43,9 @@ async def execute_call(
     notification_permitted: bool = False,
     routed: bool = False,
     search_query: SearchQuery | None = None,
+    on_failure: Callable[[Exception], None] | None = None,
+    on_calendar_commit: CalendarCommit | None = None,
+    on_evidence: Callable[[dict[str, object]], None] | None = None,
 ) -> AsyncGenerator[str | dict[str, object], None]:
     """Validate feature arguments, execute one selected tool and yield progress and a grounded response."""
     from xupon.features.research.errors import ResearchError
@@ -159,13 +163,23 @@ async def execute_call(
             message=localized("tool_dispatch.opening_calendar"),
         )
         try:
-            if author:
+            if on_calendar_commit is not None:
+                calendar_result = await calendar.execute(
+                    args,
+                    author={"id": author["id"], "name": author["name"]}
+                    if author
+                    else None,
+                    on_commit=on_calendar_commit,
+                )
+            elif author:
                 calendar_result = await calendar.execute(
                     args, author={"id": author["id"], "name": author["name"]}
                 )
             else:
                 calendar_result = await calendar.execute(args)
         except CalendarError as error:
+            if on_failure is not None:
+                on_failure(error)
             yield dict(event="calendar", phase="error", message=str(error))
             yield str(error)
             return
@@ -232,6 +246,8 @@ async def execute_call(
         try:
             city, _, _ = validate_arguments(args)
         except WeatherError as error:
+            if on_failure is not None:
+                on_failure(error)
             raise AnswerError(str(error)) from error
         if on_intent:
             on_intent("tool")
@@ -247,13 +263,18 @@ async def execute_call(
         try:
             result = await weather.forecast(args)
         except WeatherError as error:
+            if on_failure is not None:
+                on_failure(error)
             yield dict(event="weather", phase="error", message=str(error))
             yield str(error)
             return
         yield dict(event="weather", phase="done", message="", data=result)
-        async with aclosing(render(call, result)) as stream:
-            async for text in stream:
-                yield text
+        if on_evidence is not None:
+            on_evidence(result)
+        if render is not None:
+            async with aclosing(render(call, result)) as stream:
+                async for text in stream:
+                    yield text
         return
     if research is None:
         raise AnswerError(localized("tool_dispatch.research_is_disabled", spoken=True))
@@ -276,6 +297,8 @@ async def execute_call(
         context = {"conversation_id": conversation_id} if conversation_id else {}
         result = await research.search(query, **context)
     except ResearchError as error:
+        if on_failure is not None:
+            on_failure(error)
         result = {"error": str(error), "text": "", "sources": []}
         yield {
             "event": "research",
@@ -284,7 +307,9 @@ async def execute_call(
             "message": str(error),
             "sources": [],
         }
-    except Exception:
+    except Exception as error:
+        if on_failure is not None:
+            on_failure(error)
         message = localized(
             "tool_dispatch.unable_to_complete_the_web_search", spoken=True
         )
@@ -314,6 +339,9 @@ async def execute_call(
     evidence = {"text": result.get("text", ""), "sources": result.get("sources", [])}
     if search.dates:
         evidence["resolved_dates"] = search.dates
-    async with aclosing(render(call, evidence)) as stream:
-        async for text in stream:
-            yield text
+    if on_evidence is not None:
+        on_evidence(evidence)
+    if render is not None:
+        async with aclosing(render(call, evidence)) as stream:
+            async for text in stream:
+                yield text

@@ -3,12 +3,14 @@
 from collections.abc import Callable, Mapping
 
 from xupon.bootstrap.providers import ProviderSettings, selected
-from xupon.conversation.routing.contracts import IntentRouter
+from xupon.conversation.routing.contracts import ConfiguredIntentModel
 
-RouterFactory = Callable[[str | None, ProviderSettings], IntentRouter]
+RouterFactory = Callable[[str | None, ProviderSettings], ConfiguredIntentModel]
 
 
-def gemini_router(project: str | None, settings: ProviderSettings) -> IntentRouter:
+def gemini_router(
+    project: str | None, settings: ProviderSettings
+) -> ConfiguredIntentModel:
     """Construct the dedicated Vertex intent model with its own prompt context."""
     if (
         "gemini" in settings.chain("llm", settings.llm)
@@ -27,7 +29,9 @@ def gemini_router(project: str | None, settings: ProviderSettings) -> IntentRout
     return GeminiIntentRouter(client, regional().speech_language)
 
 
-def kilo_router(project: str | None, settings: ProviderSettings) -> IntentRouter:
+def kilo_router(
+    project: str | None, settings: ProviderSettings
+) -> ConfiguredIntentModel:
     """Build intent routing with the Kilo key and the independently selected model."""
     from xupon.adapters.intent_routing.kilo.router import KiloIntentRouter
     from xupon.bootstrap.regional import regional
@@ -35,7 +39,9 @@ def kilo_router(project: str | None, settings: ProviderSettings) -> IntentRouter
     return KiloIntentRouter(settings.kilo_router_model, regional().speech_language)
 
 
-def groq_router(project: str | None, settings: ProviderSettings) -> IntentRouter:
+def groq_router(
+    project: str | None, settings: ProviderSettings
+) -> ConfiguredIntentModel:
     """Build intent routing with the configured Groq model."""
     from xupon.adapters.intent_routing.groq.router import GroqIntentRouter
     from xupon.bootstrap.regional import regional
@@ -43,7 +49,9 @@ def groq_router(project: str | None, settings: ProviderSettings) -> IntentRouter
     return GroqIntentRouter(settings.groq_router_model, regional().speech_language)
 
 
-def openrouter_router(project: str | None, settings: ProviderSettings) -> IntentRouter:
+def openrouter_router(
+    project: str | None, settings: ProviderSettings
+) -> ConfiguredIntentModel:
     """Build intent routing with the configured OpenRouter model."""
     from xupon.adapters.intent_routing.openrouter.router import OpenRouterIntentRouter
     from xupon.bootstrap.regional import regional
@@ -53,7 +61,9 @@ def openrouter_router(project: str | None, settings: ProviderSettings) -> Intent
     )
 
 
-def claude_router(project: str | None, settings: ProviderSettings) -> IntentRouter:
+def claude_router(
+    project: str | None, settings: ProviderSettings
+) -> ConfiguredIntentModel:
     """Bind Claude tool use to the independent intent model."""
     from xupon.adapters.intent_routing.claude.router import ClaudeIntentRouter
     from xupon.bootstrap.regional import regional
@@ -61,7 +71,9 @@ def claude_router(project: str | None, settings: ProviderSettings) -> IntentRout
     return ClaudeIntentRouter(settings.claude_router_model, regional().speech_language)
 
 
-def openai_router(project: str | None, settings: ProviderSettings) -> IntentRouter:
+def openai_router(
+    project: str | None, settings: ProviderSettings
+) -> ConfiguredIntentModel:
     """Bind native tool selection to the installation's OpenAI routing model."""
     from xupon.adapters.intent_routing.openai.router import OpenAIIntentRouter
     from xupon.bootstrap.regional import regional
@@ -74,7 +86,7 @@ def build_router(
     *,
     settings: ProviderSettings | None = None,
     factories: Mapping[str, RouterFactory] | None = None,
-) -> IntentRouter:
+) -> ConfiguredIntentModel:
     """Resolve the configured intent provider and the route-history budget."""
     config = settings if settings is not None else ProviderSettings.load()
     registry = (

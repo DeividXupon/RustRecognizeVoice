@@ -71,7 +71,7 @@ def apply_transcription(self: Conversation, event: str, **raw_fields: object) ->
         if self.memory_token is not None:
             return  # A repeated final for the same turn must not create another question.
         # Strip a repeated wake word in the continuation window before routing the request.
-        original = fields.get("text", "").strip()
+        original = fields.get("text", "")
         text = clean_question(original)
         fields["text"] = text
         if original and not text:
@@ -89,7 +89,15 @@ def apply_transcription(self: Conversation, event: str, **raw_fields: object) ->
         history: list[HistoryItem] = []
         if self.question:
             self.memory_token, history = self.memory.begin(
-                self.question, automatic_reset=not self.routed, worker_turn=self.id
+                self.question,
+                automatic_reset=not self.routed,
+                worker_turn=self.id,
+                include_turn_ids=getattr(
+                    getattr(self.runtime, "answers", None),
+                    "supports_request_context",
+                    False,
+                )
+                is True,
             )
             self._context_event()
 
@@ -117,6 +125,7 @@ def apply_transcription(self: Conversation, event: str, **raw_fields: object) ->
                     speaker=self.speaker_state,
                     clarify=clarify,
                     memory_token=self.memory_token,
+                    original_message=original,
                 )
             )
         else:

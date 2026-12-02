@@ -58,7 +58,7 @@ Set `XUPON_PIPER_MODEL` to use another installed voice and `XUPON_PIPER_PORT` to
 2. Set `GOOGLE_CLOUD_PROJECT` in the launcher's environment or enter the project ID under **Google account** in the dashboard. You can select another project for a single run with `--cloud-project PROJECT_ID`. [Cloud configuration template](../../config/cloud.example.json)
 3. Install the Google Cloud CLI and make `gcloud` available on `PATH` for dashboard authorization. In **Google account**, choose **Connect Google account**, authorize with the account that has access and paste the code. Xupon saves the ADC file in `data/dashboard/google/` within the installation and refreshes tokens from that file during use. Automated deployments can explicitly select another ADC file with `GOOGLE_APPLICATION_CREDENTIALS`. [Dashboard settings](../reference/configuration.md#configure-from-a-phone-or-computer)
 
-Run `bash scripts/run.sh --no-voice` and ask a question to test routing and writing before enabling synthesis. A standalone question normally needs a classification and a written answer. A tool request also needs branch-specific function selection, and an ambiguous follow-up may need a second classification. The calendar speaks its stored outcome directly. [Routing architecture](../architecture.md#intent-routing)
+Run `bash scripts/run.sh --no-voice` and ask a question to test routing and writing before enabling synthesis. The intent model resolves relevant context, extracts the goal, proposes an action and evaluates the result. The independent writer prepares a candidate reply for evaluation. A simple verified calendar action can use its stored outcome as the spoken receipt. [Routing architecture](../architecture.md#intent-routing)
 
 To select **Google Speech** for transcription, enable the Cloud Speech-to-Text API (`speech.googleapis.com`) and set `XUPON_STT_PROVIDER=google`. Both modes use the same Google credentials as Gemini. Google transcription and ElevenLabs synthesis can be selected independently. [Provider settings](../reference/configuration.md)
 
@@ -76,7 +76,7 @@ Use `XUPON_ROUTER_PROVIDER=kilo` and `XUPON_KILO_ROUTER_MODEL` for intent overri
 
 ## Connect Groq or OpenRouter for intent
 
-Under **Services → Intent provider**, select **Groq** or **OpenRouter**, enter the selected provider's API key and save. Groq defaults to `openai/gpt-oss-20b` and OpenRouter defaults to `baidu/ernie-5.5-flash-preview:free`. Both defaults have free quotas and require a key. An alternate model needs JSON Schema output and native function calls. Set the reply writer independently under **Reply provider**. [Groq limits](https://console.groq.com/docs/rate-limits) · [OpenRouter free variants](https://openrouter.ai/docs/guides/routing/model-variants/free)
+Under **Services → Intent provider**, select **Groq** or **OpenRouter**, enter the selected provider's API key and save. Groq defaults to `openai/gpt-oss-20b` and OpenRouter defaults to `baidu/ernie-5.5-flash-preview:free`. Both defaults have free quotas and require a key. An alternate model needs JSON Schema output for the structured request stages. Set the reply writer independently under **Reply provider**. [Groq limits](https://console.groq.com/docs/rate-limits) · [OpenRouter free variants](https://openrouter.ai/docs/guides/routing/model-variants/free)
 
 ### Choose an intent or reply model
 
@@ -93,7 +93,7 @@ Under **Services**, select **OpenAI** for voice input, intent, replies, voice ou
 | Service | Default model | Behavior |
 | --- | --- | --- |
 | Voice input | `gpt-transcribe` | Transcribes one completed 16 kHz WAV per utterance with the configured language hint. Both capture modes receive a final transcript. |
-| Intent | `gpt-5.4-nano` | Classifies the utterance, recovers unclear transcripts and selects native function calls validated by the coordinator. |
+| Intent | `gpt-5.4-nano` | Resolves context, extracts goals, proposes validated decisions and evaluates results. |
 | Replies | `gpt-5.4-mini` | Streams visible Responses API text using the authorized history and tool results. |
 | Voice output | `gpt-realtime-2.1-mini`, voice `marin` | Reads the writer's reply via a text-only Realtime request. The streaming worker plays 24 kHz PCM and the legacy worker receives a WAV. |
 | Web research | `gpt-5.4-mini` | Requires the hosted web search tool, supplies the speech country when known, and sends the cited passages and public URLs to the writer. A search without usable citations advances the cascade. |
@@ -106,7 +106,7 @@ The audio selectors also offer the older `gpt-4o-mini-transcribe` and `gpt-4o-mi
 
 Select **Claude** in **Services** for intent routing, text replies or web research. Each service has its own model and fallback order. Set `ANTHROPIC_API_KEY` or enter the key once under service credentials. [Anthropic API keys](https://platform.claude.com/settings/keys)
 
-Routing uses Haiku 5.5 by default. It classifies requests, proposes transcript repairs and selects one tool within the chosen branch. Xupon validates the decision before dispatch. Replies use Sonnet 5.5 by default and stream visible text to the selected output. Each model field accepts a supported model ID. [Claude models](https://platform.claude.com/docs/en/models/overview)
+The intent stages use Haiku 5.5 by default. Xupon validates the structured output and checks each proposed tool action before dispatch. Replies use Sonnet 5.5 by default. The orchestrator evaluates the candidate before releasing it to the selected output. Each model field accepts a supported model ID. [Claude models](https://platform.claude.com/docs/en/models/overview)
 
 Web research uses Sonnet 5.5 by default. Enable web search for your Anthropic organization. Xupon sends the public query and the configured speech country, allows one hosted search per attempt and passes public cited results to the independent writer. Incomplete or uncited responses trigger the next configured search engine. [Anthropic web search](https://platform.claude.com/docs/en/agents-and-tools/tool-use/web-search-tool)
 

@@ -21,6 +21,7 @@ class DashboardJourney(TerminalJourney):
         bundled provider marks are served as SVG, and Activity can hide generic startup logs.
         New personalities stay inactive until selected. The selected profile applies after playback.
         The research engine order, Exa mode and SearXNG address persist, and only provider key status reaches the browser.
+        The replan budget accepts zero, rejects values above three and persists across restart.
         Google is configured only after dashboard login. The saved Piper selection applies on restart.
 
         Source: docs/engineering/frontend-worker.md#local-web-dashboard
@@ -176,6 +177,8 @@ class DashboardJourney(TerminalJourney):
             self.assertEqual(data["values"]["searxng_url"], "")
             self.assertEqual(data["values"]["conversation_initial_minutes"], "15")
             self.assertEqual(data["values"]["conversation_extension_minutes"], "15")
+            self.assertEqual(data["values"]["max_replans"], "3")
+            self.assertEqual(request("/api/settings", {"max_replans": "4"})[0], 400)
             self.assertEqual(
                 request("/api/settings", {"stt": "google"}, "https://example.org")[0],
                 403,
@@ -256,6 +259,7 @@ class DashboardJourney(TerminalJourney):
                     "kilo_router_model": "vendor/intent",
                     "kilo_model": "vendor/replies:free",
                     "kilo_api_key": "fictional-kilo-key-for-test",
+                    "max_replans": "0",
                 },
             )
             self.assertEqual(status, 200, raw)
@@ -297,6 +301,9 @@ class DashboardJourney(TerminalJourney):
             self.assertEqual(
                 json.loads(request(personality_path)[1])["active_id"],
                 saved_profile["id"],
+            )
+            self.assertEqual(
+                json.loads(request("/api/settings")[1])["values"]["max_replans"], "0"
             )
             self.assertEqual(request("/api/settings", {"llm": "groq"})[0], 400)
             self.assertEqual(request("/api/settings", {"llm": "openrouter"})[0], 400)

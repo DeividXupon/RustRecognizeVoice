@@ -7,7 +7,7 @@ from typing import Protocol
 
 from xupon.bootstrap.regional import message
 from xupon.features.research.citations import public_url
-from xupon.features.research.errors import ResearchError
+from xupon.features.research.errors import ResearchError, ResearchNoEvidence
 
 # Bound the writer's input and the source list shown in the terminal.
 RESULT_LIMIT = 10
@@ -56,7 +56,7 @@ def search_result(
             if len(sources) == RESULT_LIMIT:
                 break
     if not sources:
-        raise ResearchError(message("research.engine_no_sources", engine=engine))
+        raise ResearchNoEvidence(message("research.engine_no_sources", engine=engine))
     return {"engine": engine, "text": "\n\n".join(excerpts), "sources": sources}
 
 
@@ -103,13 +103,17 @@ class DirectResearch:
         self, query: str, *, conversation_id: str | None = None
     ) -> dict[str, object]:
         """Fall back on expected failures only and let cancellation stop the chain."""
-        failures = []
+        failures: list[ResearchError] = []
         for engine in self.engines:
             try:
                 return await engine.search(query)
             except ResearchError as error:
-                failures.append(str(error))
-        raise ResearchError(" · ".join(failures))
+                failures.append(error)
+        detail = " · ".join(map(str, failures))
+        for failure in failures:
+            if not isinstance(failure, ResearchNoEvidence):
+                raise ResearchError(detail) from failure
+        raise ResearchNoEvidence(detail)
 
     def close(self) -> None:
         """Complete worker shutdown. Each search owns its own transport."""

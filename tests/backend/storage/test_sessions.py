@@ -127,6 +127,9 @@ class SessionHistoryTests(unittest.TestCase):
         memory.close()
         session = memory.session_id
         with self.db.transaction() as conn:
+            conn.execute("DROP TRIGGER discard_request_content")
+            for table in ("request_events", "request_turns", "requests"):
+                conn.execute(f"DROP TABLE {table}")
             conn.execute("DROP TABLE session_history")
             conn.execute("DROP TABLE routing_trace")
             conn.execute("ALTER TABLE provider_calls DROP COLUMN diagnostics")

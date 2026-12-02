@@ -130,7 +130,8 @@ export default function TurnFlow({ steps, data, t }: { steps: FlowStep[]; data: 
           <Button variant="outline" size="icon" title={t.flowFit} aria-label={t.flowFit} onClick={() => chart.current?.fit()}><Maximize size={16} /></Button>
         </div>}
       </div>
-      {showIntent ? <IntentFlow steps={routing} start={data.turn.started_at} t={t} /> : <>
+      {showIntent ? <IntentFlow steps={routing} start={data.request?.started_at ?? data.turn.started_at}
+        elapsedLabel={data.request ? t.flowRequestElapsed : t.flowElapsed} t={t} /> : <>
         <div className="turn-flow-canvas" id={id} ref={canvas} onKeyDownCapture={selectWithKeyboard} />
         <label className="flow-stage-picker">
           {t.providerOperation}

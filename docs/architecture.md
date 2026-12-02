@@ -27,17 +27,17 @@ The terminal and worker exchange JSON Lines. The worker and native host use leng
 
 ## Intent routing
 
-An independent model classifies the utterance, then selects functions within the chosen branches. The feature executes validated calls. A text-only writer can explain the results. [Routing, context and tool execution](engineering/intent-routing.md)
+A Context Resolver grounds the final transcript in relevant conversation evidence. Intent Understanding describes the user's objective. The Policy Engine proposes an action, reply or question using that objective and the installed capabilities. The feature dispatch executes validated calls, and the Result Evaluator can release an evaluated reply or return to policy within the configured limit. SQLite links the checkpoints to one logical request. [Request lifecycle](engineering/intent-routing.md) · [Request journal](engineering/storage.md#request-journal)
 
 ### Evaluate the router
 
-Compare the previous combined model and the isolated router on paired English and Portuguese dialogue. [Corpus, commands and scoring](engineering/intent-routing.md#evaluate-the-router)
+Compare routes, observed effects and goal satisfaction on paired English and Portuguese dialogue. [Corpus, commands and scoring](engineering/intent-routing.md#evaluate-the-router)
 
 ## Replace a provider
 
 Each cloud capability has a contract and a startup setting. [Implement and test a replacement](engineering/providers.md)
 
-The [worker entry point](../backend/xupon/bootstrap/worker.py) selects the batch or [streaming pipeline](../backend/xupon/bootstrap/streaming_worker.py). The router [plans validated steps](../backend/xupon/conversation/routing/planning.py) before the coordinator dispatches them. Both routing modes share [tool execution](../backend/xupon/conversation/tool_execution.py).
+The [worker entry point](../backend/xupon/bootstrap/worker.py) selects the batch or [streaming pipeline](../backend/xupon/bootstrap/streaming_worker.py). Both voice modes use the same [request orchestrator](../backend/xupon/conversation/requests/orchestrator.py) and [tool execution](../backend/xupon/conversation/tool_execution.py).
 
 ## Automated checks
 

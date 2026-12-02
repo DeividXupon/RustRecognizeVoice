@@ -183,7 +183,7 @@ mod tests {
         for event in data["wake_events"].as_array().unwrap() {
             serde_json::from_value::<WorkerEvent>(event.clone()).unwrap();
         }
-        for (key, message) in [("version", "supports up to 5"), ("lock", "Another process")] {
+        for (key, message) in [("version", "supports up to 6"), ("lock", "Another process")] {
             let reply = data["storage_failures"][key].to_string();
             let error = supervision::apply_startup_reply(reply.as_bytes()).unwrap_err();
             assert!(error.to_string().contains(message));

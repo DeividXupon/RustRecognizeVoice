@@ -32,6 +32,10 @@ from xupon.conversation.routing.recovery import (
     read_recovery,
     recovery_request,
 )
+from xupon.conversation.routing.structured_model import (
+    structured_input,
+    structured_result,
+)
 from xupon.conversation.tools import ToolCall
 from xupon.storage.provider_details import (
     ProviderFailure,
@@ -113,19 +117,14 @@ class ChatCompletionsIntentRouter:
             self._unavailable("auth")
         return key
 
-    def _request(
-        self, instruction: str, text: str | RouteStep, context: RouteContext
-    ) -> dict[str, object]:
-        """Send only the operation instructions and shared bounded routing evidence."""
+    def _request(self, instruction: str, evidence: str) -> dict[str, object]:
+        """Keep the system instruction separate from the encoded operation evidence."""
         return {
             **self._request_options,
             "model": self.model,
             "messages": [
                 {"role": "system", "content": instruction},
-                {
-                    "role": "user",
-                    "content": evidence_json(text, self.language, context),
-                },
+                {"role": "user", "content": evidence},
             ],
         }
 
@@ -177,6 +176,14 @@ class ChatCompletionsIntentRouter:
             raise RoutingError("Invalid intent provider response")
         if error := data.get("error"):
             self._completion_error(response, raw, error)
+        raw_counts = data.get("usage")
+        usage.counts = {
+            name: count
+            for name in USAGE_FIELDS
+            if isinstance(raw_counts, dict)
+            and type(count := raw_counts.get(name)) is int
+            and count >= 0
+        }
         choices = data.get("choices")
         if not isinstance(choices, list) or len(choices) != 1:
             raise RoutingError("Expected one routing candidate")
@@ -189,14 +196,6 @@ class ChatCompletionsIntentRouter:
             or not isinstance(reply := choice.get("message"), dict)
         ):
             raise RoutingError("Incomplete routing candidate")
-        raw_counts = data.get("usage")
-        usage.counts = {
-            name: count
-            for name in USAGE_FIELDS
-            if isinstance(raw_counts, dict)
-            and type(count := raw_counts.get(name)) is int
-            and count >= 0
-        }
         return reply
 
     async def _structured(
@@ -204,12 +203,11 @@ class ChatCompletionsIntentRouter:
         instruction: str,
         schema: dict[str, object],
         name: str,
-        text: str,
-        context: RouteContext,
+        evidence: str,
         usage: _Usage,
     ) -> str:
         """Return one complete JSON message with no native function call."""
-        payload = self._request(instruction, text, context)
+        payload = self._request(instruction, evidence)
         # The shared schema allows optional fields. The local validator checks them.
         payload["response_format"] = {
             "type": "json_schema",
@@ -222,6 +220,28 @@ class ChatCompletionsIntentRouter:
             raise RoutingError("Expected a structured route decision")
         return encoded
 
+    async def complete_structured(
+        self,
+        operation: str,
+        system: str,
+        payload: Mapping[str, object],
+        schema: dict[str, object],
+    ) -> dict[str, object]:
+        """Run one structured request on the configured Chat Completions model."""
+        evidence = structured_input(operation, payload)
+        usage = _Usage()
+        with provider_attempt(
+            self._provider,
+            "routing",
+            self.model,
+            owner=usage,
+            operation=operation,
+            include_failed_usage=True,
+        ) as diagnostics:
+            encoded = await self._structured(system, schema, operation, evidence, usage)
+            diagnostics["response"] = _diagnostic("stop", usage.counts, {})
+            return structured_result(encoded, schema)
+
     async def classify(
         self, text: str, routes: Sequence[str], context: RouteContext = ()
     ) -> tuple[RouteStep, ...]:
@@ -232,7 +252,11 @@ class ChatCompletionsIntentRouter:
         ) as diagnostics:
             instruction, schema = classification_request(routes)
             encoded = await self._structured(
-                instruction, schema, "route_decision", text, context, usage
+                instruction,
+                schema,
+                "route_decision",
+                evidence_json(text, self.language, context),
+                usage,
             )
             steps = route_decision(encoded, schema, text, routes, context)
             diagnostics["response"] = _diagnostic(
@@ -256,7 +280,11 @@ class ChatCompletionsIntentRouter:
         ) as diagnostics:
             instruction, schema = recovery_request(routes)
             encoded = await self._structured(
-                instruction, schema, "transcript_recovery", text, context, usage
+                instruction,
+                schema,
+                "transcript_recovery",
+                evidence_json(text, self.language, context),
+                usage,
             )
             recovery = read_recovery(encoded, text, routes, context)
             diagnostics["response"] = _diagnostic(
@@ -279,7 +307,9 @@ class ChatCompletionsIntentRouter:
             self._provider, "routing", self.model, owner=usage, operation="select"
         ) as diagnostics:
             instruction, specs = selection_request(tools, hints)
-            payload = self._request(instruction, step, context)
+            payload = self._request(
+                instruction, evidence_json(step, self.language, context)
+            )
             payload["tools"] = [
                 {
                     "type": "function",

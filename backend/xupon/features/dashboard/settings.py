@@ -56,6 +56,7 @@ PROFILES = {
     "windows_output_device": "audio",
     "conversation_initial_minutes": "pipeline",
     "conversation_extension_minutes": "pipeline",
+    "max_replans": "pipeline",
 }
 ENV = {
     **{k: f"XUPON_{k.upper()}" for k in db_settings.PROVIDER_DEFAULTS},
@@ -169,8 +170,12 @@ def settings(
     values["searxng_url"] = (
         external_searxng_url(endpoint) or "" if isinstance(endpoint, str) else ""
     )
-    for key in ("conversation_initial_minutes", "conversation_extension_minutes"):
-        values[key] = str(values[key] if values[key] != "" else DEFAULT_CONTEXT_MINUTES)
+    for key, default_count in (
+        ("conversation_initial_minutes", DEFAULT_CONTEXT_MINUTES),
+        ("conversation_extension_minutes", DEFAULT_CONTEXT_MINUTES),
+        ("max_replans", db_settings.DEFAULT_MAX_REPLANS),
+    ):
+        values[key] = str(values[key] if values[key] != "" else default_count)
     values["windows_output_device"] = values["windows_output_device"] or ""
     locked = locked_fields()
     if os.environ.get("XUPON_DASHBOARD_PROJECT"):
@@ -373,6 +378,7 @@ def _parse_field(field: str, value: str) -> object:
         ("speaker_identification", ("none", "elevenlabs", "sherpa_onnx")),
         ("research_enabled", ("true", "false")),
         ("exa_model", tuple(EXA_MODELS)),
+        ("max_replans", ("0", "1", "2", "3")),
     )
     if any(field == key and value not in allowed for key, allowed in choices):
         raise InputError("invalid_settings")
@@ -413,6 +419,8 @@ def _parse_field(field: str, value: str) -> object:
         raise InputError("invalid_settings")
     if field == "windows_output_device":
         return value or None
+    if field == "max_replans":
+        return int(value)
     if field in ("conversation_initial_minutes", "conversation_extension_minutes"):
         minutes = int(value)
         if not 1 <= minutes <= 1440:

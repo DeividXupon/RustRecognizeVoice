@@ -44,7 +44,7 @@ Choose the measurement that matches the change.
 | --- | --- | --- |
 | When did the user start hearing the response? | Open a turn in Activity or query `turn_metrics` in the [installation database](storage.md). To measure sound at the listener, record the real speaker output. | `response_latency_ms` spans last detected speech to confirmed reply output when both timestamps exist. |
 | How long do the text and voice transports take together? | Run [benchmark-pipeline.py](../../scripts/benchmark-pipeline.py). | Writer request to first audio delivered to the client. Legacy delivers a complete WAV. Streaming delivers the first PCM block. |
-| What does intent classification add? | Use the [router evaluation](intent-routing.md#evaluate-the-router) with its optional TTS measurement. | Final text input through routing to the first synthesized audio bytes. |
+| How long do request understanding and execution take? | Use the request evaluation for text-stage latency and `voice.turn` for packaged audio timing. | Final text input to the evaluated reply, and end of speech to playback. |
 
 Preview the transport benchmark offline.
 

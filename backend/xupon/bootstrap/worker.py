@@ -137,22 +137,19 @@ def _listen_legacy(args: WorkerOptions, lifecycle: contextlib.ExitStack) -> None
         if event == "speaker":
             publish_speaker(event, **fields)
             return
+        original = fields.get("text", "")
         if event == "transcription" and fields.get("phase") == "done":
-            fields["text"] = clean_question(fields.get("text", ""))
+            fields["text"] = clean_question(original)
         emit(event, **fields)
         if context and event == "transcription" and fields.get("phase") == "done":
-            history = context.begin(fields["id"], fields.get("text", ""))
-            if answers and history is not None:
-                answers.start(
-                    fields["id"],
-                    fields.get("text", ""),
-                    history=history,
-                    conversation_id=context.memory.session_id,
-                    turn_id=context.token,
-                    speaker=speaker_states.setdefault(
-                        fields["id"], {"phase": "idle", "speaker_id": ""}
-                    ),
-                )
+            context.handoff(
+                fields,
+                original,
+                answers,
+                speaker_states.setdefault(
+                    fields["id"], {"phase": "idle", "speaker_id": ""}
+                ),
+            )
 
     if not args.no_transcription:
         try:

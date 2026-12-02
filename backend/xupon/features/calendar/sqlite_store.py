@@ -23,7 +23,11 @@ from xupon.features.calendar.events import (
     fold,
 )
 from xupon.features.calendar.holidays import Holiday, HolidaySource, holiday
-from xupon.features.calendar.records import CalendarEvent, CalendarResult
+from xupon.features.calendar.records import (
+    CalendarCommit,
+    CalendarEvent,
+    CalendarResult,
+)
 from xupon.storage.database import current
 
 DATABASE = Path("data/calendar/calendar.sqlite3")
@@ -113,7 +117,11 @@ class CalendarStore:
             raise CalendarError(message("calendar.storage", spoken=True)) from error
 
     def apply_and_read(
-        self, args: CalendarCommand, author: dict[str, str] | None = None
+        self,
+        args: CalendarCommand,
+        author: dict[str, str] | None = None,
+        *,
+        on_commit: CalendarCommit | None = None,
     ) -> CalendarResult:
         """Apply one validated action and read the resulting calendar in the same transaction."""
         if args["acao"] in ("remover", "remover_todos") and (
@@ -250,21 +258,24 @@ class CalendarStore:
                 "SELECT * FROM events WHERE date LIKE ? ORDER BY date, time, created_at",
                 (args["data"][:7] + "-%",),
             ).fetchall()
+            result: CalendarResult = {
+                "events": [cast(CalendarEvent, dict(row)) for row in rows],
+                "created": created_count > 0,
+                "event_id": affected["id"] if affected else "",
+                "status": status,
+                "affected_event": cast(CalendarEvent | None, affected),
+                "candidates": [cast(CalendarEvent, item) for item in candidates],
+                "created_count": created_count,
+                "existing_count": existing_count,
+                "removed_count": removed_count,
+                "scope": "" if args["acao"] == "criar_lote" else args.get("escopo", ""),
+                "removal_author": author["name"] if author else "",
+                "protected_count": protected_count,
+            }
+            if on_commit is not None:
+                on_commit(conn, result)
             conn.commit()
-        return {
-            "events": [cast(CalendarEvent, dict(row)) for row in rows],
-            "created": created_count > 0,
-            "event_id": affected["id"] if affected else "",
-            "status": status,
-            "affected_event": cast(CalendarEvent | None, affected),
-            "candidates": [cast(CalendarEvent, item) for item in candidates],
-            "created_count": created_count,
-            "existing_count": existing_count,
-            "removed_count": removed_count,
-            "scope": "" if args["acao"] == "criar_lote" else args.get("escopo", ""),
-            "removal_author": author["name"] if author else "",
-            "protected_count": protected_count,
-        }
+        return result
 
     def cached_holidays(
         self, year: int, source: HolidaySource

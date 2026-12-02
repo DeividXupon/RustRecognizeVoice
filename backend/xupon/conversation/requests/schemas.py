@@ -1,0 +1,228 @@
+"""Bound and validate structured output shared by the request model providers."""
+
+from typing import Literal, cast
+
+from jsonschema import Draft202012Validator
+
+from xupon.conversation.requests.contracts import (
+    Action,
+    Decision,
+    Evaluation,
+    IntentKind,
+    JsonObject,
+    Policy,
+    RequestError,
+    StructuredIntent,
+    object_value,
+    strings,
+)
+
+
+def _text(length: int = 1200, *, empty: bool = False) -> JsonObject:
+    """Limit a text field in characters and reject empty required values locally."""
+    return {"type": "string", "minLength": int(not empty), "maxLength": length}
+
+
+def _array(item: JsonObject, limit: int = 16) -> JsonObject:
+    """Cap collection sizes to keep voice-turn model payloads bounded."""
+    return {"type": "array", "items": item, "maxItems": limit}
+
+
+def _object(properties: dict[str, JsonObject], *optional: str) -> JsonObject:
+    """Require every contract field except those explicitly declared optional."""
+    return {
+        "type": "object",
+        "properties": properties,
+        "required": [name for name in properties if name not in optional],
+        "additionalProperties": False,
+    }
+
+
+def _enum(*values: str) -> JsonObject:
+    """Declare an accepted set of model-produced labels."""
+    return {"type": "string", "enum": list(values)}
+
+
+_BOOL: JsonObject = {"type": "boolean"}
+_JSON: JsonObject = {"type": "object", "maxProperties": 24}
+_STRINGS = _array(_text())
+_LEVEL = _enum("low", "medium", "high")
+_DECISION = _enum("execute_tool", "respond", "clarify", "confirm")
+_STEP = {"decision": _DECISION, "action": _JSON}
+_INDEXES = _array({"type": "integer", "minimum": 0})
+
+CONTEXT_SCHEMA = _object(
+    {
+        "resolved_message": _text(8000),
+        "resolved_references": _array(
+            _object(
+                {
+                    "reference": _text(200),
+                    "value": _text(200),
+                    "source": _enum(
+                        "conversation_history", "session_summary", "pending_request"
+                    ),
+                    "source_id": _text(200),
+                }
+            )
+        ),
+        "relevant_context": _object(
+            {
+                "current_topic": _text(80, empty=True),
+                "history_ids": _array(_text(200), 25),
+            }
+        ),
+        "unresolved_references": _STRINGS,
+        "resumes_pending": _BOOL,
+        "transcript_edits": _array(
+            _object({"source": _text(48), "replacement": _text(48)}), 2
+        ),
+    },
+    "transcript_edits",
+)
+INTENT_SCHEMA = _object(
+    {
+        "goal": _text(),
+        "intent": _enum(
+            "conversation", "explanation", "information_retrieval", "action", "mixed"
+        ),
+        "explicit_requirements": _STRINGS,
+        "entities": {
+            "type": "object",
+            "maxProperties": 24,
+            "additionalProperties": {
+                "type": ["string", "integer", "number", "boolean", "null"]
+            },
+        },
+        "constraints": _STRINGS,
+        "preferences": _STRINGS,
+        "implicit_inferences": _STRINGS,
+        "topic_note": _object({"subject": _text(80), "detail": _text(180, empty=True)}),
+    },
+    "topic_note",
+)
+POLICY_SCHEMA = _object(
+    {
+        **_STEP,
+        "ambiguity": _object(
+            {"blocking": _BOOL, "missing_required_information": _STRINGS}
+        ),
+        "assumptions": _STRINGS,
+        "risk": _object({"action_risk": _LEVEL, "wrong_assumption_cost": _LEVEL}),
+        "reason": _text(),
+        "remaining_actions": _array(_object(_STEP), 15),
+    },
+    "remaining_actions",
+)
+EVALUATION_SCHEMA = _object(
+    {
+        "goal_satisfied": _BOOL,
+        "requirements_satisfied": _INDEXES,
+        "unmet_requirements": _INDEXES,
+        "reason": _text(),
+        "can_replan": _BOOL,
+        "decision": _enum("replan", "finalize"),
+        "feedback": _text(empty=True),
+        "candidate_supported": _BOOL,
+    },
+    "candidate_supported",
+)
+
+_ACTIONS = {
+    "execute_tool": _object(
+        {"tool": _text(100), "arguments": _JSON, "source_quote": _text(8000)}
+    ),
+    "confirm": _object(
+        {"tool": _text(100), "arguments": _JSON, "source_quote": _text(8000)}
+    ),
+    "respond": _object({"focus": _text(empty=True)}),
+    "clarify": _object({"question": _text()}),
+}
+
+
+def checked(value: object, schema: JsonObject) -> JsonObject:
+    """Apply the same validation to hosted, fixture and restored model output."""
+    if not Draft202012Validator(schema).is_valid(value):
+        raise RequestError("Invalid structured request output")
+    return object_value(value)
+
+
+def parse_policy(value: JsonObject) -> Policy:
+    """Validate the decision-specific action contracts and the ordered suffix."""
+    root = checked(value, POLICY_SCHEMA)
+    steps = [root, *cast(list[JsonObject], root.get("remaining_actions", []))]
+    actions = []
+    for step in steps:
+        decision = cast(Decision, step["decision"])
+        action = checked(step["action"], _ACTIONS[decision])
+        if any(
+            isinstance(item, str) and not item.strip()
+            for key, item in action.items()
+            if key != "focus"
+        ):
+            raise RequestError("Empty decision argument")
+        actions.append(Action(decision, action))
+    if any(step.decision == "respond" for step in actions[:-1]):
+        raise RequestError("A response can only conclude the plan")
+    ambiguity = object_value(root["ambiguity"])
+    if ambiguity["blocking"] and not any(
+        step.decision == "clarify" for step in actions
+    ):
+        raise RequestError("A blocked plan needs a clarification")
+    return Policy(
+        tuple(actions),
+        ambiguity,
+        strings(root["assumptions"]),
+        object_value(root["risk"]),
+        cast(str, root["reason"]),
+    )
+
+
+def parse_intent(request: str, value: JsonObject) -> StructuredIntent:
+    """Construct an objective from its validated model or journal projection."""
+    fields = checked(value, INTENT_SCHEMA)
+    note = fields.get("topic_note")
+    if (
+        isinstance(note, dict)
+        and cast(str, note["subject"]).casefold() not in request.casefold()
+    ):
+        note = None
+    return StructuredIntent(
+        request,
+        cast(str, fields["goal"]),
+        cast(IntentKind, fields["intent"]),
+        strings(fields["explicit_requirements"]),
+        object_value(fields["entities"]),
+        strings(fields["constraints"]),
+        strings(fields["preferences"]),
+        strings(fields["implicit_inferences"]),
+        object_value(note) if note is not None else None,
+    )
+
+
+def parse_evaluation(value: JsonObject, requirement_count: int) -> Evaluation:
+    """Require a complete, disjoint partition of the requested requirements."""
+    data = checked(value, EVALUATION_SCHEMA)
+    met = tuple(cast(list[int], data["requirements_satisfied"]))
+    unmet = tuple(cast(list[int], data["unmet_requirements"]))
+    if sorted((*met, *unmet)) != list(range(requirement_count)):
+        raise RequestError("Evaluation references unknown or duplicate requirements")
+    satisfied = cast(bool, data["goal_satisfied"])
+    can_replan = cast(bool, data["can_replan"])
+    supported = cast(bool, data.get("candidate_supported", satisfied))
+    if (
+        satisfied
+        and (unmet or can_replan or not supported)
+        or (data["decision"] == "replan") != can_replan
+    ):
+        raise RequestError("Inconsistent evaluation")
+    return Evaluation(
+        satisfied,
+        met,
+        unmet,
+        cast(str, data["reason"]),
+        can_replan,
+        cast(Literal["replan", "finalize"], data["decision"]),
+        cast(str, data["feedback"]),
+        supported,
+    )

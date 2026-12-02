@@ -52,6 +52,7 @@ def provider_attempt(
     *,
     owner: object = None,
     operation: str | None = None,
+    include_failed_usage: bool = False,
 ) -> Iterator[ProviderDetails]:
     """Measure completion, cancellation or failure of one provider operation."""
     diagnostics: ProviderDetails = {"operation": operation} if operation else {}
@@ -87,7 +88,7 @@ def provider_attempt(
             round((time.monotonic() - started) * 1000, 2),
             outcome,
             error,
-            _usage(owner) if outcome == "done" else None,
+            _usage(owner) if outcome == "done" or include_failed_usage else None,
             worker_turn,
             tool_ident,
             diagnostics=diagnostics,

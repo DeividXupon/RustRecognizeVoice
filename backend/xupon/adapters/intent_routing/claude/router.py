@@ -1,9 +1,8 @@
 """Translate Claude tool-use blocks into locally validated routing decisions."""
 
 import json
-from collections.abc import AsyncIterator, Sequence
+from collections.abc import AsyncIterator, Mapping, Sequence
 from contextlib import asynccontextmanager
-from dataclasses import dataclass, field
 
 import httpx
 
@@ -28,15 +27,13 @@ from xupon.conversation.routing.recovery import (
     read_recovery,
     recovery_request,
 )
+from xupon.conversation.routing.structured_model import (
+    ModelUsage,
+    structured_input,
+    structured_result,
+)
 from xupon.conversation.tools import ToolCall
 from xupon.storage.spans import provider_attempt
-
-
-@dataclass
-class _Usage:
-    """Track the tokens for one routing provider attempt."""
-
-    last_usage: dict[str, int] = field(default_factory=dict)
 
 
 class ClaudeIntentRouter:
@@ -59,21 +56,20 @@ class ClaudeIntentRouter:
     async def _call(
         self,
         operation: str,
-        text: str | RouteStep,
-        context: RouteContext,
+        evidence: str,
         instruction: str,
         specs: Sequence[ToolSpec],
+        *,
+        structured: bool = False,
     ) -> AsyncIterator[ToolCall]:
         """Offer only the supplied tools and attach provider evidence to rejected calls."""
-        usage = _Usage()
+        usage = ModelUsage()
         payload: dict[str, object] = {
             "model": self.model,
             "max_tokens": 4096,
             "system": instruction
             + "\nReturn the result by calling exactly one supplied tool.",
-            "messages": [
-                {"role": "user", "content": evidence_json(text, self.language, context)}
-            ],
+            "messages": [{"role": "user", "content": evidence}],
             "tools": [
                 {
                     "name": s.name,
@@ -85,7 +81,12 @@ class ClaudeIntentRouter:
             "tool_choice": {"type": "auto", "disable_parallel_tool_use": True},
         }
         with provider_attempt(
-            "claude", "routing", self.model, owner=usage, operation=operation
+            "claude",
+            "routing",
+            self.model,
+            owner=usage,
+            operation=operation,
+            include_failed_usage=structured,
         ) as diagnostic:
             async with messages(
                 self._client, payload, RouterUnavailable, 30
@@ -93,6 +94,8 @@ class ClaudeIntentRouter:
                 raw = await response.aread()
                 data = record(response, raw, RouterUnavailable)
                 usage.last_usage = usage_counts(data.get("usage"))
+                # A schema rejection can echo conversation data in the model output.
+                validation_body = b"" if structured else raw
                 blocks = data.get("content")
                 calls = (
                     [
@@ -104,7 +107,9 @@ class ClaudeIntentRouter:
                     else []
                 )
                 if data.get("stop_reason") != "tool_use" or len(calls) != 1:
-                    invalid(response, raw, RoutingError, "expected_one_tool")
+                    invalid(
+                        response, validation_body, RoutingError, "expected_one_tool"
+                    )
                 call = calls[0]
                 if (
                     not isinstance(name := call.get("name"), str)
@@ -113,7 +118,7 @@ class ClaudeIntentRouter:
                     or not isinstance(args := call.get("input"), dict)
                     or name not in {s.name for s in specs}
                 ):
-                    invalid(response, raw, RoutingError, "invalid_tool")
+                    invalid(response, validation_body, RoutingError, "invalid_tool")
                 diagnostic["response"] = {
                     "http_status": response.status_code,
                     "body": {"tool": name},
@@ -121,7 +126,24 @@ class ClaudeIntentRouter:
                 try:
                     yield ToolCall(name, args, identifier)
                 except RoutingError:
-                    invalid(response, raw, RoutingError, "invalid_decision")
+                    invalid(response, validation_body, RoutingError, "invalid_decision")
+
+    async def complete_structured(
+        self,
+        operation: str,
+        system: str,
+        payload: Mapping[str, object],
+        schema: dict[str, object],
+    ) -> dict[str, object]:
+        """Use a synthetic result function to deliver a schema-valid Messages object."""
+        evidence = structured_input(operation, payload)
+        spec = ToolSpec(
+            operation, "Report the structured result of this operation.", schema
+        )
+        async with self._call(
+            operation, evidence, system, [spec], structured=True
+        ) as call:
+            return structured_result(call.arguments, schema)
 
     async def classify(
         self, text: str, routes: Sequence[str], context: RouteContext = ()
@@ -131,7 +153,9 @@ class ClaudeIntentRouter:
         spec = ToolSpec(
             "route_decision", "Report the classification of this utterance.", schema
         )
-        async with self._call("classify", text, context, instruction, [spec]) as call:
+        async with self._call(
+            "classify", evidence_json(text, self.language, context), instruction, [spec]
+        ) as call:
             return validate_route_decision(
                 call.arguments, schema, text, routes, context
             )
@@ -147,7 +171,10 @@ class ClaudeIntentRouter:
             schema,
         )
         async with self._call(
-            "recover_transcript", text, context, instruction, [spec]
+            "recover_transcript",
+            evidence_json(text, self.language, context),
+            instruction,
+            [spec],
         ) as call:
             return read_recovery(json.dumps(call.arguments), text, routes, context)
 
@@ -160,7 +187,9 @@ class ClaudeIntentRouter:
     ) -> ToolCall | Clarification:
         """Return one validated branch-local call or clarification for Xupon to handle."""
         instruction, specs = selection_request(tools, hints)
-        async with self._call("select", step, context, instruction, specs) as call:
+        async with self._call(
+            "select", evidence_json(step, self.language, context), instruction, specs
+        ) as call:
             return tool_decision(call, tools)
 
     async def aclose(self) -> None:

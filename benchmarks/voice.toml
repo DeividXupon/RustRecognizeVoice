@@ -13,7 +13,7 @@ behavior = "Listen continuously for ten minutes, then recognize the public refer
 metrics = ["idle_peak_mib", "cpu_cores", "frame_gap_ms", "late_frames", "lost_frames"]
 
 [turn]
-owner = "backend/xupon/conversation/routing/coordinator.py"
+owner = "backend/xupon/conversation/requests/orchestrator.py"
 behavior = "Commit one calendar event through a spoken request, play the reply and retry the same routed turn."
 metrics = ["turn_peak_mib", "speech_to_play_ms", "speech_to_stt_ms", "stt_to_route_ms", "route_to_commit_ms", "commit_to_play_ms"]
 

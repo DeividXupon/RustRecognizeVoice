@@ -19,6 +19,8 @@ DEFAULT_GEMINI_ROUTER_MODEL = "gemini-3.5-flash-lite"
 DEFAULT_KILO_ROUTER_MODEL = "baidu/ernie-5.5-flash-preview:free"
 DEFAULT_GROQ_ROUTER_MODEL = "openai/gpt-oss-20b"
 DEFAULT_OPENROUTER_ROUTER_MODEL = "baidu/ernie-5.5-flash-preview:free"
+DEFAULT_MAX_REPLANS = 3
+MAX_REPLANS = 3
 KILO_API_KEY_FILE = Path("data/dashboard/kilo/api-key")
 ANTHROPIC_API_KEY_FILE = Path("data/dashboard/anthropic/api-key")
 OPENAI_API_KEY_FILE = Path("data/dashboard/openai/api-key")
@@ -41,6 +43,7 @@ FIELDS = {
         "hesitation_seconds",
         "conversation_initial_minutes",
         "conversation_extension_minutes",
+        "max_replans",
         "audio_queue_chunks",
     ),
     "providers": (
@@ -190,6 +193,21 @@ def profile(section: str) -> Profile | None:
         return None
     with database.connect(readonly=True) as conn:
         return read_profile(conn, database, section)
+
+
+def validate_replan_limit(value: object) -> int:
+    """Accept an integer number of semantic replans within the request budget."""
+    if type(value) is not int or not 0 <= value <= MAX_REPLANS:
+        raise ValueError("max_replans must be an integer between 0 and 3")
+    return value
+
+
+def request_replan_limit() -> int:
+    """Read the pinned request budget, using the public pipeline defaults for direct callers."""
+    values = profile("pipeline")
+    if values is None:
+        values = read_object(Path("config/pipeline.json"), optional=True)
+    return validate_replan_limit(values.get("max_replans", DEFAULT_MAX_REPLANS))
 
 
 def pin(database: Database) -> int | None:
