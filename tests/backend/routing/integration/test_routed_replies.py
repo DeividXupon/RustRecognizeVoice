@@ -9,6 +9,7 @@ from threading import Event
 import unittest
 from unittest.mock import AsyncMock, Mock, patch
 import httpx
+from tests.support.structured_weather import weather_model
 from xupon.adapters.intent_routing.gemini.client import VertexClient
 from xupon.adapters.intent_routing.gemini.router import GeminiIntentRouter
 from xupon.adapters.llm.gemini.text import GeminiTextWriter
@@ -268,23 +269,22 @@ class RoutedReplyTests(unittest.IsolatedAsyncioTestCase):
         )
         with patch(
             "xupon.bootstrap.routed_replies.build_router",
-            return_value=fixture.api.coordinator.router,
+            return_value=weather_model(
+                "Weather in Paris?", {"local": "Paris", "dias_a_frente": 0}
+            ),
         ) as build_router:
             replies = routed_replies(options, lambda _: WriterBinding(LocalWriter()))
         try:
-            async with aclosing(
-                replies.stream(
-                    "Weather in Paris?", conversation_id="session", turn_id="one"
-                )
-            ) as stream:
-                output = [item async for item in stream]
+            output = [item async for item in replies.stream("Weather in Paris?")]
         finally:
             await replies.aclose()
             await fixture.http.aclose()
         build_router.assert_called_once_with("test-project", settings=options.settings)
         self.assertEqual(output[-1], "Local forecast.")
-        self.assertEqual(evidence[0][1]["tool"], "consultar_clima")
-        self.assertEqual(fixture.calls, [{"local": "Paris", "dias_a_frente": 0}])
+        self.assertEqual(evidence[0][1]["outcomes"][0]["tool"], "consultar_clima")
+        self.assertEqual(
+            fixture.calls, [{"local": "Paris", "pais": "", "dias_a_frente": 0}]
+        )
         self.assertFalse(fixture.writing)
 
     async def test_verified_preferences_only_reach_the_writer_for_the_current_speaker(

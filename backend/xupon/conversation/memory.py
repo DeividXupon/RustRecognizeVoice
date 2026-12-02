@@ -155,13 +155,17 @@ class ConversationMemory:
             self.started_at = self.expires_at = None
             self._load_issue = localized("memory.saved_context_could_not_be_restored")
 
-    def _messages(self) -> list[HistoryItem]:
+    def _messages(self, *, include_turn_ids: bool = False) -> list[HistoryItem]:
         """Convert stored question/answer records into model roles while respecting incomplete turns."""
         messages: list[HistoryItem] = []
         for record in self.records:
-            messages.append(dict(role="user", text=record["question"]))
+            user: HistoryItem = {"role": "user", "text": record["question"]}
+            reply: HistoryItem = {"role": "model", "text": record["answer"]}
+            if include_turn_ids:
+                user["turn_id"] = reply["turn_id"] = record["id"]
+            messages.append(user)
             if record["answer"].strip():
-                messages.append(dict(role="model", text=record["answer"]))
+                messages.append(reply)
         return messages
 
     def begin(
@@ -170,6 +174,7 @@ class ConversationMemory:
         *,
         automatic_reset: bool = True,
         worker_turn: int | None = None,
+        include_turn_ids: bool = False,
     ) -> tuple[str, list[HistoryItem]]:
         """Registra a pergunta e devolve o histórico anterior junto de um token."""
         if self._closed:
@@ -180,7 +185,7 @@ class ConversationMemory:
         self._expire(now)
         if automatic_reset and requests_new_conversation(question):
             self.reset()
-        history = self._messages()
+        history = self._messages(include_turn_ids=include_turn_ids)
         deadline = (
             now + self.initial_seconds
             if self.expires_at is None

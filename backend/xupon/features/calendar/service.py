@@ -20,7 +20,7 @@ from xupon.features.calendar.holidays import (
     HolidaySource,
     HolidaySourceUnavailable,
 )
-from xupon.features.calendar.records import CalendarResult
+from xupon.features.calendar.records import CalendarCommit, CalendarResult
 from xupon.features.calendar.sqlite_store import CalendarStore
 from xupon.voice_interaction.events import EventPublisher
 
@@ -308,7 +308,11 @@ class CalendarService:
             return [], localized("calendar.holidays_offline", spoken=True)
 
     async def execute(
-        self, arguments: dict[str, object], author: dict[str, str] | None = None
+        self,
+        arguments: dict[str, object],
+        author: dict[str, str] | None = None,
+        *,
+        on_commit: CalendarCommit | None = None,
     ) -> CalendarResult:
         """Validate action and author, fetch holidays, then commit the operation and return its resulting view."""
         args = validate_arguments(arguments)
@@ -327,7 +331,7 @@ class CalendarService:
         holidays, warning = await self.holidays(selected.year)
         # Commit after the final await so turn cancellation cannot leave a detached writer updating
         # the records.
-        result = self.store.apply_and_read(args, author)
+        result = self.store.apply_and_read(args, author, on_commit=on_commit)
         return {
             "selected_date": args["data"],
             "today": datetime.now(ZoneInfo(regional().timezone)).date().isoformat(),

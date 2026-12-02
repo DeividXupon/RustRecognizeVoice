@@ -63,6 +63,7 @@ class Clarification:
     question: str
     tool_name: str = ""
     known_arguments: dict[str, object] = field(default_factory=dict)
+    search_options: tuple[tuple[str, str], ...] = ()
 
 
 @dataclass(frozen=True, slots=True)
@@ -127,6 +128,28 @@ class IntentRouter(Protocol):
     async def aclose(self) -> None:
         """Release the dedicated intent model's resources."""
         ...
+
+
+class StructuredModel(Protocol):
+    """Translate a stage-specific prompt and bounded evidence into a validated JSON object."""
+
+    async def complete_structured(
+        self,
+        operation: str,
+        system: str,
+        payload: Mapping[str, object],
+        schema: dict[str, object],
+    ) -> dict[str, object]:
+        """Return one schema-valid result without invoking an external tool."""
+        ...
+
+    async def aclose(self) -> None:
+        """Release the structured model's transport resources."""
+        ...
+
+
+class ConfiguredIntentModel(IntentRouter, StructuredModel, Protocol):
+    """Provider configured for structured interpretation and existing routing callers."""
 
 
 def validate_steps(

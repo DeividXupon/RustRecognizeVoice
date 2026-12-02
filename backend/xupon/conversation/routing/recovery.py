@@ -123,7 +123,7 @@ def _fragment(value: object) -> tuple[str, ...]:
     return folded
 
 
-def _apply_edits(text: str, edits: list[object]) -> str:
+def apply_edits(text: str, edits: list[object]) -> str:
     """Replace distinct exact spans only when their spellings provide local evidence."""
     replacements: list[tuple[int, int, str]] = []
     for edit in edits:
@@ -182,7 +182,7 @@ def read_recovery(
         raise RoutingError("Invalid transcript recovery")
     if not edits:
         return None
-    corrected = _apply_edits(text, edits)
+    corrected = apply_edits(text, edits)
     steps = validate_route_decision(
         value.get("decision"),
         classification_schema(tuple(dict.fromkeys((*routes, *CONTROL_PATHS)))),

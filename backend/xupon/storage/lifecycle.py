@@ -10,6 +10,7 @@ from contextlib import contextmanager
 
 from xupon.storage.configuration import latest_revision
 from xupon.storage.database import Database
+from xupon.storage.request_lifecycle import settle_interrupted
 from xupon.storage.telemetry import insert_log
 
 RETENTION_SECONDS = 30 * 86400
@@ -54,6 +55,7 @@ def begin_run(
         conn.execute(
             "UPDATE tool_executions SET outcome='uncertain',error_code='worker_exited' WHERE outcome='running'"
         )
+        settle_interrupted(conn, now)
         revision = latest_revision(conn)
         conn.execute(
             """INSERT INTO assistant_runs(id,launch_id,version,mode,started_at,heartbeat_at,revision_id)
@@ -166,6 +168,7 @@ def notify(database: Database, ident: str, event: str) -> None:
                 WHERE run_id=? AND outcome='running'""",
                 (ident,),
             )
+            settle_interrupted(conn, now, ident)
             insert_log(
                 conn,
                 ident,
@@ -222,6 +225,16 @@ def collect_expired(database: Database) -> None:
         ):
             conn.execute(f"DELETE FROM {table} WHERE occurred_at<?", (limit,))
         conn.execute("DELETE FROM turn_metrics WHERE finished_at<?", (limit,))
+        conn.execute(
+            """UPDATE request_events SET payload=NULL WHERE request_id IN
+            (SELECT id FROM requests WHERE content_expires_at<=?)""",
+            (now,),
+        )
+        conn.execute(
+            "UPDATE requests SET content_expires_at=NULL WHERE content_expires_at<=?",
+            (now,),
+        )
+        conn.execute("DELETE FROM requests WHERE finished_at<?", (limit,))
         conn.execute(
             """DELETE FROM settings_revisions WHERE completed_at<?
             AND id<>(SELECT max(id) FROM settings_revisions)""",

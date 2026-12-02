@@ -11,6 +11,7 @@ from xupon.conversation.routing.replies import RoutedAnswers
 
 class BatchRoutedAnswers:
     """Adapt the independent asynchronous router and writer to the batch worker."""
+
     uses_intent_router = True
     supports_people_context = True
     supports_research = True
@@ -20,21 +21,36 @@ class BatchRoutedAnswers:
         self.replies = replies
         self.structured_reply = replies.structured_reply
         self.project = replies.project
+        self.supports_request_context = replies.supports_request_context
         self._runner = asyncio.Runner()
         self._lock = threading.Lock()
         self._closing = threading.Event()
         self._closed = False
 
-    def generate(self, text: str, cancelled: threading.Event, history: Sequence[HistoryItem] = (),
-                 on_research: Callable[[dict[str, object]], None] | None = None,
-                 conversation_id: str | None = None, speaker: dict[str, object] | None = None,
-                 turn_id: str | int | None = None) -> tuple[str, str]:
+    def generate(
+        self,
+        text: str,
+        cancelled: threading.Event,
+        history: Sequence[HistoryItem] = (),
+        on_research: Callable[[dict[str, object]], None] | None = None,
+        conversation_id: str | None = None,
+        speaker: dict[str, object] | None = None,
+        turn_id: str | int | None = None,
+        original_message: str | None = None,
+    ) -> tuple[str, str]:
         """Collect text for one turn and relay tool events while watching the cancellation signal."""
+
         async def collect() -> tuple[str, str]:
             """Gather reply deltas and forward structured progress to the batch caller."""
             chunks: list[str] = []
-            stream = self.replies.stream(text, history, conversation_id=conversation_id,
-                                         turn_id=turn_id, speaker=speaker)
+            stream = self.replies.stream(
+                text,
+                history,
+                conversation_id=conversation_id,
+                turn_id=turn_id,
+                speaker=speaker,
+                original_message=original_message,
+            )
             async with aclosing(stream):
                 async for item in stream:
                     if cancelled.is_set() or self._closing.is_set():
@@ -52,7 +68,7 @@ class BatchRoutedAnswers:
                 while not task.done():
                     if cancelled.is_set() or self._closing.is_set():
                         raise Cancelled()
-                    await asyncio.wait((task,), timeout=.025)
+                    await asyncio.wait((task,), timeout=0.025)
                 return await task
             finally:
                 task.cancel()

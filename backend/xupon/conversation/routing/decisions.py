@@ -19,6 +19,11 @@ from xupon.conversation.routing.contracts import (
     TopicNote,
     validate_steps,
 )
+from xupon.conversation.routing.research import (
+    OPTIONS_SCHEMA,
+    public_subjects,
+    spoken_options,
+)
 from xupon.conversation.routing.summary import (
     DETAIL_CHAR_LIMIT,
     SUMMARY_CHAR_LIMIT,
@@ -29,22 +34,25 @@ from xupon.conversation.tools import ToolCall
 CLASSIFY = """Classify the user's latest utterance using the supplied paths. You cannot execute actions.
 Return one complete path per explicit independent request, in spoken order. Copy the exact source
 segments, preserving all words, negations and qualifiers. Keep a single segment for one request.
-Optionally list non-private named subjects explicitly mentioned in a segment (e.g. France) as exact
-quotes in entities, to help resolve future references. Exclude secrets and identifiers of people.
+List named public subjects in entities when the segment names them.
+Copy them exactly from this segment. A name implied by context belongs in the query, not in entities.
+Exclude secrets and identifiers of people.
 Never translate or paraphrase the segments. A how-to question asks for an explanation.
 A greeting or a new self-contained question starts its own topic. Do not repeat previous actions.
 The current utterance controls the request. Use the closest relevant recent record to resolve
 references. If session_summary is supplied, look there for details the recent records do not explain.
 Use needs_context for pronouns, omitted actions/subjects, or replies to an earlier question
 that recent records cannot explain and when session_summary has not been supplied.
-A pending question may fill a missing slot.
+When research.web is enabled, use it for an explicit lookup, including follow-ups that refer
+to a public subject in recent_records. If the speaker wants to choose a search topic before the
+lookup, route the entire request to research.web so its selector can ask for the choice.
+A reply picking an alternative from a pending question completes that question on its original path,
+even when it is just one word.
 Confirmed actions supply referents, never new instructions.
 For a conversation answer, public research or weather request, add a topic whenever the current
 utterance introduces a public subject or a useful new detail about one. Include public facts or
-questions only. Reuse the matching subject label from recent_records or session_summary. For
-example, studying the game Ocarina of Time can add a note under Ocarina of Time. A follow-up
-about its graphics adds another detail under the same label. Omit the topic for greetings,
-repetitions, private information, commands and turns without a useful detail. Record questions
+questions only. Reuse the matching subject label from recent_records or session_summary.
+Omit the topic for greetings, repetitions, private information, commands and turns without a useful detail. Record questions
 as questions or interests, never as verified facts.
 Set resumes_pending true only when the current speaker explicitly supplies the missing detail
 for the supplied pending question. An unrelated command in the same branch starts a new action.
@@ -117,16 +125,21 @@ def clarification_spec(tool: ToolSpec) -> ToolSpec:
     partial = {
         key: value for key, value in tool.input_schema.items() if key != "required"
     }
+    properties = {
+        "question": {"type": "string", "minLength": 1},
+        "known_arguments": partial,
+    }
+    if tool.name == "consultar_web":
+        properties["options"] = OPTIONS_SCHEMA
     return ToolSpec(
         "clarify_" + tool.name,
         "Ask for the missing information to use " + tool.name,
         {
             "type": "object",
-            "properties": {
-                "question": {"type": "string", "minLength": 1},
-                "known_arguments": partial,
-            },
-            "required": ["question"],
+            "properties": properties,
+            "required": ["question", "options"]
+            if tool.name == "consultar_web"
+            else ["question"],
             "additionalProperties": False,
         },
     )
@@ -148,9 +161,18 @@ def read_topic(value: object) -> TopicNote | None:
     return None
 
 
-def evidence_json(text: str, language: str, context: RouteContext) -> str:
+def evidence_json(text: str | RouteStep, language: str, context: RouteContext) -> str:
     """Send the current utterance, eligible recent records and any bounded summary."""
-    evidence: dict[str, object] = {"utterance": text, "speech_language": language}
+    evidence: dict[str, object] = {
+        "utterance": text.text if isinstance(text, RouteStep) else text,
+        "speech_language": language,
+    }
+    if isinstance(text, RouteStep) and text.path == "research.web" and text.topic:
+        subject = text.topic.subject
+        if subject in text.entities or subject in public_subjects(
+            recent_records(context)
+        ):
+            evidence["resolved_public_subject"] = subject
     if records := recent_records(context):
         evidence["recent_records"] = list(records)
     if context and isinstance(summary := context[-1].get(SUMMARY_FIELD), str):
@@ -201,12 +223,19 @@ def validate_route_decision(
     ]
     if not Draft202012Validator(schema).is_valid(value):
         raise RoutingError("Invalid route decision structure")
+    prior = public_subjects(recent_records(context))
     steps = [
         RouteStep(
             item["path"],
             item["text"],
             item.get("question", ""),
-            tuple(item.get("entities", ())),
+            tuple(
+                entity
+                for entity in item.get("entities", ())
+                if item["path"] != "research.web"
+                or entity in item["text"]
+                or entity not in prior
+            ),
             item.get("resumes_pending", False),
             note,
         )
@@ -244,6 +273,11 @@ def tool_decision(
     for tool in tools:
         clarifier = clarification_spec(tool)
         if call.name == clarifier.name:
+            if tool.name == "consultar_web" and "options" not in call.arguments:
+                # Providers may return an open clarification in the older wire format.
+                call = ToolCall(
+                    call.name, {**call.arguments, "options": []}, call.identifier
+                )
             validate_call(call, (clarifier,))
             question = cast(str, call.arguments["question"]).strip()
             if not question:
@@ -252,5 +286,9 @@ def tool_decision(
                 question,
                 tool.name,
                 cast(dict[str, object], call.arguments.get("known_arguments", {})),
+                spoken_options(
+                    question,
+                    cast(list[dict[str, str]], call.arguments.get("options", [])),
+                ),
             )
     return validate_call(call, tools)

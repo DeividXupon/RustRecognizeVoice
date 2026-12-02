@@ -1,6 +1,6 @@
 """Define the installation's versioned relational data model."""
 
-VERSION = 5
+VERSION = 6
 
 HOUSEHOLD = (
     """CREATE TABLE imports (
@@ -182,4 +182,52 @@ ROUTING_TRACE = (
         occurred_at REAL NOT NULL, stage TEXT NOT NULL, routes TEXT NOT NULL, tool TEXT
     )""",
     """CREATE INDEX routing_trace_turn ON routing_trace(turn_id,id)""",
+)
+
+REQUESTS = (
+    """CREATE TABLE requests (
+        id TEXT PRIMARY KEY,
+        session_id TEXT REFERENCES conversation_sessions(id) ON DELETE SET NULL,
+        run_id TEXT REFERENCES assistant_runs(id) ON DELETE SET NULL,
+        owner TEXT NOT NULL,
+        status TEXT NOT NULL CHECK (status IN (
+            'received','contextualizing','understanding','deciding','executing','evaluating',
+            'replanning','awaiting_user','completed','partially_completed','failed','cancelled'
+        )),
+        max_replans INTEGER NOT NULL CHECK (max_replans BETWEEN 0 AND 3),
+        replan_count INTEGER NOT NULL DEFAULT 0 CHECK (replan_count BETWEEN 0 AND max_replans),
+        started_at REAL NOT NULL, updated_at REAL NOT NULL, finished_at REAL,
+        content_expires_at REAL
+    )""",
+    """CREATE INDEX requests_session ON requests(session_id,owner,status,updated_at)""",
+    """CREATE INDEX requests_retention ON requests(finished_at)""",
+    """CREATE INDEX requests_run ON requests(run_id,status)""",
+    """CREATE TABLE request_turns (
+        request_id TEXT NOT NULL REFERENCES requests(id) ON DELETE CASCADE,
+        position INTEGER NOT NULL CHECK (position >= 0),
+        metrics_id TEXT UNIQUE REFERENCES turn_metrics(id) ON DELETE SET NULL,
+        turn_key TEXT,
+        PRIMARY KEY (request_id,position)
+    ) WITHOUT ROWID""",
+    """CREATE TABLE request_events (
+        id INTEGER PRIMARY KEY,
+        request_id TEXT NOT NULL REFERENCES requests(id) ON DELETE CASCADE,
+        occurred_at REAL NOT NULL, iteration INTEGER NOT NULL CHECK (iteration BETWEEN 0 AND 4),
+        stage TEXT NOT NULL, status TEXT NOT NULL, duration_ms REAL CHECK (duration_ms >= 0),
+        decision TEXT, tool TEXT, outcome TEXT, retry_count INTEGER CHECK (retry_count >= 0),
+        payload TEXT, effect_key TEXT
+    )""",
+    """CREATE INDEX request_events_sequence ON request_events(request_id,id)""",
+    """CREATE UNIQUE INDEX request_effect_once ON request_events(request_id,effect_key)
+    WHERE effect_key IS NOT NULL AND outcome<>'released'""",
+    """CREATE TRIGGER discard_request_content BEFORE DELETE ON conversation_sessions
+    BEGIN
+        UPDATE request_events SET payload=NULL
+        WHERE request_id IN (SELECT id FROM requests WHERE session_id=OLD.id);
+        UPDATE requests
+        SET owner='',content_expires_at=NULL,
+            finished_at=CASE WHEN status='awaiting_user' THEN updated_at ELSE finished_at END,
+            status=CASE WHEN status='awaiting_user' THEN 'cancelled' ELSE status END
+        WHERE session_id=OLD.id;
+    END""",
 )

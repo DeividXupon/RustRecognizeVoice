@@ -53,6 +53,9 @@ def initialize(database: Database) -> None:
         if version < 5:
             for statement in schema.ROUTING_TRACE:
                 conn.execute(statement)
+        if version < 6:
+            for statement in schema.REQUESTS:
+                conn.execute(statement)
         for section in FIELDS:
             ensure_section(conn, database, section)
         if version == 0:

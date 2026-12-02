@@ -17,7 +17,7 @@ ROUTE_DESCRIPTIONS = {
     "tools.calendar": "Inspect, add or remove personal calendar events. A request to create multiple events together is one batch operation.",
     "tools.people": "Start a speaker profile interview, or identify the author of a pending calendar operation.",
     "tools.notifications": "Show personal ntfy settings, resend the notification test or confirm receipt.",
-    "needs_context": "The current request depends on an omitted referent, answer to a pending question, or prior action.",
+    "needs_context": "The current request has a reference that the supplied records and pending question cannot resolve.",
     "clarify": "The user needs to clarify the intent before a branch can be selected.",
     "unavailable": "The user requests an action which has no enabled branch.",
 }

@@ -19,7 +19,12 @@ from xupon.conversation.routing.contracts import (
 from xupon.conversation.tools import ToolCall, ToolServices
 from xupon.features.calendar.events import validate_arguments as validate_calendar
 from xupon.features.calendar.service import instruction as calendar_instruction
-from xupon.features.research.query import SearchQuery, local_search_date, prepare_search
+from xupon.features.research.query import (
+    SearchQuery,
+    local_search_date,
+    prepare_search,
+    quoted_terms,
+)
 from xupon.features.weather.forecast import (
     instruction as weather_instruction,
     validate_arguments as validate_forecast,
@@ -45,6 +50,7 @@ class Prepared:
     missing: Clarification | None = None
     successful: bool = False
     search: SearchQuery | None = None
+    prior_search_terms: tuple[str, ...] = ()
 
 
 class RegistrationAlone(RoutingError):
@@ -105,6 +111,7 @@ async def prepare(
     extensions: Mapping[str, LocalTool],
     *,
     pending_identity: str | None = None,
+    first_call: ToolCall | None = None,
 ) -> list[Prepared]:
     """Resolve each proposed step against its available schema before executing any side effects."""
     prepared = []
@@ -141,15 +148,26 @@ async def prepare(
                 "Copy exact public terms to termos_exatos, with one entry per entity, number or absolute date. "
                 "Keep relative date constraints verbatim in consulta and datas_relativas so the backend resolves them. "
                 "Exclude incidental statements and their time references. "
-                "If a necessary subject, place or period is ambiguous, ask a specific clarification."
+                "Use resolved_public_subject as the subject of the requested lookup when supplied. "
+                "Otherwise resolve a follow-up from recent public records or the pending question. "
+                "Search broadly when the subject and goal are clear. If a detail is needed or the speaker "
+                "wants to choose before searching, ask for the choice. "
+                "In a clarification, keep named public subjects in known_arguments.termos_exatos "
+                "and pair each spoken alternative with its self-contained public query in options."
             )
+            if step.resumes_pending:
+                hints += " The current utterance answers the pending search question. Combine that answer with its public subject and search."
         relevant = tuple(
             record
             for record in context
             if record.get("path") not in _PRIVATE_PATHS
             or record.get("path") == step.path
         )
-        choice = await router.select(step, tools, relevant, hints)
+        choice = (
+            first_call
+            if index == 0 and first_call
+            else await router.select(step, tools, relevant, hints)
+        )
         if isinstance(choice, Clarification):
             if not choice.question.strip():
                 raise RoutingError("A missing argument needs a clarification question")
@@ -169,6 +187,12 @@ async def prepare(
                 item.search = prepare_search(
                     choice.arguments, utterance=step.text, today=search_date
                 )
+                for record in reversed(relevant):
+                    if record.get("path") == "research.web" and (
+                        terms := quoted_terms(item.search.text, record.get("subjects"))
+                    ):
+                        item.prior_search_terms = tuple(terms)
+                        break
             except ValueError as error:
                 raise RoutingError(str(error)) from error
         item.call = choice
@@ -223,8 +247,14 @@ def record_for(
         "outcome": status,
         "entities": entities,
     }
-    if item.step.entities and item.step.path not in _PRIVATE_PATHS:
-        record["subjects"] = list(item.step.entities)
+    subjects = list(item.step.entities)
+    if item.step.path == "research.web":
+        subjects.extend(quoted_terms(item.step.text, arguments.get("termos_exatos")))
+        subjects.extend(item.prior_search_terms)
+        if missing and missing.search_options:
+            record["options"] = [label for label, _ in missing.search_options]
+    if subjects and item.step.path not in _PRIVATE_PATHS:
+        record["subjects"] = list(dict.fromkeys(subjects))
     if result and item.step.path == "tools.calendar":
         affected = result.get("affected_event")
         if isinstance(affected, dict):

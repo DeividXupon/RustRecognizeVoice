@@ -1,6 +1,6 @@
 """Fail over individual language model operations before publishing their result."""
 
-from collections.abc import AsyncGenerator, Awaitable, Callable, Sequence
+from collections.abc import AsyncGenerator, Awaitable, Callable, Mapping, Sequence
 from contextlib import aclosing
 from typing import TypeVar
 
@@ -8,7 +8,7 @@ from xupon.provider_chain import ProviderChain
 from xupon.conversation.ports import Cancelled, HistoryItem
 from xupon.conversation.routing.contracts import (
     Clarification,
-    IntentRouter,
+    ConfiguredIntentModel,
     RouteContext,
     RouteStep,
     ToolSpec,
@@ -23,10 +23,10 @@ from xupon.conversation.tools import ToolCall
 T = TypeVar("T")
 
 
-class RouterCascade(ProviderChain[IntentRouter]):
+class RouterCascade(ProviderChain[ConfiguredIntentModel]):
     """Retry classification or tool selection without replaying any dispatched tool."""
 
-    async def _call(self, call: Callable[[IntentRouter], Awaitable[T]]) -> T:
+    async def _call(self, call: Callable[[ConfiguredIntentModel], Awaitable[T]]) -> T:
         """Walk the configured order until a model returns a decision."""
         for name in self.names:
             try:
@@ -37,6 +37,20 @@ class RouterCascade(ProviderChain[IntentRouter]):
                 if name == self.last:
                     raise
         raise AssertionError("empty chain")
+
+    async def complete_structured(
+        self,
+        operation: str,
+        system: str,
+        payload: Mapping[str, object],
+        schema: dict[str, object],
+    ) -> dict[str, object]:
+        """Retry a structured operation through the configured provider order."""
+        return await self._call(
+            lambda router: router.complete_structured(
+                operation, system, payload, schema
+            )
+        )
 
     async def classify(
         self, text: str, routes: Sequence[str], context: RouteContext = ()
@@ -61,7 +75,7 @@ class RouterCascade(ProviderChain[IntentRouter]):
     ) -> TranscriptRecovery | None:
         """Retain the optional transcript repair contract for supporting models."""
 
-        async def repair(router: IntentRouter) -> TranscriptRecovery | None:
+        async def repair(router: ConfiguredIntentModel) -> TranscriptRecovery | None:
             """Ask the active model for its optional correction."""
             if isinstance(router, TranscriptRecoveryRouter):
                 return await router.recover_transcript(text, routes, context)

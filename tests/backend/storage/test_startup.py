@@ -47,15 +47,18 @@ class StorageStartupTests(unittest.TestCase):
 
     def test_opens_format_five_and_preserves_routing_records(self) -> None:
         """Given a format-five installation with a routing record,
-        When the supervisor opens the database again,
-        Then startup succeeds and preserves the record and its index.
+        When the supervisor upgrades the installation,
+        Then startup opens format six and preserves the record and its index.
 
         Source: docs/engineering/storage.md#database
         """
         initialize(self.db)
         begin_run(self.db, "old", "launch", "test", "legacy")
         with self.db.transaction() as conn:
-            self.assertEqual(conn.execute("PRAGMA user_version").fetchone()[0], 5)
+            conn.execute("DROP TRIGGER discard_request_content")
+            for table in ("request_events", "request_turns", "requests"):
+                conn.execute(f"DROP TABLE {table}")
+            conn.execute("PRAGMA user_version = 5")
             conn.execute(
                 "INSERT INTO turn_metrics(id,run_id,worker_turn_id,started_at) VALUES ('turn','old',1,1)"
             )
@@ -66,6 +69,8 @@ class StorageStartupTests(unittest.TestCase):
         self.assertEqual(reply.returncode, 0, reply.stderr)
         self.assertIn("ui_language", json.loads(reply.stdout))
         with self.db.connect(readonly=True) as conn:
+            self.assertEqual(conn.execute("PRAGMA user_version").fetchone()[0], 6)
+            self.assertIsNone(conn.execute("PRAGMA foreign_key_check").fetchone())
             self.assertEqual(
                 conn.execute(
                     "SELECT stage FROM routing_trace INDEXED BY routing_trace_turn WHERE turn_id='turn'"
@@ -85,7 +90,7 @@ class StorageStartupTests(unittest.TestCase):
         )["storage_failures"]
         self.db.prepare()
         with self.db.transaction() as conn:
-            conn.execute("PRAGMA user_version = 6")
+            conn.execute("PRAGMA user_version = 7")
         reply = self.start()
         self.assertNotEqual(reply.returncode, 0)
         self.assertEqual(json.loads(reply.stdout), failures["version"])
@@ -94,4 +99,4 @@ class StorageStartupTests(unittest.TestCase):
         self.assertNotEqual(reply.returncode, 0)
         self.assertEqual(json.loads(reply.stdout), failures["lock"])
         with self.db.connect(readonly=True) as conn:
-            self.assertEqual(conn.execute("PRAGMA user_version").fetchone()[0], 6)
+            self.assertEqual(conn.execute("PRAGMA user_version").fetchone()[0], 7)

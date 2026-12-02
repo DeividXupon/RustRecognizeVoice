@@ -1,6 +1,6 @@
 """Isolated semantic classification followed by a branch-local native Gemini function call."""
 
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 
 from xupon.adapters.intent_routing.gemini.client import VertexClient
 from xupon.conversation.routing.contracts import (
@@ -22,8 +22,13 @@ from xupon.conversation.routing.recovery import (
     read_recovery,
     recovery_request,
 )
+from xupon.conversation.routing.structured_model import (
+    ModelUsage,
+    structured_input,
+    structured_result,
+)
 from xupon.conversation.tools import ToolCall
-from xupon.storage.spans import measure
+from xupon.storage.spans import measure, provider_attempt
 
 
 class GeminiIntentRouter:
@@ -34,16 +39,14 @@ class GeminiIntentRouter:
         self.client = client
         self.language = language
 
-    def _request(
-        self, instruction: str, text: str, context: RouteContext
-    ) -> dict[str, object]:
-        """Build a fresh routing request from the utterance and the supplied compact route context."""
+    def _request(self, instruction: str, evidence: str) -> dict[str, object]:
+        """Keep the instruction in a separate field from operation evidence."""
         return {
             "systemInstruction": {"parts": [{"text": instruction}]},
             "contents": [
                 {
                     "role": "user",
-                    "parts": [{"text": evidence_json(text, self.language, context)}],
+                    "parts": [{"text": evidence}],
                 }
             ],
             "generationConfig": {
@@ -57,11 +60,11 @@ class GeminiIntentRouter:
         self,
         instruction: str,
         schema: dict[str, object],
-        text: str,
-        context: RouteContext,
+        evidence: str,
+        usage: dict[str, int] | None = None,
     ) -> str:
         """Return the structured response text and reject unexpected tool calls."""
-        payload = self._request(instruction, text, context)
+        payload = self._request(instruction, evidence)
         payload["generationConfig"] = {
             "candidateCount": 1,
             "maxOutputTokens": 4096,
@@ -69,7 +72,7 @@ class GeminiIntentRouter:
             "responseMimeType": "application/json",
             "responseJsonSchema": schema,
         }
-        parts = await self.client.parts(payload)
+        parts = await self.client.parts(payload, usage)
         if not parts or any(
             "functionCall" in part or not isinstance(part.get("text"), str)
             for part in parts
@@ -77,13 +80,37 @@ class GeminiIntentRouter:
             raise RoutingError("Expected a structured route decision")
         return "".join(str(part["text"]) for part in parts)
 
+    async def complete_structured(
+        self,
+        operation: str,
+        system: str,
+        payload: Mapping[str, object],
+        schema: dict[str, object],
+    ) -> dict[str, object]:
+        """Run one schema-constrained operation on the configured Vertex model."""
+        evidence = structured_input(operation, payload)
+        usage = ModelUsage()
+        with provider_attempt(
+            "gemini",
+            "routing",
+            self.client.model,
+            owner=usage,
+            operation=operation,
+            include_failed_usage=True,
+        ) as diagnostics:
+            encoded = await self._structured(system, schema, evidence, usage.last_usage)
+            diagnostics["response"] = {"http_status": 200}
+            return structured_result(encoded, schema)
+
     @measure("gemini", "routing")
     async def classify(
         self, text: str, routes: Sequence[str], context: RouteContext = ()
     ) -> tuple[RouteStep, ...]:
         """Validate the structured classification and return ordered steps within the offered paths."""
         instruction, schema = classification_request(routes)
-        encoded = await self._structured(instruction, schema, text, context)
+        encoded = await self._structured(
+            instruction, schema, evidence_json(text, self.language, context)
+        )
         return route_decision(encoded, schema, text, routes, context)
 
     @measure("gemini", "routing")
@@ -92,7 +119,9 @@ class GeminiIntentRouter:
     ) -> TranscriptRecovery | None:
         """Request one minimal correction and classify the repaired request together."""
         instruction, schema = recovery_request(routes)
-        encoded = await self._structured(instruction, schema, text, context)
+        encoded = await self._structured(
+            instruction, schema, evidence_json(text, self.language, context)
+        )
         return read_recovery(encoded, text, routes, context)
 
     @measure("gemini", "routing")
@@ -105,7 +134,9 @@ class GeminiIntentRouter:
     ) -> ToolCall | Clarification:
         """Offer only tools in the chosen branch. Return a validated call or a question for missing information."""
         instruction, specs = selection_request(tools, hints)
-        payload = self._request(instruction, step.text, context)
+        payload = self._request(
+            instruction, evidence_json(step, self.language, context)
+        )
         declarations = [
             {
                 "name": spec.name,

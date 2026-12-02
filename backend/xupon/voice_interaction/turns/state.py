@@ -89,3 +89,4 @@ class Turn:
     fast_text: bool = False
     local_reply: str = ""
     memory_token: str | None = None
+    original_message: str | None = None

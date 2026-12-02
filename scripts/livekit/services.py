@@ -9,14 +9,14 @@ import uuid
 from datetime import date
 
 from livekit.catalog import Probe
-from livekit.checks import ContractError, require
-from xupon.conversation.routing.contracts import IntentRouter
+from livekit.checks import require
+from xupon.conversation.routing.contracts import StructuredModel
 from xupon.conversation.routing.replies import TextWriter
 
 
 async def route(case: Probe) -> None:
     """Given an explicit Lisbon forecast request and two possible tool branches,
-    When Gemini classifies the utterance and selects from the resulting branch,
+    When Gemini understands the goal and proposes a tool through the policy,
     Then the validated call targets weather in Lisbon without dispatching a tool.
     Source: docs/engineering/intent-routing.md#follow-a-request
     """
@@ -27,7 +27,7 @@ async def route(case: Probe) -> None:
 
 async def route_kilo(case: Probe) -> None:
     """Given a synthetic Lisbon forecast request and the default free Kilo router,
-    When Kilo classifies the utterance and selects from the weather branch,
+    When Kilo understands the goal and proposes a tool through the policy,
     Then the validated call targets Lisbon without dispatching a tool.
     Source: docs/engineering/intent-routing.md#follow-a-request
     """
@@ -39,7 +39,7 @@ async def route_kilo(case: Probe) -> None:
 
 async def route_with_api_key(case: Probe) -> None:
     """Given a synthetic Lisbon forecast request and the selected provider's default model,
-    When the authenticated router classifies the utterance and selects from the weather branch,
+    When the authenticated model understands the goal and proposes a tool through the policy,
     Then the validated call targets Lisbon without dispatching a tool.
     Source: docs/engineering/live-tests.md#intent-provider-contracts
     """
@@ -51,23 +51,31 @@ async def route_with_api_key(case: Probe) -> None:
     )
 
 
-async def check_route(router: IntentRouter) -> None:
-    """Verify classification and validated tool selection using only synthetic inputs."""
-    from xupon.conversation.routing.catalogue import validate_call
-    from xupon.conversation.routing.contracts import validate_steps
-    from xupon.conversation.routing.steps import specifications
-    from xupon.conversation.tools import ToolCall
+async def check_route(router: StructuredModel) -> None:
+    """Verify semantic intent and a schema-validated policy action without dispatching it."""
+    from xupon.conversation.requests.actions import grounded_action
+    from xupon.conversation.requests.contracts import Input, RequestContext
+    from xupon.conversation.requests.semantics import Semantics
+    from xupon.conversation.routing.catalogue import tools_for
 
     text = "What is the weather today in Lisbon, Portugal?"
-    routes = ("tools.weather", "tools.calendar")
+    semantics = Semantics(router)
+    item = Input(text, text)
+    request = RequestContext(uuid.uuid4().hex, [item], max_replans=0)
+    specs = (*tools_for("tools.weather"), *tools_for("tools.calendar"))
     try:
-        steps = validate_steps(text, await router.classify(text, routes), routes)
-        require(len(steps) == 1 and steps[0].path == "tools.weather")
-        specs = specifications(steps[0], {})
-        candidate = await router.select(steps[0], specs)
-        if not isinstance(candidate, ToolCall):
-            raise ContractError()
-        call = validate_call(candidate, specs)
+        resolution = await semantics.resolve(item, (), "", None)
+        request.resolutions.append(resolution)
+        intent = await semantics.understand(resolution, (), "", None)
+        require(intent.intent == "information_retrieval")
+        request.intents.append(intent)
+        policy = await semantics.decide(request, specs, {"speaker_recognized": False})
+        proposal = policy.steps[0]
+        require(proposal.decision == "execute_tool")
+        approved = grounded_action(
+            proposal, specs, (text,), text, action_intended=False
+        )
+        call = approved.tool.call
         require(
             call.name == "consultar_clima"
             and "lisbo" in str(call.arguments.get("local")).lower()

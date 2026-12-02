@@ -10,6 +10,7 @@ from unittest.mock import AsyncMock, Mock, patch
 
 import httpx
 
+from tests.support.structured_weather import weather_output
 from xupon.adapters.intent_routing.groq.router import GroqIntentRouter
 from xupon.adapters.intent_routing.openai.router import OpenAIIntentRouter
 from xupon.adapters.intent_routing.openrouter.router import OpenRouterIntentRouter
@@ -94,24 +95,21 @@ class ChatCompletionsRouterTests(unittest.IsolatedAsyncioTestCase):
                 operations: list[str] = []
 
                 def respond(request: httpx.Request) -> httpx.Response:
-                    """Supply the provider's classification and selected weather call."""
+                    """Supply a result through each structured weather stage."""
                     self.assertEqual(str(request.url), endpoint)
                     body = json.loads(request.content)
                     self.assertEqual(body["model"], model)
                     evidence = json.loads(body["messages"][1]["content"])
-                    self.assertEqual(evidence["speech_language"], "pt-BR")
-                    if "response_format" in body:
-                        operations.append("classify")
-                        return completion(
-                            "stop",
-                            content=json.dumps(
-                                {"steps": [{"path": WEATHER[0], "text": UTTERANCE}]}
-                            ),
-                        )
-                    operations.append("select")
+                    self.assertEqual(evidence["original_message"], UTTERANCE)
+                    operation = body["response_format"]["json_schema"]["name"]
+                    operations.append(operation)
+                    if operation == "decide_policy":
+                        self.assertEqual(evidence["speech_language"], "pt-BR")
                     return completion(
-                        "tool_calls",
-                        tool_calls=[function("consultar_clima", WEATHER_ARGUMENTS)],
+                        "stop",
+                        content=json.dumps(
+                            weather_output(operation, UTTERANCE, WEATHER_ARGUMENTS)
+                        ),
                     )
 
                 async def write(*_: object) -> AsyncGenerator[str, None]:
@@ -139,11 +137,23 @@ class ChatCompletionsRouterTests(unittest.IsolatedAsyncioTestCase):
                     ) as replies:
                         output = [part async for part in replies.stream(UTTERANCE)]
 
-                self.assertEqual(operations, ["classify", "select"])
-                weather.forecast.assert_awaited_once_with(WEATHER_ARGUMENTS)
-                writer.write.assert_called_once_with(
-                    UTTERANCE, (), {"tool": "consultar_clima", "result": result}
+                self.assertEqual(
+                    operations,
+                    [
+                        "understand_intent",
+                        "decide_policy",
+                        "evaluate_result",
+                        "evaluate_result",
+                    ],
                 )
+                weather.forecast.assert_awaited_once_with(
+                    {**WEATHER_ARGUMENTS, "pais": ""}
+                )
+                writer.write.assert_called_once()
+                request, history, evidence = writer.write.call_args.args
+                self.assertEqual(request, UTTERANCE)
+                self.assertFalse(history)
+                self.assertEqual(evidence["outcomes"][0]["data"], result)
                 self.assertEqual(output[-1], answer)
 
     async def test_route_and_select_use_separate_requests(self) -> None:

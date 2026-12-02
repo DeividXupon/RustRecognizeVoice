@@ -61,7 +61,7 @@ def main() -> None:
         interactive(
             [binary, *interpreter],
             env,
-            "Banco no formato 90. Este Xupon aceita até o 5.".encode(),
+            "Banco no formato 90. Este Xupon aceita até o 6.".encode(),
         )
         assert not list((root / ".runtime/worker").iterdir()), (
             "A worker snapshot survived process shutdown"

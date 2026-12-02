@@ -23,6 +23,11 @@ export function TurnPerformance({ data, t, zone }: { data: TurnDetails; t: Label
         <CardContent className="turn-summary">
           <Status value={data.turn.outcome} t={t} />
           <span>{t.latency} <strong><TimeValue ms={data.turn.response_latency_ms} /></strong></span>
+          {data.request && <>
+            <span>{t.requestStatus} <Status value={data.request.status} t={t} /></span>
+            <span>{t.requestReplans} <strong>{data.request.replan_count} / {data.request.max_replans}</strong></span>
+            {data.request.usage.totalTokenCount != null && <span>{label(t, 'totalTokenCount')} <strong>{data.request.usage.totalTokenCount}</strong></span>}
+          </>}
           {data.wake.map(wake => <span key={wake.detector}>
             {t.detector} <strong>{wake.detector}</strong> · {t.score} {wake.score?.toFixed(6) ?? t.none} · {t.threshold} {wake.threshold?.toFixed(6) ?? t.none}
           </span>)}
