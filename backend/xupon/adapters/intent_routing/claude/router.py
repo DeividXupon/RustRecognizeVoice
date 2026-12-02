@@ -59,7 +59,7 @@ class ClaudeIntentRouter:
     async def _call(
         self,
         operation: str,
-        text: str,
+        text: str | RouteStep,
         context: RouteContext,
         instruction: str,
         specs: Sequence[ToolSpec],
@@ -160,7 +160,7 @@ class ClaudeIntentRouter:
     ) -> ToolCall | Clarification:
         """Return one validated branch-local call or clarification for Xupon to handle."""
         instruction, specs = selection_request(tools, hints)
-        async with self._call("select", step.text, context, instruction, specs) as call:
+        async with self._call("select", step, context, instruction, specs) as call:
             return tool_decision(call, tools)
 
     async def aclose(self) -> None:

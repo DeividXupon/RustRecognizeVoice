@@ -63,6 +63,7 @@ class Clarification:
     question: str
     tool_name: str = ""
     known_arguments: dict[str, object] = field(default_factory=dict)
+    search_options: tuple[tuple[str, str], ...] = ()
 
 
 @dataclass(frozen=True, slots=True)

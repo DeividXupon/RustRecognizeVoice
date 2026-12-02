@@ -12,12 +12,12 @@ START_REGISTRATION = "start_registration"
 ROUTE_DESCRIPTIONS = {
     "conversation.answer": "Conversation, greetings, explanations and how-to questions the assistant can answer directly.",
     "conversation.reset": "An explicit request to discard the conversation context or start a new conversation.",
-    "research.web": "Use public external sources for research or time-sensitive facts. Purely conversational requests go to conversation.answer.",
+    "research.web": "Look up public evidence for explicit searches, current facts, prices, availability, reviews and ratings. Whether a named game, product or venue is good or worth trying calls for reviews even if the speaker does not say 'search'. Use a dedicated enabled tool for its own domain.",
     "tools.weather": "Weather conditions and forecasts for a place or configured home location.",
     "tools.calendar": "Inspect, add or remove personal calendar events. A request to create multiple events together is one batch operation.",
     "tools.people": "Start a speaker profile interview, or identify the author of a pending calendar operation.",
     "tools.notifications": "Show personal ntfy settings, resend the notification test or confirm receipt.",
-    "needs_context": "The current request depends on an omitted referent, answer to a pending question, or prior action.",
+    "needs_context": "The current request has a reference that the supplied records and pending question cannot resolve.",
     "clarify": "The user needs to clarify the intent before a branch can be selected.",
     "unavailable": "The user requests an action which has no enabled branch.",
 }

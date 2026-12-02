@@ -236,6 +236,7 @@ class RouteCoordinator:
                             tail,
                             slot,
                             dict(item.missing.known_arguments) if slot else {},
+                            search_options=item.missing.search_options,
                         ),
                     )
                     lease.completed = True

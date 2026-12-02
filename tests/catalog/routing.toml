@@ -1,4 +1,5 @@
 [suites]
+"tests/backend/routing/application/test_research_followup.py" = "backend/xupon/conversation/routing/planning.py"
 "tests/backend/adapters/intent_routing/test_claude_router.py" = "backend/xupon/adapters/intent_routing/claude"
 "tests/backend/adapters/intent_routing/kilo/test_kilo_intent_router.py" = "backend/xupon/adapters/intent_routing/kilo"
 "tests/backend/adapters/intent_routing/test_chat_completions_router.py" = "backend/xupon/adapters/intent_routing/_chat_completions/router.py"

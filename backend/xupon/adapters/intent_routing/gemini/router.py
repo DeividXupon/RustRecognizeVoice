@@ -35,7 +35,7 @@ class GeminiIntentRouter:
         self.language = language
 
     def _request(
-        self, instruction: str, text: str, context: RouteContext
+        self, instruction: str, text: str | RouteStep, context: RouteContext
     ) -> dict[str, object]:
         """Build a fresh routing request from the utterance and the supplied compact route context."""
         return {
@@ -105,7 +105,7 @@ class GeminiIntentRouter:
     ) -> ToolCall | Clarification:
         """Offer only tools in the chosen branch. Return a validated call or a question for missing information."""
         instruction, specs = selection_request(tools, hints)
-        payload = self._request(instruction, step.text, context)
+        payload = self._request(instruction, step, context)
         declarations = [
             {
                 "name": spec.name,

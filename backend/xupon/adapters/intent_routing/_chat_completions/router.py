@@ -114,7 +114,7 @@ class ChatCompletionsIntentRouter:
         return key
 
     def _request(
-        self, instruction: str, text: str, context: RouteContext
+        self, instruction: str, text: str | RouteStep, context: RouteContext
     ) -> dict[str, object]:
         """Send only the operation instructions and shared bounded routing evidence."""
         return {
@@ -279,7 +279,7 @@ class ChatCompletionsIntentRouter:
             self._provider, "routing", self.model, owner=usage, operation="select"
         ) as diagnostics:
             instruction, specs = selection_request(tools, hints)
-            payload = self._request(instruction, step.text, context)
+            payload = self._request(instruction, step, context)
             payload["tools"] = [
                 {
                     "type": "function",

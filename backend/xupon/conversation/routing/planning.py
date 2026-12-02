@@ -70,6 +70,23 @@ def append_pending_tail(
     return steps
 
 
+def selected_search_call(text: str, pending: Pending, owner: str) -> ToolCall | None:
+    """Bind an exact choice to the public query offered to this speaker, ignoring ambiguous labels."""
+    if pending.owner != owner or pending.record.get("path") != "research.web":
+        return None
+    answer = text.strip().rstrip(".!?").strip().casefold()
+    matches = [
+        query
+        for label, query in pending.search_options
+        if label.strip().casefold() == answer
+    ]
+    return (
+        ToolCall("consultar_web", {"consulta": matches[0]})
+        if len(matches) == 1
+        else None
+    )
+
+
 async def plan_turn(
     router: IntentRouter,
     state: RoutingState,
@@ -82,16 +99,23 @@ async def plan_turn(
 ) -> tuple[list[Prepared], tuple[RouteStep, ...]]:
     """Prepare new intents and pending slots without consuming them before execution."""
     context: RouteContext = state.context(owner)
-    steps = validate_steps(text, await router.classify(text, paths, context), paths)
-    if not lease.active:
-        raise asyncio.CancelledError
-    trace("decision", (step.path for step in steps))
     identity = people.pending_identity_path() if people else None
     short_reply = text.casefold().strip(" \t.!?,") in {"yes", "no", "sim", "não", "nao"}
     pending = state.current_pending(lease)
     if pending and pending.owner and pending.owner != owner:
         identity = None
         pending = None
+    selected = None
+    if context and pending and not short_reply and "research.web" in paths:
+        selected = selected_search_call(text, pending, owner)
+    steps: tuple[RouteStep, ...]
+    if selected:
+        steps = (RouteStep("research.web", text, resumes_pending=True),)
+    else:
+        steps = validate_steps(text, await router.classify(text, paths, context), paths)
+    if not lease.active:
+        raise asyncio.CancelledError
+    trace("decision", (step.path for step in steps))
     if (
         identity
         and people
@@ -178,7 +202,14 @@ async def plan_turn(
     steps = append_pending_tail(steps, context, state.current_pending(lease), owner)
     # Capability settings may change while a clarification is pending.
     ensure_available(steps, paths)
-    ready = await prepare(router, steps, context, extensions, pending_identity=identity)
+    ready = await prepare(
+        router,
+        steps,
+        context,
+        extensions,
+        pending_identity=identity,
+        first_call=selected,
+    )
     return ready, steps
 
 

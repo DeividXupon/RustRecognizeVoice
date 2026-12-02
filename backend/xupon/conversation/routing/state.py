@@ -29,6 +29,7 @@ class Pending:
     known_arguments: dict[str, object] = field(default_factory=dict)
     challenge_key: str = ""
     prepared: tuple[Prepared, ...] = ()
+    search_options: tuple[tuple[str, str], ...] = ()
 
 
 @dataclass(slots=True)
