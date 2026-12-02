@@ -25,6 +25,10 @@ pub struct App {
     pub stopped: bool,
     pub word: String,
     pub demo: bool,
+    pub text_only: bool,
+    pub text_ready: bool,
+    pub typed_turn: bool,
+    pub composer: super::composer::Composer,
     pub device: String,
     pub listening: bool,
     pub microphone_recovering: bool,
@@ -110,6 +114,10 @@ impl App {
             stopped: false,
             word: args.word.clone(),
             demo: args.demo,
+            text_only: args.text_only,
+            text_ready: false,
+            typed_turn: false,
+            composer: super::composer::Composer::new(args.text_only),
             device: "—".into(),
             listening: false,
             microphone_recovering: false,
@@ -117,10 +125,12 @@ impl App {
             microphone_recovery_started: None,
             model_loaded: false,
             error: false,
-            detail: if args.demo {
+            detail: if args.text_only {
+                crate::tr!("Preparing replies…", "Preparando respostas…")
+            } else if args.demo {
                 crate::tr!(
-                    "Demo mode keeps the microphone closed. Restart without --demo to listen.",
-                    "O app não abre o microfone neste modo. Reinicie sem --demo para ouvir."
+                    "Demo mode keeps the microphone closed. Use --pipeline to enable voice.",
+                    "O microfone fica fechado na demonstração. Use --pipeline para ativar a voz."
                 )
             } else {
                 crate::tr!(
@@ -134,14 +144,17 @@ impl App {
             score: None,
             detections: 0,
             last_detection: None,
-            transcription_enabled: !args.no_transcription,
+            transcription_enabled: !args.no_transcription && !args.text_only,
             speech_ready: false,
             speech_project: None,
             speech_provider: "STT".into(),
             speech_model: None,
             speech_phase: TranscriptionPhase::Idle,
-            speech_message: crate::tr!("Preparing speech recognition…", "Preparando transcrição…")
-                .into(),
+            speech_message: if args.text_only {
+                String::new()
+            } else {
+                crate::tr!("Preparing speech recognition…", "Preparando transcrição…").into()
+            },
             transcript: String::new(),
             transcript_scroll: 0,
             speech_elapsed_ms: 0,
@@ -158,6 +171,7 @@ impl App {
             answer_started: None,
             research_started: None,
             voice_enabled: !args.no_voice
+                && !args.text_only
                 && !args.no_answer
                 && !args.no_transcription
                 && !args.demo,
@@ -202,6 +216,16 @@ impl App {
             self.speech_phase,
             TranscriptionPhase::Capturing | TranscriptionPhase::Transcribing
         )
+    }
+
+    /// Make the composer available on the conversation screen outside private voice prompts.
+    pub fn can_compose(&self) -> bool {
+        self.answer_enabled
+            && !self.error
+            && self.registration.is_empty()
+            && !self.ntfy.as_ref().is_some_and(|panel| panel.visible)
+            && !self.calendar.as_ref().is_some_and(|panel| panel.visible)
+            && !self.weather.as_ref().is_some_and(|panel| panel.visible)
     }
 
     /// Indicate whether a voice or local cue currently owns audible output.

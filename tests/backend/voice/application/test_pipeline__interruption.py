@@ -7,6 +7,24 @@ from tests.support.voice_turn import ConversationFixture
 
 
 class ConversationTests(ConversationFixture):
+    def test_typed_message_replaces_capture_and_keeps_its_literal_text(self) -> None:
+        """Given an active voice capture,
+        When a keyboard message starts a new turn,
+        Then capture ends and the literal message is answered without a microphone follow-up.
+
+        Source: docs/engineering/voice-interaction.md#from-wake-to-a-final-transcript
+        """
+        c = self.conversation
+        self.assertTrue(c.wake(0))
+        self.assertTrue(c.submit_text("Xupon é seu nome?"))
+        self.assertFalse(c.transcriber.busy)
+        self.assertEqual(c.runtime.starts[-1].question, "Xupon é seu nome?")
+        self.assertEqual(c.runtime.starts[-1].speaker["phase"], "idle")
+        self.complete_reply()
+        self.assertIsNone(c.followup_deadline)
+        self.assertEqual(c.history[-1]["question"], "Xupon é seu nome?")
+        self.assertTrue(c.wake(c.sequence))
+
     def test_interruption_marks_context_and_stale_results_cannot_change_current_turn(
         self,
     ) -> None:

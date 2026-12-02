@@ -25,6 +25,7 @@ class WorkerOptions(argparse.Namespace):
     no_transcription: bool
     no_answer: bool
     no_voice: bool
+    text_only: bool = False
     playback_backend: str
     cloud_project: str | None
     pipeline: str
@@ -46,16 +47,33 @@ def parse_args() -> WorkerOptions:
     parser.add_argument("--no-transcription", action="store_true")
     parser.add_argument("--no-answer", action="store_true")
     parser.add_argument("--no-voice", action="store_true")
-    parser.add_argument("--playback-backend", choices=("auto", "windows", "pulse"), default="auto")
+    parser.add_argument("--text-only", action="store_true")
+    parser.add_argument(
+        "--playback-backend", choices=("auto", "windows", "pulse"), default="auto"
+    )
     parser.add_argument("--cloud-project")
-    parser.add_argument("--pipeline", choices=("streaming", "legacy"), default="streaming")
-    return parser.parse_args(namespace=WorkerOptions())
+    parser.add_argument(
+        "--pipeline", choices=("streaming", "legacy"), default="streaming"
+    )
+    args = parser.parse_args(namespace=WorkerOptions())
+    if args.text_only:
+        if args.no_answer or args.no_transcription or args.list_devices:
+            parser.error(
+                "--text-only requires replies and cannot be used for device listing"
+            )
+        args.no_voice = True
+    return args
 
 
 def list_devices(args: WorkerOptions) -> None:
     """List Windows host endpoints or native input devices according to the selected pipeline."""
-    if args.pipeline == "streaming" and args.playback_backend != "pulse" and args.device is None:
+    if (
+        args.pipeline == "streaming"
+        and args.playback_backend != "pulse"
+        and args.device is None
+    ):
         from xupon.adapters.audio.windows_host.client import AudioHost
+
         with AudioHost() as host:
             print(message("windows_input") + ": " + host.name)
             print(message("windows_output") + ": " + host.output_name)
@@ -63,7 +81,11 @@ def list_devices(args: WorkerOptions) -> None:
     import sounddevice as sd
 
     default = sd.default.device[0]
-    inputs = [(i, device) for i, device in enumerate(sd.query_devices()) if device["max_input_channels"] > 0]
+    inputs = [
+        (i, device)
+        for i, device in enumerate(sd.query_devices())
+        if device["max_input_channels"] > 0
+    ]
     if not inputs:
         raise RuntimeError(message("no_microphones"))
     for index, device in inputs:
@@ -83,11 +105,19 @@ def dispatch(listen: Callable[[WorkerOptions], None]) -> None:
 def run_worker(start: Callable[[], None]) -> None:
     """Report fatal worker failures over stdout and preserve a nonzero process exit status."""
     from xupon.bootstrap.protocol import emit
+
     try:
         start()
     except (KeyboardInterrupt, BrokenPipeError):
         pass
     except Exception as error:
         traceback.print_exc(file=sys.stderr)
-        emit("error", message=message("worker.check_scripts_setup_sh_and_logs", __name__=type(error).__name__, error=error))
+        emit(
+            "error",
+            message=message(
+                "worker.check_scripts_setup_sh_and_logs",
+                __name__=type(error).__name__,
+                error=error,
+            ),
+        )
         sys.exit(1)

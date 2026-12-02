@@ -1,6 +1,7 @@
 //! Terminal interaction state, detector feedback, expressive eyes and layout.
 
 pub(crate) mod app;
+pub(crate) mod composer;
 #[cfg(test)]
 mod detection_reference;
 pub(crate) mod eyes;

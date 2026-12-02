@@ -6,6 +6,7 @@ impl App {
     /// Surface a worker failure and release presentation state that depended on it.
     pub fn fail(&mut self, message: String) {
         self.error = true;
+        self.composer.focused = false;
         self.listening = false;
         self.score = None;
         self.level_db = -90.0;
@@ -99,6 +100,9 @@ impl App {
             }
             self.answer_started = None;
             self.answer_scroll_pending = true;
+        }
+        if self.text_only {
+            return;
         }
         if let Some(started) = self.microphone_recovery_started {
             if now.duration_since(started) > Duration::from_secs(15) {

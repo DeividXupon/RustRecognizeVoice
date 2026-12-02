@@ -1,0 +1,14 @@
+services:
+  xupon:
+    build: .
+    init: true
+    stdin_open: true
+    tty: true
+    env_file:
+      - path: .env
+        required: false
+    volumes:
+      - data:/opt/xupon/data
+
+volumes:
+  data:

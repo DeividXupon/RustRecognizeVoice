@@ -11,7 +11,7 @@ No painel, diga **“Xupon”**, aguarde o indicador verde e fale seu pedido. Vo
 | `Esc` | Fecha o painel sobreposto. Na tela principal, sai. |
 | `Q` ou `Ctrl+C` | Encerra o aplicativo e libera os dispositivos |
 
-Para iniciar diretamente com os olhos, use `bash scripts/run.sh --eyes`. Os olhos acordam ao ouvir o chamado e acompanham escuta, processamento, resposta e espera. O áudio reproduzido controla as ondas violetas. Expressões como `[curious]`, `[giggles]` e `[proud]` acompanham o texto na fala, e `[normal]` retoma a expressão neutra. Para ver expressões aleatórias a cada dois segundos sem microfone, use `bash scripts/run.sh --eyes --demo`. [Expressões reconhecidas](../../contracts/expressions.json)
+Para iniciar diretamente com os olhos, use `make run` no WSL ou `make run ARGS="--pipeline legacy"` no Linux nativo. Os olhos acordam ao ouvir o chamado e acompanham escuta, processamento, resposta e espera. O áudio reproduzido controla as ondas violetas. Expressões como `[curious]`, `[giggles]` e `[proud]` acompanham o texto na fala, e `[normal]` retoma a expressão neutra. Para ver expressões aleatórias a cada dois segundos sem microfone, use `make run ARGS=--demo`. [Expressões reconhecidas](../../contracts/expressions.json)
 
 ## Continuar ou interromper
 

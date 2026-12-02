@@ -1,4 +1,4 @@
-"""Apply recognition results and admit accepted speech into conversation memory."""
+"""Apply input results and admit accepted questions into conversation memory."""
 
 from __future__ import annotations
 
@@ -17,6 +17,20 @@ if TYPE_CHECKING:
 def clean_question(text: str) -> str:
     """Strip a repeated wake word at the start of a recognized question."""
     return re.sub(r"^xupon\b[\s,:;.!?]*", "", text.strip(), flags=re.IGNORECASE).strip()
+
+
+def submit_text(self: Conversation, text: str) -> bool:
+    """Admit a typed message without starting audio capture or identifying a speaker."""
+    if (
+        self.stopped
+        or not self.answers_enabled
+        or self.interview.step
+        or not text.strip()
+    ):
+        return False
+    self._begin_turn("text")
+    self._transcription("transcription", id=self.id, phase="done", text=text)
+    return True
 
 
 def apply_transcription(self: Conversation, event: str, **raw_fields: object) -> None:
@@ -53,7 +67,7 @@ def apply_transcription(self: Conversation, event: str, **raw_fields: object) ->
         return
     phase = fields.get("phase")
     local = None
-    if self.answers_enabled:
+    if self.answers_enabled and not self.typed:
         local = self.interview.transcription(
             fields,
             self.speaker_state,
@@ -72,7 +86,7 @@ def apply_transcription(self: Conversation, event: str, **raw_fields: object) ->
             return  # A repeated final for the same turn must not create another question.
         # Strip a repeated wake word in the continuation window before routing the request.
         original = fields.get("text", "")
-        text = clean_question(original)
+        text = original.strip() if self.typed else clean_question(original)
         fields["text"] = text
         if original and not text:
             # _complete() closes capture after this callback. Restart on the next poll to grant
@@ -84,7 +98,8 @@ def apply_transcription(self: Conversation, event: str, **raw_fields: object) ->
     if phase == "transcribing" and self.metrics:
         self.metrics.mark("turn_end")
     elif phase == "done":
-        self.metrics.mark("stt_final")
+        if not self.typed:
+            self.metrics.mark("stt_final")
         self.question = fields.get("text", "")
         history: list[HistoryItem] = []
         if self.question:
@@ -111,8 +126,9 @@ def apply_transcription(self: Conversation, event: str, **raw_fields: object) ->
             # STT may correct a partial only in the final result, or capture may hit another
             # limit before hesitation expires. Resolve the final text before scheduling a
             # generic waiting cue.
-            clarify = fields.get("endpoint_reason") == "hesitation" or (
-                not self.routed and unfinished_thought(self.question)
+            clarify = not self.typed and (
+                fields.get("endpoint_reason") == "hesitation"
+                or (not self.routed and unfinished_thought(self.question))
             )
             self.response_active = True
             self.runtime.start(

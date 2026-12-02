@@ -31,6 +31,13 @@ class WaitingChime(TypedDict):
     reason: str
 
 
+class SubmitText(TypedDict):
+    """A completed message from the terminal composer."""
+
+    command: Literal["submit_text"]
+    text: str
+
+
 class CalendarView(TypedDict):
     """Correlate a keyboard calendar query with its selected date."""
 
@@ -49,7 +56,7 @@ class NtfySettings(TypedDict):
 
 
 WorkerCommand: TypeAlias = (
-    Control | AdjustThreshold | WaitingChime | CalendarView | NtfySettings
+    Control | AdjustThreshold | WaitingChime | CalendarView | NtfySettings | SubmitText
 )
 
 _EMIT_LOCK = threading.Lock()
@@ -60,6 +67,7 @@ _FIELDS: dict[str, dict[str, type]] = {
     "waiting_chime": {"id": int, "reason": str},
     "ntfy_settings": {"request": int, "action": str, "person_id": str},
     "calendar_view": {"request": int, "date": str},
+    "submit_text": {"text": str},
 }
 
 
@@ -77,6 +85,17 @@ def decode_command(line: str) -> WorkerCommand:
             isinstance(value, int) and not 0 <= value < 2**64
         ):
             raise ValueError(f"Invalid field {key!r} in {message['command']}")
+    if message["command"] == "submit_text":
+        text = message["text"]
+        if (
+            not text.strip()
+            or len(text.encode("utf-8")) > 4096
+            or any(
+                ord(character) < 32 or 127 <= ord(character) <= 159
+                for character in text
+            )
+        ):
+            raise ValueError("Invalid field 'text' in submit_text")
     return cast(WorkerCommand, message)
 
 

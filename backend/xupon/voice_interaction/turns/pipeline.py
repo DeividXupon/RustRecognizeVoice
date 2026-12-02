@@ -25,7 +25,7 @@ from xupon.voice_interaction.turns.configuration import (
 from xupon.voice_interaction.turns.configuration import (
     load_config as load_config,
 )
-from xupon.voice_interaction.turns.input_updates import apply_transcription
+from xupon.voice_interaction.turns.input_updates import apply_transcription, submit_text
 from xupon.voice_interaction.turns.response import ResponseRuntime
 from xupon.voice_interaction.turns.state import Metrics, Turn
 
@@ -74,6 +74,7 @@ class Conversation:
         self.id = self.sequence = 0
         self.speaker_state: dict[str, object] = {"phase": "idle", "speaker_id": ""}
         self.question = self.answer = ""
+        self.typed = False
         self.response_active = False
         self.remembered = False
         self.voice_cancelled = False
@@ -203,6 +204,11 @@ class Conversation:
             or (self.interview.step and self.response_active)
         ):
             return False
+        self._begin_turn(trigger)
+        return self.transcriber.start(self.id, after_frame)
+
+    def _begin_turn(self, trigger: str) -> None:
+        """Retire prior work and assign a new ID shared by voice and typed turns."""
         if self.response_active:
             self._remember(interrupted=True)
         self.runtime.cancel()
@@ -215,6 +221,7 @@ class Conversation:
         self.followup_deadline = None
         self.farewell_eligible = False
         self.id += 1
+        self.typed = trigger == "text"
         self.speaker_state = {"phase": "idle", "speaker_id": ""}
         self.question = self.answer = ""
         self.memory_token = None
@@ -226,12 +233,12 @@ class Conversation:
         self.metrics = Metrics(self.id, self.config["metrics_file"], self.clock)
         if self.interview.step == "read":
             self.interview.take = b""
-        self.metrics.mark("capture_started")
+        self.metrics.mark("text_received" if self.typed else "capture_started")
         self.emit("turn_started", id=self.id, trigger=trigger)
         self._window_event()
-        return self.transcriber.start(self.id, after_frame)
 
     _transcription = apply_transcription
+    submit_text = submit_text
 
     def feed(self, sequence: int, pcm: bytes) -> None:
         """Advance capture in frame order and detect onset during the follow-up window."""
@@ -356,7 +363,7 @@ class Conversation:
                 self._remember(interrupted=fields["outcome"] == "answer_error")
                 if self.interview.step and fields["outcome"] == "done":
                     self.wake(self.sequence, trigger="followup")
-                elif fields["outcome"] != "answer_error":
+                elif not self.typed and fields["outcome"] != "answer_error":
                     self.onset.reset()
                     self.followup_deadline = (
                         self.clock() + self.config["followup_seconds"]

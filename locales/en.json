@@ -1,4 +1,6 @@
 {
+  "worker.text_unavailable": "Finish the active voice prompt before sending a message.",
+  "worker.text_requires_voice": "This request requires voice. Start Xupon with the microphone to continue.",
   "router.registration_alone": "Registration is an interview. Could you ask me to start it on its own?",
   "router.clarify": "Could you clarify what you would like me to do?",
   "router.unavailable": "That capability is unavailable on this installation.",

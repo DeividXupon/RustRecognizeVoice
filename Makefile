@@ -1,13 +1,21 @@
 .DEFAULT_GOAL := help
 
-.PHONY: help setup run build architecture check
+.PHONY: help setup dev run build architecture check
+.PHONY: bootstrap docker-build docker-up docker-attach docker-down docker-shell
 export REPOMIX COCOINDEX
 
 help:
 	@printf '%s\n' 'make setup                         Install development tools and Git hooks' \
 		'make setup REPOMIX=1 COCOINDEX=1    Also set up and refresh local code indexes' \
-		'make run                           Start Xupon in the terminal' \
-		'make run ARGS="--demo"             Pass command-line options to Xupon' \
+		'make bootstrap                     Install local Python, Rust and runtime dependencies' \
+		'make docker-build                  Build the Xupon image and install its dependencies' \
+		'make docker-up                     Start the Xupon demo container in the background' \
+		'make docker-attach                 Open the running Xupon demo in the terminal' \
+		'make docker-down                   Stop and remove the Xupon container' \
+		'make docker-shell                  Open a shell in the running Xupon container' \
+		'make dev                           Chat by keyboard without audio devices' \
+		'make dev ARGS="--demo"             Preview the dashboard without audio devices' \
+		'make run                           Start voice conversation in the eyes view' \
 		'make test-list MODULE=routing        List behavior, owner, test and reproduction command' \
 		'make test CASE=routing.retry_after_dispatch  Run one case' \
 		'make test MODULE=voice              Run the affected module' \
@@ -24,8 +32,39 @@ help:
 setup:
 	bash scripts/setup.sh --dev
 
-run:
+bootstrap:
+	bash scripts/bootstrap.sh
+
+docker-build:
+	docker compose build
+
+docker-up:
+	docker compose up --detach --no-build --pull never --wait
+
+# Docker can report a successful detach as an error while the demo stays in the alternate screen.
+docker-attach:
+	@container_id=$$(docker compose ps --status running --quiet xupon) || exit $$?; \
+		test -n "$$container_id" || { echo 'Start Xupon with make docker-up.' >&2; exit 1; }; \
+		exec 3>&1; \
+		message=$$(docker attach --detach-keys=ctrl-p,ctrl-q "$$container_id" 2>&1 >&3); status=$$?; \
+		if [ "$$message" = 'read escape sequence' ]; then \
+			printf '\033[?1049l\033[?25h'; \
+		else \
+			if [ -n "$$message" ]; then printf '%s\n' "$$message" >&2; fi; \
+			exit "$$status"; \
+		fi
+
+docker-down:
+	docker compose down
+
+docker-shell:
+	docker compose exec xupon bash
+
+dev:
 	@bash scripts/run.sh $(value ARGS)
+
+run:
+	@bash scripts/run.sh --eyes $(value ARGS)
 
 build:
 	bash scripts/build-check.sh

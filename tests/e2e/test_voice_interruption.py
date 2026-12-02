@@ -26,7 +26,7 @@ class VoiceJourney(TerminalJourney):
             return [json.loads(line) for line in log.read_text().split("\n")[:-1]]
 
         with Terminal(
-            [self.binary, "--python", str(launcher)],
+            [self.binary, "--python", str(launcher), "--pipeline", "streaming"],
             self.env,
             self.artifacts,
             video=True,

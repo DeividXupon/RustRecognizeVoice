@@ -1,20 +1,36 @@
 # Instalar o Xupon com voz
 
-Execute os comandos a partir da raiz do repositório. A [demonstração](../../README.pt-BR.md) requer apenas Rust com Cargo e um terminal interativo. Para usar o microfone, instale Python 3.11 ou 3.12, Rust com suporte à edição 2024, um compilador C e PortAudio.
+Execute os comandos a partir da raiz do repositório. A [demonstração](../../README.pt-BR.md) funciona em um terminal interativo com Rust e Cargo. Para usar o microfone, prepare as dependências locais.
+
+## Rodar a demonstração com Docker
+
+Use Make, o Docker em execução no modo de containers Linux e Docker Compose 2.24 ou posterior. O primeiro build baixa as dependências e os modelos de áudio compartilhados. [Instalar o Docker Compose](https://docs.docker.com/compose/install/)
+
+```sh
+make docker-build
+make docker-up
+make docker-attach
+```
+
+`make docker-build` compila o Xupon e instala as dependências na imagem. `make docker-up` inicia a demonstração em segundo plano. O Compose lê `.env` quando esse arquivo existe. [Modelo de ambiente](../../.env.example)
+
+`make docker-attach` abre a demonstração em execução. Pressione **Ctrl+P** e depois **Ctrl+Q** para voltar ao terminal e deixar a demonstração rodando. `make docker-shell` abre o Bash no container em execução. Digite `exit` para voltar ao terminal da máquina. `make docker-down` remove o container e mantém o volume `data`.
+
+Para usar o microfone ou o painel web, siga a instalação nativa abaixo.
 
 ## Preparar o ambiente
 
-No Ubuntu ou WSL, instale as dependências e prepare a aplicação.
+Use Make, Bash e acesso à internet para preparar a instalação local.
 
 ```sh
-sudo apt update
-sudo apt install build-essential curl python3-venv libportaudio2 libspeexdsp1 pulseaudio-utils
-bash scripts/setup.sh
+make bootstrap
 ```
 
-Instale Rust pelo [rustup](https://rustup.rs/) se o comando `cargo` ainda não estiver disponível. O setup compila a interface, cria `.venv`, instala o openWakeWord com o runtime ONNX e baixa os extratores de áudio, Silero VAD e Smart Turn com verificação SHA-256. Também prepara o SearXNG integrado em um ambiente Python próprio. A aplicação usa a CPU para detecção local. [Dependências do worker](../../backend/requirements.txt) · [Busca na web](integrations.md#busca-direta)
+No Debian, Ubuntu e Ubuntu no WSL, o bootstrap instala pelo APT os pacotes de sistema que estiverem faltando, incluindo compilador, Git, curl e bibliotecas de áudio. Essa etapa pode pedir `sudo`. No macOS, use `xcode-select --install` se as ferramentas de linha de comando estiverem faltando. Em outras distribuições Linux, instale o compilador C, Git, curl, PortAudio, SpeexDSP e os utilitários do PulseAudio pelo gerenciador do sistema.
 
-Para desenvolver, rode `make setup` depois de instalar os pacotes do sistema. Ele prepara o ambiente Python e as ferramentas Rust e ativa as verificações de commit neste clone. [Comandos de desenvolvimento](../../AGENTS.md#verify-a-change)
+O bootstrap reaproveita Python 3.11 ou 3.12 e Rust a partir da versão 1.88. Se precisar baixá-los, usa `.runtime/`. Guarda um `.venv` incompatível nessa pasta antes de criar o novo ambiente e cria `.env` apenas quando ele ainda não existe. Também instala as dependências do worker e o SearXNG, baixa os modelos compartilhados, cria os arquivos de configuração e compila o Xupon. [Script de bootstrap](../../scripts/bootstrap.sh) · [Busca na web](integrations.md#busca-direta)
+
+Para desenvolver, rode `make setup` com os pré-requisitos locais instalados. Ele instala as ferramentas de desenvolvimento e ativa as verificações de commit neste clone. [Comandos de desenvolvimento](../../AGENTS.md#verify-a-change)
 
 **Forneça o classificador da palavra de ativação separadamente.** Para reconhecer “Xupon”, coloque `xupon.onnx` em `models/`, junto de `melspectrogram.onnx` e `embedding_model.onnx`. A ausência do classificador deixa o detector aguardando o modelo. Confira a procedência do pacote recebido e a [avaliação do detector](../wake-word.md).
 
@@ -24,7 +40,7 @@ Se você ainda não tem o classificador Xupon, pode verificar o reconhecimento c
 
 ```sh
 .venv/bin/python scripts/download-models.py --test-model
-make run ARGS='--no-transcription --model models/hey_jarvis_v0.1.onnx --word "hey jarvis"'
+make dev ARGS='--no-transcription --model models/hey_jarvis_v0.1.onnx --word "hey jarvis"'
 ```
 
 Diga a frase para a qual o classificador foi treinado. `--word` altera o rótulo da interface. Ajuste o limiar ao seu classificador e ao ambiente. No Linux nativo, inclua `--pipeline legacy` dentro de `ARGS`. Para preparar os extratores em outra pasta, use `python3 scripts/download-models.py --output /pasta/dos/modelos`.
@@ -52,13 +68,15 @@ Para conversar com voz, **configure a credencial e a voz ElevenLabs e o projeto 
 
 | O que você quer fazer | Comando a partir da raiz |
 | --- | --- |
-| Testar a ativação local com microfone | `make run ARGS=--no-transcription` |
-| Conversar com voz usando a entrada e saída padrão do Windows no WSL | `make run` |
-| Conversar no Linux com PortAudio/PulseAudio | `make run ARGS="--pipeline legacy"` |
-| Transcrever um comando sem gerar resposta | `make run ARGS=--no-answer` |
-| Ler a resposta escrita sem síntese de voz | `make run ARGS=--no-voice` |
-| Conversar na tela dos olhos | `make run ARGS=--eyes` |
-| Listar dispositivos | `make run ARGS=--list-devices` |
+| Testar a ativação local com microfone | `make dev ARGS=--no-transcription` |
+| Conversar na tela dos olhos com o áudio padrão do Windows no WSL | `make run` |
+| Conversar na tela dos olhos no Linux com PortAudio/PulseAudio | `make run ARGS="--pipeline legacy"` |
+| Transcrever um comando sem gerar resposta | `make dev ARGS=--no-answer` |
+| Ler a resposta escrita sem síntese de voz | `make dev ARGS=--no-voice` |
+| Conversar pelo teclado, sem abrir dispositivos de áudio | `make dev` |
+| Listar dispositivos | `make dev ARGS=--list-devices` |
+
+Com `make dev`, o campo de mensagem abre focado. Digite ou cole e pressione **Enter** para enviar. **Esc** volta aos atalhos e preserva o rascunho. Pressione **/** para voltar ao campo. As mensagens digitadas usam os mesmos provedores de resposta, ferramentas e histórico das perguntas faladas.
 
 O modo streaming usa um host WASAPI em Rust no Windows, executado a partir do WSL Ubuntu x86_64. O setup o prepara quando encontra a interoperabilidade do Windows. Para reconstruí-lo, execute `bash scripts/setup-audio-host.sh`. O script usa `curl`, `dpkg-deb` e `sha256sum`, compila com as dependências fixadas e grava o executável, seu hash e as licenças em `.runtime/audio-host/`. A opção `--device` ou `--playback-backend pulse` também seleciona o fluxo legacy.
 

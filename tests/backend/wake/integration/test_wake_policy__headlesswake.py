@@ -32,6 +32,7 @@ class HeadlessWakeTests(TestCase):
                     no_transcription=True,
                     no_answer=True,
                     no_voice=True,
+                    text_only=False,
                     cloud_project=None,
                     threshold=0.8,
                     confirm_frames=2,

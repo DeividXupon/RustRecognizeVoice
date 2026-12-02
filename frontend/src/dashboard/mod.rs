@@ -86,7 +86,9 @@ impl Dashboard {
         if self.activity.apply == "restarting" {
             if app.error || app.speech_phase == crate::worker::TranscriptionPhase::Error {
                 self.activity.apply = "failed";
-            } else if app.listening && (app.speech_ready || !app.transcription_enabled) {
+            } else if (app.text_only && app.text_ready)
+                || (app.listening && (app.speech_ready || !app.transcription_enabled))
+            {
                 self.activity.apply = "applied";
             }
         }

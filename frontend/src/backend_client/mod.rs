@@ -52,7 +52,7 @@ impl Worker {
         let diagnostics = supervisor.events.clone();
         thread::spawn(move || supervision::drain_stderr(stderr, diagnostics));
         let diagnostics = supervisor.events.clone();
-        let mut signals = supervision::Signals::new(args.no_transcription);
+        let mut signals = supervision::Signals::new(args.no_transcription, args.text_only);
         let (tx, events) = mpsc::channel();
         thread::spawn(move || {
             let mut reported_error = false;

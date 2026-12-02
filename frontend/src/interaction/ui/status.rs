@@ -163,23 +163,24 @@ pub(super) fn draw_notice(frame: &mut Frame, app: &App, area: Rect) {
         frame.render_widget(Paragraph::new(reason.as_str()).fg(AMBER), inner);
         return;
     }
-    let (title, accent) = if app.error {
-        (crate::tr!("NEEDS ATTENTION", "PRECISA DE ATENÇÃO"), RED)
-    } else if app.demo {
-        (crate::tr!("INTERFACE ONLY", "SOMENTE INTERFACE"), AMBER)
-    } else if app.listening && !app.model_loaded {
-        (
-            crate::tr!(
-                "MICROPHONE ACTIVE · DETECTION PENDING",
-                "MICROFONE ATIVO · DETECÇÃO PENDENTE"
-            ),
-            AMBER,
-        )
-    } else if app.listening {
-        (crate::tr!("NOTICE", "AVISO"), AMBER)
-    } else {
-        (crate::tr!("STARTING", "INICIANDO"), MUTED)
-    };
+    let (title, accent) =
+        if app.error || (app.text_only && app.speech_phase == TranscriptionPhase::Error) {
+            (crate::tr!("NEEDS ATTENTION", "PRECISA DE ATENÇÃO"), RED)
+        } else if app.demo {
+            (crate::tr!("INTERFACE ONLY", "SOMENTE INTERFACE"), AMBER)
+        } else if app.listening && !app.model_loaded {
+            (
+                crate::tr!(
+                    "MICROPHONE ACTIVE · DETECTION PENDING",
+                    "MICROFONE ATIVO · DETECÇÃO PENDENTE"
+                ),
+                AMBER,
+            )
+        } else if app.listening {
+            (crate::tr!("NOTICE", "AVISO"), AMBER)
+        } else {
+            (crate::tr!("STARTING", "INICIANDO"), MUTED)
+        };
     let title = if area.width < 44 && app.listening && !app.model_loaded {
         crate::tr!(
             "MICROPHONE ACTIVE · NO MODEL",
@@ -199,15 +200,26 @@ pub(super) fn draw_notice(frame: &mut Frame, app: &App, area: Rect) {
 
 /// Select and render the keyboard hints applicable to this view.
 pub(super) fn draw_footer(frame: &mut Frame, app: &App, area: Rect) {
+    if app.composer.focused {
+        line_at(
+            frame,
+            Line::from(crate::tr!("Ctrl+C exit", "Ctrl+C sair")).fg(MUTED),
+            area,
+            0,
+        );
+        return;
+    }
     let mut keys = vec![
         Span::styled("Q / Esc", Style::new().fg(TEXT)),
         Span::styled(crate::tr!(" exit", " sair"), Style::new().fg(MUTED)),
-        Span::styled("   -/+", Style::new().fg(TEXT)),
-        Span::styled(
+    ];
+    if !app.text_only {
+        keys.push(Span::styled("   -/+", Style::new().fg(TEXT)));
+        keys.push(Span::styled(
             crate::tr!(" threshold", " exigência"),
             Style::new().fg(MUTED),
-        ),
-    ];
+        ));
+    }
     if !app.dashboard_url.is_empty() {
         keys.insert(
             0,

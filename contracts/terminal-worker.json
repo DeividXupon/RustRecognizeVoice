@@ -7,6 +7,7 @@
   "valid_commands": [
     {"command":"adjust_threshold","increase":false},
     {"command":"waiting_chime","id":27,"reason":"hesitation"},
+    {"command":"submit_text","text":"Qual a previsão?"},
     {"command":"calendar_view","request":1,"date":"2026-01-01"},
     {"command":"ntfy_settings","request":2,"action":"view","person_id":""},
     {"command":"stop_speaking"},
@@ -15,6 +16,7 @@
   "invalid_commands": [
     {"command":"adjust_threshold","increase":1},
     {"command":"waiting_chime","id":-1,"reason":"late"},
+    {"command":"submit_text","text":null},
     {"command":"transcribe","id":9,"after_frame":20},
     {"command":"wake","after_frame":20}
   ],

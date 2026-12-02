@@ -43,7 +43,9 @@ class DashboardJourney(TerminalJourney):
         self.env["PATH"] = str(self.root) + ":" + self.env["PATH"]
         launcher = self.voice_python()
         with Terminal(
-            [self.binary, "--python", str(launcher)], self.env, self.artifacts
+            [self.binary, "--python", str(launcher), "--pipeline", "streaming"],
+            self.env,
+            self.artifacts,
         ) as term:
             term.shows("FixtureSpeaker")
             screen = "\n".join(term.screen.display)

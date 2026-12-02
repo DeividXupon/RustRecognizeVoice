@@ -9,6 +9,25 @@ from xupon.bootstrap.protocol import decode_command, read_commands
 
 
 class WireContractTests(TestCase):
+    def test_text_command_requires_a_bounded_nonempty_line(self) -> None:
+        """Given a message from the terminal composer,
+        When the worker decodes its JSON payload,
+        Then it accepts UTF-8 text within the limit and rejects blank lines and controls.
+
+        Source: docs/engineering/frontend-worker.md#terminal-and-worker
+        """
+
+        def decode(text: str) -> object:
+            """Send the given text through the JSON decoder."""
+            return decode_command(json.dumps({"command": "submit_text", "text": text}))
+
+        self.assertEqual(
+            decode("é" * 2048), {"command": "submit_text", "text": "é" * 2048}
+        )
+        for invalid in ("  ", "é" * 2049, "a\nb", "a\x1bb"):
+            with self.assertRaises(ValueError):
+                decode(invalid)
+
     def test_terminal_commands(self) -> None:
         """Given the shared terminal command fixtures,
         When messages are decoded by the worker,

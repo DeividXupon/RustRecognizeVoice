@@ -51,7 +51,7 @@ Para usar a saída do Windows no modo legacy, execute `python3 scripts/setup-win
 
 ## Há volume no medidor, mas o chamado não funciona
 
-1. Se a tela indicar demonstração, saia com **Q** e rode `bash scripts/run.sh` sem `--demo` (ou `--pipeline legacy` no Linux).
+1. Se a tela indicar demonstração, saia com **Q** e rode `bash scripts/run.sh --pipeline streaming` no WSL ou `bash scripts/run.sh --pipeline legacy` no Linux.
 2. Se aparecer “aguardando modelo”, confira seu classificador e os dois extratores na pasta de modelos. O classificador Xupon precisa ser fornecido separadamente. [Instalação e teste com modelo alternativo](installation.md#experimentar-outro-classificador)
 3. Use `bash scripts/run.sh --no-transcription` para separar o teste de ativação dos serviços de rede. Na tela, observe o score e o limiar enquanto diz a palavra. O score é uma saída do classificador, em uma escala própria.
 4. Ajuste `+` (ou `=`) para elevar o limiar, ou `-` para baixá-lo em passos de 0,01. Anote tanto falhas de detecção quanto ativações por conversa, ruído e TV. A mudança não reescreve o ONNX.
