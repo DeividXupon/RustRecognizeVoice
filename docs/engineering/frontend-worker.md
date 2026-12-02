@@ -10,6 +10,8 @@ The terminal renders the state reported by the Python worker. For a visual chang
 
 The composer sends `submit_text` with one nonempty line of up to 4096 UTF-8 bytes. The worker assigns the next turn ID, publishes `turn_started` with trigger `text` and publishes the accepted text as a final input event. `text_ready` reports whether the worker can accept text. In the default keyboard mode, readiness depends on the reply services and has no audio heartbeat requirement.
 
+The keyboard and eyes views display an error dialog for worker startup failures and problems reported by the active turn. A recoverable `notice` uses `error: true` and may include the owning turn's `id`. The dialog uses the display-safe explanation and HTTP error status when available. Service response bodies stay in Activity. The `error` event reports a worker exit. Enter or Escape dismisses the dialog. Arrow keys and Page Up or Page Down scroll long explanations.
+
 ## Native host and distribution
 
 The Windows host exchanges length-prefixed packets with the worker. Capture packets carry device generation, sequence and PCM. Output control and playback acknowledgements are associated with a turn. A disconnected device can produce late packets, so keep these identifiers intact when changing the framing. The terminal receives derived levels and status through its separate JSON protocol. [Native packet codec and tests](../../native/audio-host/src/protocol.rs) · [Python host tests](../../tests/contracts/audio_host/test_audio_host.py)

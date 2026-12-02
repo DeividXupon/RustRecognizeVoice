@@ -24,5 +24,10 @@
     {"event":"wake_settings","threshold":0.999622,"confirm_frames":1,"progress":0},
     {"event":"frame","score":1.0,"level_db":-12.5,"sequence":17},
     {"event":"turn_started","id":1,"trigger":"wake"}
+  ],
+  "diagnostic_events": [
+    {"event":"notice","id":1,"error":true,"message":"The model hit a shared quota.\nHTTP 429"},
+    {"event":"notice","error":false,"message":"Preparing speech recognition"},
+    {"event":"error","message":"Set up Windows audio with bash scripts/setup-audio-host.sh"}
   ]
 }

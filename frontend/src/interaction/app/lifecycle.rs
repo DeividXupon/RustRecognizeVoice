@@ -3,8 +3,16 @@
 use super::*;
 
 impl App {
+    /// Open a recoverable dialog with the current problem's explanation.
+    pub(super) fn show_error(&mut self, message: &str) {
+        if let Some(dialog) = crate::interaction::error_dialog::ErrorDialog::new(message) {
+            self.error_dialog = Some(dialog);
+        }
+    }
+
     /// Surface a worker failure and release presentation state that depended on it.
     pub fn fail(&mut self, message: String) {
+        self.show_error(&message);
         self.error = true;
         self.composer.focused = false;
         self.listening = false;
@@ -78,7 +86,7 @@ impl App {
             now.duration_since(since) >= Duration::from_secs(timeout)
         }) {
             self.answer_phase = AnswerPhase::Error;
-            self.answer_message = if self.research_started.is_some() {
+            let message = if self.research_started.is_some() {
                 crate::tr!(
                     "The research reply took too long. Wake Xupon to try again.",
                     "A resposta com pesquisa demorou para concluir. Tente outra ativação."
@@ -88,8 +96,9 @@ impl App {
                     "The reply took too long. Wake Xupon to try again.",
                     "A resposta demorou. Tente outra ativação."
                 )
-            }
-            .into();
+            };
+            self.show_error(message);
+            self.answer_message = message.into();
             self.interrupt_research();
             self.reset_voice_meter();
             if matches!(

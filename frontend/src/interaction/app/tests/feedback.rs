@@ -1,5 +1,28 @@
 use super::*;
 
+/// Given a terminal with a newer active turn,
+/// When error notices arrive for stale and current requests,
+/// Then only the current notice opens a dialog and the session stays usable.
+///
+/// Source: docs/engineering/frontend-worker.md#terminal-and-worker
+#[test]
+fn error_dialog_only_opens_for_the_active_turn() {
+    let mut app = ready_speech_app();
+    let now = Instant::now();
+    app.test_turn(now);
+    app.test_turn(now);
+    let notice = |id| WorkerEvent::Notice {
+        id: Some(id),
+        message: "Model quota reached".into(),
+        error: true,
+    };
+    app.handle(notice(1), now);
+    assert!(app.error_dialog.is_none());
+    app.handle(notice(2), now);
+    assert!(app.error_dialog.is_some());
+    assert!(!app.error);
+}
+
 /// Given a dashboard scheduling listening cues,
 /// When multiple requests overlap,
 /// Then they coalesce and physical playback stays at least 3500 ms apart.

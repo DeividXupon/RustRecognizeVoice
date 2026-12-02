@@ -11,7 +11,7 @@ mod settings_env;
 mod test_screen;
 
 use backend_client as worker;
-use interaction::{app, eyes, ui};
+use interaction::{app, error_dialog::ErrorDialog, eyes, ui};
 use panels::{calendar, ntfy, weather};
 
 use anyhow::{Context, Result, bail};
@@ -137,24 +137,35 @@ fn run(
         let wait = if let Some(eyes) = eyes.as_mut().filter(|_| eyes_visible) {
             std::io::stdout().sync_update(|_| {
                 terminal
-                    .draw(|frame| eyes.draw(frame, app, now))
+                    .draw(|frame| {
+                        eyes.draw(frame, app, now);
+                        if let Some(dialog) = app.error_dialog.as_mut() {
+                            dialog.draw(frame);
+                        }
+                    })
                     .map(|_| ())
             })??;
             eyes.frame_interval().saturating_sub(now.elapsed())
         } else {
-            terminal.draw(|frame| ui::draw(frame, app, now))?;
+            terminal.draw(|frame| {
+                ui::draw(frame, app, now);
+                if let Some(dialog) = app.error_dialog.as_mut() {
+                    dialog.draw(frame);
+                }
+            })?;
             Duration::from_millis(50)
         };
         if event::poll(wait)? {
             let input = event::read()?;
-            if quitting.is_some() {
+            if quitting.is_some() || ErrorDialog::consume(&mut app.error_dialog, &input) {
                 continue;
             }
             let mut quit = false;
             match input {
                 Event::Paste(text) if app.composer.focused => app.composer.insert(&text),
                 Event::Key(key)
-                    if app.composer.focused
+                    if app.error_dialog.is_none()
+                        && app.composer.focused
                         && key.kind != KeyEventKind::Release
                         && !(key.code == KeyCode::Char('c')
                             && key.modifiers.contains(KeyModifiers::CONTROL)) =>

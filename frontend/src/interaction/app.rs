@@ -37,6 +37,7 @@ pub struct App {
     pub model_loaded: bool,
     pub detail: String,
     pub error: bool,
+    pub error_dialog: Option<super::error_dialog::ErrorDialog>,
     pub level_db: f32,
     pub level_history: VecDeque<f32>,
     pub score: Option<f32>,
@@ -125,6 +126,7 @@ impl App {
             microphone_recovery_started: None,
             model_loaded: false,
             error: false,
+            error_dialog: None,
             detail: if args.text_only {
                 crate::tr!("Preparing replies…", "Preparando respostas…")
             } else if args.demo {

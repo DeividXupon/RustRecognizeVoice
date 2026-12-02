@@ -35,6 +35,7 @@ With `make dev`, Xupon opens with the message field focused and uses the configu
 | Context | Controls |
 | --- | --- |
 | Dashboard | **Q** or **Ctrl+C** exits. **Esc** closes a visible panel first. Use **↑/↓** or **Page Up/Page Down** to scroll the transcript. |
+| Error details | **Enter** or **Esc** closes the dialog in the dashboard or eyes view. Use **↑/↓** or **Page Up/Page Down** to read long messages. |
 | Demo or live playback | **Space** simulates activation in the demo. During a spoken reply, it stops the current audio and the written reply can continue. |
 | Detector | **+** or **=** raises the threshold. **−** (the minus key) lowers it. Lower values increase sensitivity. |
 | Eyes during a voice session | **Tab** switches between the eyes and dashboard. |

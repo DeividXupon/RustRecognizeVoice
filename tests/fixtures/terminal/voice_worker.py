@@ -6,12 +6,18 @@ import threading
 from collections.abc import AsyncGenerator, AsyncIterable, Callable, Sequence
 from contextlib import ExitStack
 from pathlib import Path
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
+import httpx
+
+from xupon.adapters.intent_routing.kilo.router import KiloIntentRouter
 from xupon.bootstrap import streaming_worker, worker
 from xupon.bootstrap.cli import run_worker
 from xupon.bootstrap.providers import Providers
 from xupon.conversation.ports import HistoryItem
+from xupon.conversation.requests.orchestrator import RequestOrchestrator
+from xupon.conversation.routing.batch import BatchRoutedAnswers
+from xupon.conversation.routing.replies import RoutedAnswers, TextWriter
 from xupon.conversation.tool_execution import execute_call
 from xupon.conversation.tool_prompts import FUNCTION
 from xupon.conversation.tools import ToolCall, ToolServices
@@ -167,6 +173,30 @@ class Synthesizer:
         """Release the synthetic voice."""
 
 
+def rate_limited_replies() -> RoutedAnswers:
+    """Use the production routing stack with the gateway's shared token limit response."""
+    transport = httpx.MockTransport(
+        lambda _: httpx.Response(
+            429,
+            json={
+                "error": {
+                    "message": "Provider returned error",
+                    "code": 429,
+                    "metadata": {
+                        "limit_source": "upstream_provider_shared_pool",
+                        "provider_error_code": "tpm_rate_limit_exceeded",
+                        "raw": "api_key=private-fixture-value",
+                    },
+                }
+            },
+        )
+    )
+    router = KiloIntentRouter("fixture-model", "en", transport)
+    return RoutedAnswers(
+        RequestOrchestrator(router), Mock(spec=TextWriter), ToolServices()
+    )
+
+
 def main() -> None:
     """Accept the normal launcher arguments and invoke bootstrap from its embedded snapshot."""
     if sys.argv[1:4] != ["-u", "-m", "xupon.bootstrap.worker"]:
@@ -189,12 +219,16 @@ def main() -> None:
         setup.enter_context(
             patch("xupon.voice_interaction.capture.smart_turn.SmartTurn", Activity)
         )
+        text_only = "--text-only" in sys.argv
+        replies: BatchWriter | Writer | RoutedAnswers | BatchRoutedAnswers
+        if Path("fixture-router-error").is_file():
+            routed = rate_limited_replies()
+            replies = BatchRoutedAnswers(routed) if text_only else routed
+        else:
+            replies = BatchWriter() if text_only else Writer()
         for method, provider in (
             ("recognizer", Recognizer()),
-            (
-                "reply_generator",
-                BatchWriter() if "--text-only" in sys.argv else Writer(),
-            ),
+            ("reply_generator", replies),
             ("synthesizer", Synthesizer()),
         ):
             setup.enter_context(patch.object(Providers, method, return_value=provider))

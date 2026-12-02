@@ -165,6 +165,7 @@ pub enum WorkerEvent {
         session_id: String,
     },
     Notice {
+        id: Option<u64>,
         message: String,
         error: bool,
     },

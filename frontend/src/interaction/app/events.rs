@@ -131,11 +131,15 @@ impl App {
                     self.ntfy = None;
                 }
             }
-            WorkerEvent::Notice { message, error } => {
-                self.detail = message;
+            WorkerEvent::Notice { id, message, error } => {
+                if id.is_some_and(|turn| turn != self.detections) {
+                    return;
+                }
                 if error {
+                    self.show_error(&message);
                     self.last_chime_reason = None;
                 }
+                self.detail = message;
             }
             WorkerEvent::Stopped => {
                 self.stopped = true;
@@ -148,6 +152,9 @@ impl App {
             } => {
                 self.device = device;
                 self.model_loaded = model_loaded;
+                if let Some(issue) = model_issue.as_deref() {
+                    self.show_error(issue);
+                }
                 self.detail = model_issue.unwrap_or_default();
             }
             WorkerEvent::SpeechReady {
@@ -165,10 +172,16 @@ impl App {
                 } else {
                     TranscriptionPhase::Error
                 };
+                if let Some(issue) = issue.as_deref() {
+                    self.show_error(issue);
+                }
                 self.speech_message = issue.unwrap_or_default();
             }
             WorkerEvent::TextReady { issue } => {
                 self.text_ready = issue.is_none();
+                if let Some(issue) = issue.as_deref() {
+                    self.show_error(issue);
+                }
                 if self.text_only {
                     self.detail = issue.unwrap_or_default();
                     if !self.text_ready {
