@@ -50,5 +50,5 @@ cargo build --release --locked
 if command -v powershell.exe >/dev/null 2>&1; then
     bash scripts/setup-audio-host.sh
 fi
-echo 'Start Xupon with make run'
+echo 'Start Xupon with make run for voice or make dev for keyboard chat'
 echo 'Supply models/xupon.onnx to enable the Xupon wake word.'

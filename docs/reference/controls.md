@@ -6,15 +6,14 @@ Run commands from the checkout. The installed command-line interface lists its o
 
 | Goal | Command |
 | --- | --- |
-| Try the interface without audio or accounts | `cargo run --locked -- --demo` |
-| Preview animated eyes | `cargo run --locked -- --demo --eyes` |
-| Talk to Xupon using Windows streaming audio from WSL | `bash scripts/run.sh --pipeline streaming` |
-| Talk to Xupon with Linux audio | `bash scripts/run.sh --pipeline legacy` |
-| Detect the wake word locally | `bash scripts/run.sh --no-transcription` |
-| Transcribe without generating a reply | `bash scripts/run.sh --no-answer` |
-| Read replies with voice synthesis off | `bash scripts/run.sh --no-voice` |
-| Chat without audio devices | `make run` |
-| Use the eyes view while talking | `bash scripts/run.sh --eyes` |
+| Try the dashboard without audio or accounts | `make dev ARGS=--demo` |
+| Preview animated eyes | `make run ARGS=--demo` |
+| Talk from the eyes view with Windows streaming audio in WSL | `make run` |
+| Talk from the eyes view with Linux audio | `make run ARGS="--pipeline legacy"` |
+| Detect the wake word locally | `make dev ARGS=--no-transcription` |
+| Transcribe without generating a reply | `make dev ARGS=--no-answer` |
+| Read replies with voice synthesis off | `make dev ARGS=--no-voice` |
+| Chat without audio devices | `make dev` |
 
 Add `--pipeline legacy` to listening modes on native Linux. On WSL, choosing an explicit PortAudio device with `--device` or PulseAudio with `--playback-backend pulse` also selects the legacy listening path.
 
@@ -31,14 +30,14 @@ A relative path supplied with `--model` is resolved from your shell's current di
 
 ## Dashboard and panels
 
-By default, Xupon opens with the message field focused and uses the configured intent and reply providers without opening audio devices. Type or paste a message and press **Enter** to send. **Esc** returns to the dashboard shortcuts and keeps the draft. Press **/** to focus the field again. In voice sessions the same field is available when replies are enabled. Typed messages share the tools and conversation history of spoken requests. Voice registration and verification use a session with a microphone.
+With `make dev`, Xupon opens with the message field focused and uses the configured intent and reply providers without opening audio devices. Type or paste a message and press **Enter** to send. **Esc** returns to the dashboard shortcuts and keeps the draft. Press **/** to focus the field again. In voice sessions the same field is available when replies are enabled. Typed messages share the tools and conversation history of spoken requests. Voice registration and verification use a session with a microphone.
 
 | Context | Controls |
 | --- | --- |
 | Dashboard | **Q** or **Ctrl+C** exits. **Esc** closes a visible panel first. Use **↑/↓** or **Page Up/Page Down** to scroll the transcript. |
 | Demo or live playback | **Space** simulates activation in the demo. During a spoken reply, it stops the current audio and the written reply can continue. |
 | Detector | **+** or **=** raises the threshold. **−** (the minus key) lowers it. Lower values increase sensitivity. |
-| Eyes | Start with `--eyes`; **Tab** switches between the eyes and dashboard. |
+| Eyes during a voice session | **Tab** switches between the eyes and dashboard. |
 | Calendar | **C** opens or refreshes. **←/→** move by day, **↑/↓** by week and **[** or **]** by month. **T** selects today. **Page Up/Page Down** scroll the agenda. |
 | Weather | **W** reopens the most recent forecast snapshot. Ask again to fetch fresh data. |
 | Notifications | **N** opens settings for the current requester. **T** schedules a test, **Enter** confirms receipt, **R** refreshes, **I** and **A** select the iPhone or Android store link. Use **↑/↓** or **Page Up/Page Down** to scroll. |

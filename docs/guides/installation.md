@@ -42,7 +42,7 @@ If you do not have the Xupon classifier, you can test detection with the public 
 
 ```sh
 .venv/bin/python scripts/download-models.py --test-model
-make run ARGS='--model models/hey_jarvis_v0.1.onnx --word "hey jarvis" --threshold 0.5 --no-transcription'
+make dev ARGS='--model models/hey_jarvis_v0.1.onnx --word "hey jarvis" --threshold 0.5 --no-transcription'
 ```
 
 ## Check audio before enabling cloud services
@@ -51,13 +51,13 @@ With the Xupon classifier in place, list devices and run detection in the enviro
 
 | Environment | List inputs | Start local detection |
 | --- | --- | --- |
-| WSL with the Windows audio host | `make run ARGS=--list-devices` | `make run ARGS=--no-transcription` |
-| Linux with PulseAudio and PortAudio | `make run ARGS="--pipeline legacy --list-devices"` | `make run ARGS="--pipeline legacy --no-transcription"` |
+| WSL with the Windows audio host | `make dev ARGS=--list-devices` | `make dev ARGS=--no-transcription` |
+| Linux with PulseAudio and PortAudio | `make dev ARGS="--pipeline legacy --list-devices"` | `make dev ARGS="--pipeline legacy --no-transcription"` |
 
 Speak the wake word. The dashboard should show a microphone level, detector score and activation. If the detector is waiting for a model or the input stays silent, use the [audio diagnostics](troubleshooting.md).
 
 ## Have a conversation
 
-Configure the intent and reply providers, then run `make run` to chat by keyboard. Type your message and press **Enter** to send it. Use **Ctrl+C** to exit.
+Configure the intent and reply providers, then run `make dev` to chat by keyboard. Type your message and press **Enter** to send it. Use **Ctrl+C** to exit.
 
-For voice, configure transcription and synthesis and run `make run ARGS="--pipeline streaming"` on WSL or `make run ARGS="--pipeline legacy"` on native Linux. Say the wake word, wait for the listening indicator, then ask a question. Press **Q** to exit. Use `make run ARGS=--help` to list launch options. [Provider setup](providers.md) · [What to ask Xupon](features.md) · [Modes and keyboard controls](../reference/controls.md)
+For voice, configure transcription and synthesis. Run `make run` on WSL or `make run ARGS="--pipeline legacy"` on native Linux to start in the eyes view. Say the wake word, wait for the listening indicator, then ask a question. Press **Q** to exit. Use `make dev ARGS=--help` to list launch options. [Provider setup](providers.md) · [What to ask Xupon](features.md) · [Modes and keyboard controls](../reference/controls.md)

@@ -1,6 +1,6 @@
 .DEFAULT_GOAL := help
 
-.PHONY: help setup run build architecture check
+.PHONY: help setup dev run build architecture check
 .PHONY: bootstrap docker-build docker-up docker-attach docker-down docker-shell
 export REPOMIX COCOINDEX
 
@@ -13,8 +13,9 @@ help:
 		'make docker-attach                 Open the running Xupon demo in the terminal' \
 		'make docker-down                   Stop and remove the Xupon container' \
 		'make docker-shell                  Open a shell in the running Xupon container' \
-		'make run                           Chat by keyboard without audio devices' \
-		'make run ARGS="--demo"             Pass command-line options to Xupon' \
+		'make dev                           Chat by keyboard without audio devices' \
+		'make dev ARGS="--demo"             Preview the dashboard without audio devices' \
+		'make run                           Start voice conversation in the eyes view' \
 		'make test-list MODULE=routing        List behavior, owner, test and reproduction command' \
 		'make test CASE=routing.retry_after_dispatch  Run one case' \
 		'make test MODULE=voice              Run the affected module' \
@@ -59,8 +60,11 @@ docker-down:
 docker-shell:
 	docker compose exec xupon bash
 
-run:
+dev:
 	@bash scripts/run.sh $(value ARGS)
+
+run:
+	@bash scripts/run.sh --eyes $(value ARGS)
 
 build:
 	bash scripts/build-check.sh
