@@ -2,11 +2,11 @@
 
 from __future__ import annotations
 
-import fcntl
 import json
 import os
 import re
 import secrets
+import sys
 import tempfile
 import time
 import unicodedata
@@ -15,6 +15,8 @@ from contextlib import contextmanager
 from difflib import SequenceMatcher
 from pathlib import Path
 from typing import cast
+
+from filelock import FileLock
 
 from xupon.bootstrap.regional import message as localized
 from xupon.features.people.identification import LOCAL_SPEAKER_PREFIX
@@ -91,7 +93,15 @@ class PeopleStore:
     @contextmanager
     def lock(self) -> Iterator[None]:
         """Hold an exclusive file lock across read-modify-write operations."""
-        with (self.directory / ".lock").open("a") as file:
+        path = self.directory / ".lock"
+        if sys.platform == "win32":
+            with FileLock(path, mode=0o600):
+                yield
+            return
+
+        import fcntl
+
+        with path.open("a") as file:
             os.chmod(file.name, 0o600)
             fcntl.flock(file, fcntl.LOCK_EX)
             try:

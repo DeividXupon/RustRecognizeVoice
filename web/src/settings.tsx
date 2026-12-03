@@ -9,6 +9,7 @@ import { post, message, timestamp, type Capability, type FallbackKey, type Field
 import { FallbackOrder, backupsAfterPrimaryChange, type FallbackProps } from './fallback-order'
 import { ProjectLink } from './project-link'
 import { Preferences, type FieldPresentation } from './preferences'
+import { GoogleProjectPicker } from './google-project-picker'
 import { ModelPicker } from './model-picker'
 import { Status } from './observe'
 import { ProviderIcon } from './provider-icon'
@@ -40,7 +41,8 @@ export function SettingsForm({
   settings,
   reload,
   t,
-}: SettingsFormProps & { area: 'services' | 'prefs' | 'google' }) {
+  googleAccountRevision,
+}: SettingsFormProps & { area: 'services' | 'prefs' | 'google'; googleAccountRevision?: number }) {
   const [draft, setDraft] = useState<
     Partial<Record<Field | FallbackKey | 'api_key' | 'tts_provider' | ProviderKey, string>>
   >({})
@@ -263,7 +265,10 @@ export function SettingsForm({
     return (
       <div className="setting-field" key={key}>
         <label className={hideLabel ? 'sr-only' : undefined} htmlFor={id}>{label}</label>
-        {options[key] ? (
+        {key === 'project_id' && settings.google_configured && !locked ? (
+          <GoogleProjectPicker key={googleAccountRevision} id={id} value={value} disabled={disabled}
+            description={description} onChange={onChange} t={t} />
+        ) : options[key] ? (
           <SelectField id={id} label={label} description={description} value={value} disabled={disabled}
             options={options[key].map(([value, label, detail]) => ({
               value, label, detail,

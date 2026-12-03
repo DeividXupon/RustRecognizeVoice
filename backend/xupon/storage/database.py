@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import os
 import sqlite3
+import sys
 from collections.abc import Iterator
 from contextlib import closing, contextmanager
 from pathlib import Path
@@ -42,13 +43,19 @@ class Database:
             yield conn
 
     def prepare(self) -> None:
-        """Create the database with owner-only permissions and enable concurrent readers."""
+        """Create the database privately and enable concurrent readers."""
         self.path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
-        fd = os.open(self.path, os.O_CREAT | os.O_WRONLY | os.O_NOFOLLOW, 0o600)
-        try:
-            os.fchmod(fd, 0o600)
-        finally:
-            os.close(fd)
+        if sys.platform == "win32":
+            # The database inherits the ACL from the installation's data directory.
+            if self.path.is_symlink():
+                raise OSError("The installation database must not be a symbolic link")
+            os.close(os.open(self.path, os.O_CREAT | os.O_WRONLY, 0o600))
+        else:
+            fd = os.open(self.path, os.O_CREAT | os.O_WRONLY | os.O_NOFOLLOW, 0o600)
+            try:
+                os.fchmod(fd, 0o600)
+            finally:
+                os.close(fd)
         with self.connect() as conn:
             if conn.execute("PRAGMA journal_mode = WAL").fetchone()[0] != "wal":
                 raise sqlite3.OperationalError("Could not enable SQLite WAL")
