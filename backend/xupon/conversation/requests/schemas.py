@@ -12,6 +12,7 @@ from xupon.conversation.requests.contracts import (
     IntentKind,
     JsonObject,
     Policy,
+    PolicyError,
     RequestError,
     StructuredIntent,
     object_value,
@@ -50,6 +51,7 @@ _JSON: JsonObject = {"type": "object", "maxProperties": 24}
 _STRINGS = _array(_text())
 _LEVEL = _enum("low", "medium", "high")
 _INDEXES = _array({"type": "integer", "minimum": 0})
+CONTEXT_TOPIC_CHARACTERS = 80
 
 CONTEXT_SCHEMA = _object(
     {
@@ -68,9 +70,15 @@ CONTEXT_SCHEMA = _object(
         ),
         "relevant_context": _object(
             {
-                "current_topic": _text(80, empty=True),
+                "current_topic": {
+                    "type": "string",
+                    "description": (
+                        f"Optional public topic from eligible evidence, up to {CONTEXT_TOPIC_CHARACTERS} characters."
+                    ),
+                },
                 "history_ids": _array(_text(200), 25),
-            }
+            },
+            "current_topic",
         ),
         "unresolved_references": _STRINGS,
         "resumes_pending": _BOOL,
@@ -90,9 +98,7 @@ INTENT_SCHEMA = _object(
         "entities": {
             "type": "object",
             "maxProperties": 24,
-            "additionalProperties": {
-                "type": ["string", "integer", "number", "boolean", "null"]
-            },
+            "additionalProperties": True,
         },
         "constraints": _STRINGS,
         "preferences": _STRINGS,
@@ -103,14 +109,14 @@ INTENT_SCHEMA = _object(
 )
 EVALUATION_SCHEMA = _object(
     {
-        "goal_satisfied": _BOOL,
+        "reason": _text(),
         "requirements_satisfied": _INDEXES,
         "unmet_requirements": _INDEXES,
-        "reason": _text(),
+        "candidate_supported": _BOOL,
+        "goal_satisfied": _BOOL,
         "can_replan": _BOOL,
         "decision": _enum("replan", "finalize"),
         "feedback": _text(empty=True),
-        "candidate_supported": _BOOL,
     },
     "candidate_supported",
 )
@@ -157,35 +163,39 @@ def policy_schema(tools: Sequence[ToolSpec]) -> JsonObject:
     )
 
 
-def checked(value: object, schema: JsonObject) -> JsonObject:
+def checked(
+    value: object, schema: JsonObject, error: type[RequestError] = RequestError
+) -> JsonObject:
     """Apply the same validation to hosted, fixture and restored model output."""
     if not Draft202012Validator(schema).is_valid(value):
-        raise RequestError("Invalid structured request output")
+        raise error("Invalid structured request output")
     return object_value(value)
 
 
 def parse_policy(value: JsonObject, schema: JsonObject) -> Policy:
     """Validate the decision-specific action contracts and the ordered suffix."""
-    root = checked(value, schema)
+    root = checked(value, schema, PolicyError)
     steps = [root, *cast(list[JsonObject], root.get("remaining_actions", []))]
     actions = []
     for step in steps:
         decision = cast(Decision, step["decision"])
-        action = checked(step["action"], _ACTIONS[decision])
+        action = checked(step["action"], _ACTIONS[decision], PolicyError)
         if any(
             isinstance(item, str) and not item.strip()
             for key, item in action.items()
             if key != "focus"
         ):
-            raise RequestError("Empty decision argument")
+            raise PolicyError("Empty decision argument")
         actions.append(Action(decision, action))
     if any(step.decision == "respond" for step in actions[:-1]):
-        raise RequestError("A response can only conclude the plan")
+        raise PolicyError("A response can only conclude the plan")
+    if sum(step.decision == "clarify" for step in actions) > 1:
+        raise PolicyError("A plan can ask one clarification at a time")
     ambiguity = object_value(root["ambiguity"])
     if ambiguity["blocking"] and not any(
         step.decision == "clarify" for step in actions
     ):
-        raise RequestError("A blocked plan needs a clarification")
+        raise PolicyError("A blocked plan needs a clarification")
     return Policy(
         tuple(actions),
         ambiguity,

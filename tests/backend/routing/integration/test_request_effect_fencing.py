@@ -1,10 +1,15 @@
 """Verify calendar effect scope and private grants on the installed request flow."""
 
+import json
 import unittest
 from unittest.mock import patch
 
 from tests.backend.routing.integration import test_request_authorization as fixture
 from tests.support.people import TEST_SECRET
+from tests.support.request_steps import ScriptedModel, intent, policy, resolved
+from xupon.conversation.requests.contracts import RequestError
+from xupon.conversation.requests.effect_grounding import validate_effect
+from xupon.conversation.tools import ToolCall
 from xupon.features.people.registration import Interview
 
 _DATE = "2030-12-25"
@@ -18,6 +23,64 @@ class RequestEffectFencingTests(unittest.IsolatedAsyncioTestCase):
     setUp = fixture.RequestAuthorizationTests.setUp
     turn = fixture.RequestAuthorizationTests.turn
     events = fixture.RequestAuthorizationTests.events
+
+    async def test_keyboard_date_reply_uses_original_calendar_authorization(self):
+        """Given a calendar request waiting for a date and an unrecognized keyboard user,
+        When the model gives the date as the action's source and then corrects its quote,
+        Then the same request reaches identity verification with its exact appointment.
+
+        Source: docs/engineering/intent-routing.md#follow-a-request
+        """
+        original = "Marque Almoço na minha agenda às 12 horas."
+        reply = "Para o dia 25 de dezembro de 2030."
+
+        def proposal(quote):
+            """Keep the appointment fixed while changing only its claimed authorization."""
+            return policy(
+                "execute_tool",
+                {"tool": "calendario", "arguments": _LUNCH, "source_quote": quote},
+            )
+
+        model = ScriptedModel(
+            ("understand_intent", intent("Agendar almoço", "action")),
+            ("decide_policy", policy("clarify", {"question": "Para qual data?"})),
+            ("context_resolver", resolved(reply, ids=["ineligible"], resumes=True)),
+            ("context_resolver", resolved(reply)),
+            ("understand_intent", intent("Agendar almoço no dia indicado", "action")),
+            ("decide_policy", proposal(reply)),
+            ("decide_policy", proposal(original)),
+        )
+        self.app.coordinator.semantics.model = model
+        for turn, text in enumerate((original, reply), start=1):
+            _ = [
+                item
+                async for item in self.app.stream(
+                    text, conversation_id=self.session, turn_id=turn, source="text"
+                )
+            ]
+        self.assertFalse(model.responses)
+        self.assertIn("initial request", model.calls[-1][1]["validation_feedback"])
+        self.assertEqual(self.events(), [])
+        with self.database.connect(readonly=True) as conn:
+            rows = conn.execute("SELECT status FROM requests").fetchall()
+            self.assertEqual([row[0] for row in rows], ["awaiting_user"])
+            results = conn.execute(
+                "SELECT outcome FROM request_events WHERE stage='tool_result'"
+            ).fetchall()
+            self.assertEqual([row[0] for row in results], ["clarify"])
+
+    def test_calendar_proposal_cannot_change_the_date_supplied_in_clarification(self):
+        """Given an explicit calendar request followed by a complete date,
+        When the model quotes the initial authorization but proposes a different date,
+        Then the local effect check rejects the proposal before execution.
+
+        Source: docs/engineering/intent-routing.md#follow-a-request
+        """
+        original = "Marque Almoço na minha agenda às 12 horas."
+        reply = "Para o dia 25 de dezembro de 2030."
+        call = ToolCall("calendario", {**_LUNCH, "data": "2031-12-25"})
+        with self.assertRaisesRegex(RequestError, "date supplied"):
+            validate_effect(call, original, original, reply, reply)
 
     async def test_private_grant_is_consumed_before_the_next_operation(self):
         """Given two independent calendar commands from an unrecognized speaker,
@@ -78,7 +141,7 @@ class RequestEffectFencingTests(unittest.IsolatedAsyncioTestCase):
     async def test_committed_scope_cannot_be_replanned_with_different_arguments(self):
         """Given a committed order and an evaluator incorrectly requesting another plan,
         When the model changes the description and crops the same authorized wording,
-        Then the journal rejects a second dispatch of the same requested operation.
+        Then the journal records the rejected result in the second attempt and the calendar changes once.
 
         Source: docs/engineering/intent-routing.md#follow-a-request
         """
@@ -121,6 +184,17 @@ class RequestEffectFencingTests(unittest.IsolatedAsyncioTestCase):
                     )
                 ],
                 ["committed"],
+            )
+            blocked = conn.execute(
+                """SELECT iteration,retry_count,payload FROM request_events
+                WHERE stage='tool_result' AND outcome='failed'"""
+            ).fetchone()
+            self.assertIsNotNone(blocked)
+            assert blocked is not None
+            self.assertEqual((blocked["iteration"], blocked["retry_count"]), (2, None))
+            self.assertEqual(
+                json.loads(blocked["payload"])["result"]["error_code"],
+                "duplicate_effect",
             )
 
     async def test_explicit_calendar_time_and_date_cannot_be_changed_by_policy(self):

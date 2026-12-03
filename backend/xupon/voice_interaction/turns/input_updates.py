@@ -142,6 +142,7 @@ def apply_transcription(self: Conversation, event: str, **raw_fields: object) ->
                     clarify=clarify,
                     memory_token=self.memory_token,
                     original_message=original,
+                    source="text" if self.typed else "stt",
                 )
             )
         else:

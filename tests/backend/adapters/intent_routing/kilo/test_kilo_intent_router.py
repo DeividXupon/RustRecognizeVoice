@@ -238,13 +238,10 @@ class KiloIntentTests(unittest.IsolatedAsyncioTestCase):
                 await answers.aclose()
         self.assertIn("Lisboa está amena.", reply)
         forecast.assert_awaited_once()
-        understanding, policy, evaluation, writing, final_evaluation = bodies
+        understanding, policy, writing, evaluation = bodies
         self.assertEqual(
-            [
-                body["model"]
-                for body in (understanding, policy, evaluation, final_evaluation)
-            ],
-            ["baidu/ernie-5.5-flash-preview:free"] * 4,
+            [body["model"] for body in (understanding, policy, evaluation)],
+            ["baidu/ernie-5.5-flash-preview:free"] * 3,
         )
         self.assertEqual(writing["model"], "moonshotai/kimi-k2.5")
         self.assertEqual(understanding["response_format"]["type"], "json_schema")
@@ -264,7 +261,7 @@ class KiloIntentTests(unittest.IsolatedAsyncioTestCase):
         self.assertNotIn("tools", writing)
         self.assertNotIn(
             "writer-only fixture",
-            json.dumps([understanding, policy, evaluation, final_evaluation]),
+            json.dumps([understanding, policy, evaluation]),
         )
         self.assertNotIn("writer-only fixture", json.dumps(writing))
         self.assertIn("18", json.dumps(writing))

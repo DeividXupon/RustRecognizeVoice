@@ -10,6 +10,7 @@ from xupon.adapters.weather.open_meteo.forecast import OpenMeteo
 from xupon.bootstrap.cli import WorkerOptions
 from xupon.bootstrap.providers import Providers, waiting_bank
 from xupon.conversation.legacy_memory import LegacyConversationMemory
+from xupon.conversation.ports import InputSource
 from xupon.conversation.tools import Research
 from xupon.features.people.registration import Interview
 from xupon.features.people.sqlite_store import installed_people
@@ -123,10 +124,16 @@ def publish_question(
     answers: AnswerWorker | None,
     emit: EventPublisher,
     speaker: dict[str, object] | None = None,
+    *,
+    source: InputSource = "stt",
 ) -> None:
     """Publish accepted input and give routing the original message and conversation history."""
     emit("transcription", **fields)
     if context:
         context.handoff(
-            fields, original, answers, speaker or {"phase": "idle", "speaker_id": ""}
+            fields,
+            original,
+            answers,
+            speaker or {"phase": "idle", "speaker_id": ""},
+            source=source,
         )

@@ -13,6 +13,7 @@ from xupon.conversation.ports import (
     BatchReplyGenerator,
     Cancelled,
     HistoryItem,
+    InputSource,
 )
 from xupon.storage.telemetry import turn
 from xupon.voice_interaction.events import EventPublisher
@@ -34,6 +35,7 @@ class AnswerWorker:
                 dict[str, object] | None,
                 str | None,
                 str | None,
+                InputSource,
             ]
         ] = queue.Queue(maxsize=1)
         self.results: queue.Queue[dict[str, object]] = queue.Queue(maxsize=16)
@@ -55,6 +57,8 @@ class AnswerWorker:
         speaker: dict[str, object] | None = None,
         turn_id: str | None = None,
         original_message: str | None = None,
+        *,
+        source: InputSource = "stt",
     ) -> bool:
         """Snapshot this turn's history before enqueueing it. Reject stale IDs and empty questions."""
         if self.stopped.is_set() or request_id <= self.last_id or not text.strip():
@@ -74,6 +78,7 @@ class AnswerWorker:
                 speaker,
                 turn_id,
                 original_message,
+                source,
             )
         )
         self.emit("answer", id=request_id, phase="generating")
@@ -102,6 +107,7 @@ class AnswerWorker:
                     speaker,
                     turn_id,
                     original_message,
+                    source,
                 ) = self.jobs.get(timeout=0.1)
             except queue.Empty:
                 continue
@@ -132,6 +138,8 @@ class AnswerWorker:
                         context["speaker"] = speaker
                     if original_message is not None and self.supports_request_context:
                         context["original_message"] = original_message
+                    if source == "text" and self.supports_request_context:
+                        context["source"] = source
                     text, message = self.api.generate(
                         text,
                         cancelled,

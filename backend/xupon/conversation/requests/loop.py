@@ -4,7 +4,7 @@ import json
 import time
 from collections.abc import AsyncGenerator, Callable, Sequence
 from contextlib import aclosing
-from dataclasses import asdict, replace
+from dataclasses import asdict
 from typing import cast
 
 from xupon.bootstrap.regional import message
@@ -12,7 +12,6 @@ from xupon.conversation.requests.actions import (
     ActionRunner,
     ApprovedAction,
     active,
-    grounded_action,
 )
 from xupon.conversation.requests.checkpoints import Checkpoints
 from xupon.conversation.requests.contracts import (
@@ -29,6 +28,7 @@ from xupon.conversation.requests.execution import (
     domain_context,
     tool_metadata,
 )
+from xupon.conversation.requests.planning import PolicyPlanner
 from xupon.conversation.requests.semantics import Semantics
 from xupon.conversation.routing.contracts import ToolSpec
 from xupon.conversation.routing.execution import StreamItem, Writer
@@ -74,6 +74,7 @@ class AgentLoop:
         self.semantics, self.checkpoints, self.runner = semantics, checkpoints, runner
         self.tools, self.writer, self.on_intent = tools, writer, on_intent
         self.request = checkpoints.request
+        self.planner = PolicyPlanner(semantics, checkpoints, runner.lease, tools)
         self.partial_candidate = ""
         self.receipts: list[str] = []
         self.confirmed: str | None = None
@@ -86,69 +87,25 @@ class AgentLoop:
             for result in cast(list[JsonObject], attempt["results"])
         )
 
-    def prepare(
-        self, step: Action, *, locally_authorized: bool = False
-    ) -> ApprovedAction:
-        """Resolve an eligible tool and prove its quoted request before dispatch."""
-        request = self.request
-        selected = grounded_action(
-            step,
-            self.tools,
-            [item.normalized for item in request.inputs],
-            request.resolutions[-1].resolved_message,
-            action_intended=request.intents[-1].intent in {"action", "mixed"},
-            locally_authorized=locally_authorized,
-        )
-        if request.resolutions[-1].transcript_edits and selected.tool.effect != "read":
-            raise RequestError("A transcript repair cannot authorize an effect")
-        if locally_authorized and selected.tool.effect != "read":
-            for attempt in reversed(request.attempts()):
-                for result in cast(list[JsonObject], attempt["results"]):
-                    if (
-                        result.get("operation_key") == selected.tool.operation_key
-                        and isinstance(source_key := result.get("source_key"), str)
-                        and source_key
-                    ):
-                        return replace(selected, source_key=source_key)
-        return selected
+    def _results(self) -> list[JsonObject]:
+        """Gather all tool evidence retained across the request's strategies."""
+        return [
+            result
+            for attempt in self.request.attempts()
+            for result in cast(list[JsonObject], attempt["results"])
+        ]
 
-    def _prefix(
-        self,
-        policy: Policy,
-        *,
-        trusted_first: bool,
-    ) -> dict[int, ApprovedAction]:
-        """Check the entire executable prefix before dispatching its first effect."""
-        validated = {}
-        for index, step in enumerate(policy.steps):
-            if step.decision in {"respond", "clarify"}:
-                break
-            selected = self.prepare(
-                step, locally_authorized=trusted_first and index == 0
-            )
-            validated[index] = selected
-            if (
-                selected.tool.confirmation_required
-                and self.confirmed != selected.tool.operation_key
-            ):
-                break
-        return validated
-
-    async def _candidate(self, focus: str) -> str:
+    async def _candidate(self, focus: str, *, correction: str = "") -> str:
         """Ask the writer for a bounded response and keep its output private."""
         request = self.request
-        results = [
-            data
-            for attempt in request.attempts()
-            for data in cast(list[JsonObject], attempt["results"])
-        ]
         evidence: JsonObject = {
             "focus": focus,
             "request_goal": request.intents[-1].goal,
             "requirements": list(request.intents[-1].explicit_requirements),
             "constraints": list(request.intents[-1].constraints),
             "preferences": list(request.intents[-1].preferences),
-            "outcomes": results,
+            "outcomes": self._results(),
+            **({"draft_feedback": correction} if correction else {}),
         }
         safe_evidence = await self.checkpoints.journal.protect(evidence)
         if safe_evidence.get("truncated") is True:
@@ -181,11 +138,7 @@ class AgentLoop:
         started = time.monotonic()
         evaluation = await self.semantics.evaluate(self.request, candidate=candidate)
         active(self.runner.lease)
-        results = [
-            result
-            for prior in self.request.attempts()
-            for result in cast(list[JsonObject], prior["results"])
-        ]
+        results = self._results()
         if (
             evaluation.goal_satisfied
             and results
@@ -258,41 +211,21 @@ class AgentLoop:
             "tool_policies": {tool.name: tool_metadata(tool) for tool in self.tools},
             "environment": domain_context(self.tools),
         }
+        revised_candidate = False
         while True:
             active(self.runner.lease)
             if request.status != "executing":
                 await checkpoints.transition("deciding")
             trusted_first = initial is not None
-            policy = initial or await self.semantics.decide(
-                request, self.tools, permissions
+            policy, prepared_steps = await self.planner.plan(
+                permissions, initial, self.resume_suffix, self.confirmed
             )
             initial = None
+            self.resume_suffix = ()
             active(self.runner.lease)
-            if self.resume_suffix:
-                additional = tuple(
-                    step for step in self.resume_suffix if step not in policy.steps
-                )
-                if additional and policy.steps[-1].decision == "respond":
-                    policy = Policy(
-                        (*policy.steps[:-1], *additional, policy.steps[-1]),
-                        policy.ambiguity,
-                        policy.assumptions,
-                        policy.risk,
-                        policy.reason,
-                    )
-                elif additional:
-                    policy = Policy(
-                        (*policy.steps, *additional),
-                        policy.ambiguity,
-                        policy.assumptions,
-                        policy.risk,
-                        policy.reason,
-                    )
-                self.resume_suffix = ()
             attempt = Iteration(request.replan_count + 1, policy)
             request.iterations.append(attempt)
             await checkpoints.record("policy", policy.json())
-            prepared_steps = self._prefix(policy, trusted_first=trusted_first)
             if request.status != "executing":
                 await checkpoints.transition("executing")
             focus = ""
@@ -341,6 +274,7 @@ class AgentLoop:
                                     "source_key": selected.source_key,
                                     "status": item.status,
                                     "data": item.data,
+                                    "receipt": item.receipt,
                                     "error_code": item.error_code,
                                 }
                             )
@@ -398,7 +332,10 @@ class AgentLoop:
                 await checkpoints.record("evaluation", assessment.json())
                 yield await self._finalize(self.receipts[0], False)
                 return
-            if attempt.results:
+            if attempt.results and all(
+                result.get("status") not in {"success", "partial"}
+                for result in self._results()
+            ):
                 evaluation = await self._assess(attempt, None)
                 if evaluation.can_replan and request.replan_count < request.max_replans:
                     request.replan_count += 1
@@ -407,6 +344,25 @@ class AgentLoop:
             self.on_intent("answer")
             candidate = await self._candidate(focus)
             evaluation = await self._assess(attempt, candidate)
+            results = self._results()
+            if (
+                not evaluation.candidate_supported
+                and not revised_candidate
+                and (
+                    not results
+                    or any(
+                        result.get("effect") == "read"
+                        and result.get("status") == "success"
+                        for result in results
+                    )
+                )
+            ):
+                revised_candidate = True
+                attempt.evaluation = None
+                candidate = await self._candidate(
+                    focus, correction=evaluation.feedback or evaluation.reason
+                )
+                evaluation = await self._assess(attempt, candidate)
             if evaluation.goal_satisfied:
                 yield await self._finalize(candidate, True)
                 return

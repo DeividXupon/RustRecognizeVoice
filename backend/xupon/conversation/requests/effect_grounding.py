@@ -1,7 +1,7 @@
 """Ground protected operations in the speaker's original affirmative request."""
 
 import re
-from datetime import timedelta
+from datetime import date, timedelta
 from hashlib import sha256
 
 from xupon.conversation.requests.contracts import JsonObject, RequestError
@@ -116,6 +116,10 @@ _MONTH_NAME = r"\b(?:" + "|".join(_MONTH_NUMBERS) + r")\b"
 _MONTH = re.compile(r"\b(?:mes|month)\b|" + _MONTH_NAME)
 _MONTH_DAY = re.compile(_MONTH_NAME + r"\s+(\d{1,2})(?:st|nd|rd|th)?\b")
 _DAY_MONTH = re.compile(r"\b(\d{1,2})(?:st|nd|rd|th)?\s+(?:de|of)\s+" + _MONTH_NAME)
+_DATE_REPLY_PREFIX = re.compile(r"^(?:para (?:o dia )?|no dia |for |on )")
+_DATE_REPLY_NAMED = re.compile(
+    r"(\d{1,2})\s+(?:de|of)\s+(" + _MONTH_NAME + r")\s+(?:de )?(\d{4})"
+)
 _LIMIT = re.compile(
     r"\b(?:exceto|salvo|a menos que|so se|somente se|apenas se|"
     r"except|unless|only if|menos (?:o|a|os|as)|antes d(?:as?|o|e)|"
@@ -241,6 +245,26 @@ def _calendar_dates(clause: str) -> set[str]:
             (today + timedelta(days=offset)).isoformat() for offset in relative
         )
     return dates
+
+
+def calendar_date_answer(text: str) -> str | None:
+    """Recognize a standalone exact date that supplies a missing calendar slot."""
+    value = _DATE_REPLY_PREFIX.sub("", fold(text).strip(" .!"))
+    if value in _RELATIVE_DAYS:
+        return next(iter(_calendar_dates(value)))
+    try:
+        if _DATE.fullmatch(value):
+            return date.fromisoformat(value).isoformat()
+        if named := _DATE_REPLY_NAMED.fullmatch(value):
+            day, month, year = named.groups()
+            return date(int(year), _MONTH_NUMBERS[month], int(day)).isoformat()
+        if numeric := _NUMERIC_DAY.fullmatch(value):
+            day, month, year = numeric.groups()
+            if year:
+                return date(int(year), int(month), int(day)).isoformat()
+    except ValueError:
+        return None
+    return None
 
 
 def _calendar_time(clause: str) -> set[str]:
@@ -394,6 +418,15 @@ def validate_effect(
             _calendar_removal_scope(call.arguments, clause, source, resolved)
         else:
             _calendar_creation_scope(call.arguments, clause, source, resolved)
+            if (
+                action == "criar"
+                and source != latest
+                and (day := calendar_date_answer(latest))
+            ):
+                if call.arguments["data"] != day:
+                    raise RequestError(
+                        "Calendar creation must use the date supplied in the clarification"
+                    )
     elif call.name == NOTIFICATION_FUNCTION:
         verb = _RECEIVED if action == "confirmar_recebimento" else _SEND
         if not (_NOTIFICATION.search(clause) and verb.search(clause)):

@@ -6,7 +6,12 @@ from collections.abc import AsyncGenerator, Callable, Mapping, Sequence
 from contextlib import aclosing
 from uuid import uuid4
 
-from xupon.conversation.ports import AnswerError, HistoryItem
+from xupon.conversation.ports import (
+    AnswerError,
+    HistoryItem,
+    InputSource,
+    KEYBOARD_SCOPE,
+)
 from xupon.conversation.requests.actions import ActionRunner, active
 from xupon.conversation.requests.checkpoints import Checkpoints, restore
 from xupon.conversation.requests.contracts import (
@@ -17,6 +22,8 @@ from xupon.conversation.requests.contracts import (
 )
 from xupon.conversation.requests.continuation import (
     PrivateContinuations,
+    cancel_pending,
+    cancels_pending,
     local_request,
     notification_receipt,
     restore_steps,
@@ -37,11 +44,9 @@ from xupon.conversation.routing.state import Lease, RoutingState
 from xupon.conversation.routing.steps import LocalTool
 from xupon.conversation.tools import ToolCall, ToolServices
 from xupon.features.people.workflow import PeopleTurn, SecretRequired
-from xupon.storage.requests import PendingRequest, RequestJournal
+from xupon.storage.requests import RequestJournal
 
 _YES = frozenset({"yes", "yes please", "sim", "confirmo", "pode executar", "i confirm"})
-_NO = frozenset({"no", "no thanks", "não", "nao", "não confirmo"})
-_CANCEL = frozenset({"cancel", "cancel that", "cancelar", "cancela", "pode cancelar"})
 
 
 def _choice(text: str) -> str:
@@ -95,24 +100,10 @@ class RequestOrchestrator:
             original_message=item.message,
             max_replans=request.max_replans,
             turn_key=lease.turn,
+            source=item.source,
         )
         self._owners[lease.turn] = owner
         return request
-
-    async def _cancel_pending(
-        self, pending: PendingRequest, item: Input, lease: Lease
-    ) -> str:
-        """Close the awaiting request and associate the cancellation utterance with it."""
-        request = restore(pending, item)
-        await self.journal.attach(
-            request.request_id, message=item.message, turn_key=lease.turn
-        )
-        reply = localized("cancelled")
-        await Checkpoints(self.journal, request).finish(
-            "cancelled", {"type": "response", "message": reply}
-        )
-        lease.completed = True
-        return reply
 
     async def _understand(
         self,
@@ -124,6 +115,9 @@ class RequestOrchestrator:
     ) -> None:
         """Checkpoint the grounding and understanding before any policy proposal."""
         await checkpoints.transition("understanding")
+        checkpoints.request.history = [
+            row for row in pairs if row["id"] in resolution.history_ids
+        ]
         intent = await self.semantics.understand(resolution, pairs, summary, pending)
         checkpoints.request.intents.append(intent)
         await checkpoints.record("structured_intent", intent.json())
@@ -143,6 +137,7 @@ class RequestOrchestrator:
         original_message: str | None = None,
         history: Sequence[HistoryItem] = (),
         on_writer_history: Callable[[Sequence[HistoryItem]], None] | None = None,
+        source: InputSource = "stt",
     ) -> AsyncGenerator[StreamItem, None]:
         """Return progress, a focused question or one evaluated reply."""
         previous_session = self.state.session
@@ -159,7 +154,10 @@ class RequestOrchestrator:
         if previous_session != lease.session:
             self._owners.clear()
             self._private.clear()
-        owner = speaker_key(speaker)
+        speaker_owner = speaker_key(speaker) if source == "stt" else ""
+        if speaker_owner == KEYBOARD_SCOPE:
+            speaker_owner = ""
+        owner = KEYBOARD_SCOPE if source == "text" else speaker_owner
         notify = on_intent or (lambda _intent: None)
         checkpoints: Checkpoints | None = None
         loop: AgentLoop | None = None
@@ -183,10 +181,11 @@ class RequestOrchestrator:
             item = Input(
                 str(protected_input["original_message"]),
                 str(protected_input["normalized_message"]),
+                source,
             )
             reset_suffix = None if grant else split_reset(item.normalized)
             if reset_suffix is not None:
-                item = Input(item.message, reset_suffix)
+                item = Input(item.message, reset_suffix, source)
                 reset_request = await self._new(item, lease, owner)
                 checkpoints = Checkpoints(self.journal, reset_request)
                 await checkpoints.transition("executing")
@@ -219,13 +218,23 @@ class RequestOrchestrator:
                     )
             pending = await self.journal.load_pending(lease.session, owner)
             choice = _choice(text)
-            if pending and (
-                choice in _CANCEL
-                or pending.payload.get("kind") == "confirm"
-                and choice in _NO
-            ):
+            if not grant and cancels_pending(choice, pending):
                 notify("answer")
-                yield await self._cancel_pending(pending, item, lease)
+                if pending:
+                    reply = await cancel_pending(self.journal, pending, item, lease)
+                else:
+                    reply = localized("no_pending")
+                    checkpoints = Checkpoints(
+                        self.journal, await self._new(item, lease, owner)
+                    )
+                    await checkpoints.transition("executing")
+                    await checkpoints.transition("evaluating")
+                    await checkpoints.finish(
+                        "completed", {"type": "response", "message": reply}
+                    )
+                lease.completed = True
+                active(lease)
+                yield reply
                 return
             eligible = await self.journal.history_owners(lease.session)
             pairs = history_pairs(history, {**eligible, **self._owners}, owner)
@@ -246,14 +255,14 @@ class RequestOrchestrator:
             )
             # Send only the question and objective from an eligible pending request.
             hint = (
-                {"question": waiting.get("question"), "intent": waiting.get("intent")}
+                {key: waiting.get(key) for key in ("kind", "question", "intent")}
                 if waiting
                 else None
             )
             confirm = bool(
                 waiting
                 and waiting.get("kind") == "confirm"
-                and owner
+                and speaker_owner
                 and choice in _YES
             )
             if not (private_call or confirm):
@@ -331,7 +340,7 @@ class RequestOrchestrator:
             if pending and request.request_id == pending.request_id and initial is None:
                 loop.resume_suffix = restore_steps(pending.payload.get("remaining"))
             if confirm and initial:
-                selected = loop.prepare(initial.steps[0])
+                selected = loop.planner.prepare(initial.steps[0])
                 loop.confirmed = selected.tool.operation_key
             async with aclosing(loop.stream(initial)) as output:
                 async for event in output:
@@ -368,9 +377,12 @@ class RequestOrchestrator:
             notify("answer")
             reply = localized("failed")
             if checkpoints is not None:
-                await checkpoints.record(
-                    "stage_failure", {"code": type(error).__name__}
-                )
+                failure: JsonObject = {"code": type(error).__name__}
+                if isinstance(error, sqlite3.Error) and hasattr(
+                    error, "sqlite_errorname"
+                ):
+                    failure["sqlite_code"] = error.sqlite_errorname
+                await checkpoints.record("stage_failure", failure)
                 if loop is not None and (loop.had_progress or loop.receipts):
                     if checkpoints.request.status != "evaluating":
                         await checkpoints.transition("evaluating")

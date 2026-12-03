@@ -10,6 +10,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from functools import partial
 
+from xupon.conversation.ports import InputSource
 from xupon.storage import telemetry
 from xupon.storage.context import ensure_pending_session, ensure_turn
 from xupon.storage.database import Database, current
@@ -189,6 +190,7 @@ class RequestJournal:
         original_message: str,
         max_replans: int,
         turn_key: str | None = None,
+        source: InputSource = "stt",
     ) -> None:
         """Persist admitted input and associate it with the triggering utterance."""
         database = self.database
@@ -222,7 +224,7 @@ class RequestJournal:
                     Checkpoint(
                         "input",
                         "received",
-                        payload={"message": original_message, "source": "stt"},
+                        payload={"message": original_message, "source": source},
                     ),
                     now,
                 )
@@ -230,7 +232,12 @@ class RequestJournal:
         await acknowledge_write(store, lambda _: cancel_request(database, request_id))
 
     async def attach(
-        self, request_id: str, *, message: str, turn_key: str | None = None
+        self,
+        request_id: str,
+        *,
+        message: str,
+        turn_key: str | None = None,
+        source: InputSource = "stt",
     ) -> None:
         """Consume an active pending snapshot and link the resuming utterance."""
         database = self.database
@@ -259,7 +266,7 @@ class RequestJournal:
                     Checkpoint(
                         "resumed_input",
                         "received",
-                        payload={"message": message, "source": "stt"},
+                        payload={"message": message, "source": source},
                     ),
                     now,
                 )

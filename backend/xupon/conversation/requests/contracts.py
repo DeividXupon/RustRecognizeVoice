@@ -3,7 +3,7 @@
 from dataclasses import asdict, dataclass, field
 from typing import Literal, TypeAlias, cast
 
-from xupon.conversation.ports import AnswerError
+from xupon.conversation.ports import AnswerError, InputSource
 
 JsonObject: TypeAlias = dict[str, object]
 Status: TypeAlias = Literal[
@@ -48,13 +48,17 @@ class RequestError(AnswerError):
     """Reject an invalid request stage, proposal or state transition."""
 
 
+class PolicyError(RequestError):
+    """Reject a malformed proposal before any of its actions can run."""
+
+
 @dataclass(frozen=True, slots=True)
 class Input:
     """Keep the final source text and its normalized counterpart for one utterance."""
 
     message: str
     normalized: str
-    source: Literal["stt"] = "stt"
+    source: InputSource = "stt"
 
 
 @dataclass(frozen=True, slots=True)
@@ -191,6 +195,7 @@ class RequestContext:
     earlier_attempts: list[JsonObject] = field(default_factory=list)
     replan_count: int = 0
     result: JsonObject | None = None
+    history: list[JsonObject] = field(default_factory=list)
 
     def transition(self, status: Status) -> None:
         """Permit only the declared lifecycle transitions and terminal interruptions."""

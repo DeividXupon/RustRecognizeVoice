@@ -41,6 +41,7 @@ from xupon.features.research.errors import ResearchNoEvidence
 from xupon.features.research.query import SearchQuery, prepare_search
 from xupon.features.weather.forecast import (
     WeatherError,
+    forecast_evidence,
     validate_arguments as validate_forecast,
 )
 from xupon.storage.provider_details import failure_response
@@ -146,6 +147,8 @@ def domain_context(specs: Sequence[ToolSpec]) -> dict[str, object]:
         result.update(timezone=settings.timezone, local_date=now.date().isoformat())
     if "consultar_clima" in names:
         result.update(has_weather_location=bool(settings.weather_location))
+    if "calendario" in names and settings.holiday_region:
+        result["holiday_region"] = settings.holiday_region
     return result
 
 
@@ -313,6 +316,8 @@ class _Observation:
             data = _notification_evidence(data)
         if event == "calendar":
             data = _calendar_evidence(data)
+        if event == "weather":
+            data = forecast_evidence(data)
         if isinstance(self.error, ResearchNoEvidence):
             return ToolOutcome("empty", data, error_code="empty_search")
         if self.terminal.get("phase") == "error" or self.error is not None:

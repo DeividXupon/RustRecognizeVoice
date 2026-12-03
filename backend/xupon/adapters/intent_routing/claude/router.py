@@ -1,4 +1,4 @@
-"""Translate Claude tool-use blocks into locally validated routing decisions."""
+"""Translate Claude Messages JSON and tool-use blocks into validated decisions."""
 
 import json
 from collections.abc import AsyncIterator, Mapping, Sequence
@@ -7,6 +7,11 @@ from contextlib import asynccontextmanager
 import httpx
 
 from xupon.adapters.auth.claude import invalid, messages, record, usage_counts
+from xupon.adapters.intent_routing._structured_outputs.policy_schema import (
+    ENCODED_ARGUMENTS_INSTRUCTION,
+    decode_policy,
+    policy_response_schema,
+)
 from xupon.conversation.routing.contracts import (
     Clarification,
     RouteContext,
@@ -34,6 +39,19 @@ from xupon.conversation.routing.structured_model import (
 )
 from xupon.conversation.tools import ToolCall
 from xupon.storage.spans import provider_attempt
+
+
+def _output_schema(value: object) -> object:
+    """Drop limits unsupported by Messages JSON output from the compact policy schema."""
+    if isinstance(value, dict):
+        return {
+            key: _output_schema(child)
+            for key, child in value.items()
+            if key not in {"minLength", "maxLength", "maxItems"}
+        }
+    if isinstance(value, list):
+        return [_output_schema(child) for child in value]
+    return value
 
 
 class ClaudeIntentRouter:
@@ -135,8 +153,10 @@ class ClaudeIntentRouter:
         payload: Mapping[str, object],
         schema: dict[str, object],
     ) -> dict[str, object]:
-        """Use a synthetic result function to deliver a schema-valid Messages object."""
+        """Read a validated policy or a structured result from the requested stage."""
         evidence = structured_input(operation, payload)
+        if operation == "decide_policy":
+            return await self._policy(system, evidence, schema)
         spec = ToolSpec(
             operation, "Report the structured result of this operation.", schema
         )
@@ -144,6 +164,65 @@ class ClaudeIntentRouter:
             operation, evidence, system, [spec], structured=True
         ) as call:
             return structured_result(call.arguments, schema)
+
+    async def _policy(
+        self, instruction: str, evidence: str, schema: dict[str, object]
+    ) -> dict[str, object]:
+        """Decode a compact JSON plan and enforce the full local policy schema."""
+        compact = policy_response_schema(schema)
+        if compact is not schema:
+            instruction += ENCODED_ARGUMENTS_INSTRUCTION
+        payload = {
+            "model": self.model,
+            "max_tokens": 4096,
+            "system": instruction,
+            "messages": [{"role": "user", "content": evidence}],
+            "output_config": {
+                "format": {"type": "json_schema", "schema": _output_schema(compact)}
+            },
+        }
+        usage = ModelUsage()
+        with provider_attempt(
+            "claude",
+            "routing",
+            self.model,
+            owner=usage,
+            operation="decide_policy",
+            include_failed_usage=True,
+        ) as diagnostic:
+            async with messages(
+                self._client, payload, RouterUnavailable, 30
+            ) as response:
+                data = record(response, await response.aread(), RouterUnavailable)
+                usage.last_usage = usage_counts(data.get("usage"))
+                reason = data.get("stop_reason")
+                # A rejected HTTP 200 message may contain private conversation data.
+                if reason != "end_turn":
+                    code = (
+                        reason
+                        if reason in ("max_tokens", "refusal")
+                        else "incomplete_policy"
+                    )
+                    invalid(response, b"", RoutingError, str(code))
+                blocks = data.get("content")
+                if not isinstance(blocks, list) or any(
+                    not isinstance(block, dict)
+                    or block.get("type")
+                    not in ("text", "thinking", "redacted_thinking")
+                    for block in blocks
+                ):
+                    invalid(response, b"", RoutingError, "expected_policy_json")
+                output = [
+                    block.get("text") for block in blocks if block.get("type") == "text"
+                ]
+                if len(output) != 1 or not isinstance(encoded := output[0], str):
+                    invalid(response, b"", RoutingError, "expected_policy_json")
+                try:
+                    result = structured_result(decode_policy(encoded), schema)
+                except RoutingError:
+                    invalid(response, b"", RoutingError, "invalid_decision")
+                diagnostic["response"] = {"http_status": response.status_code}
+                return result
 
     async def classify(
         self, text: str, routes: Sequence[str], context: RouteContext = ()

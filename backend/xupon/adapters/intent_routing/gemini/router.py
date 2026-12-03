@@ -2,6 +2,11 @@
 
 from collections.abc import Mapping, Sequence
 
+from xupon.adapters.intent_routing._structured_outputs.policy_schema import (
+    ENCODED_ARGUMENTS_INSTRUCTION,
+    decode_policy,
+    policy_response_schema,
+)
 from xupon.adapters.intent_routing.gemini.client import VertexClient
 from xupon.conversation.routing.contracts import (
     Clarification,
@@ -98,9 +103,21 @@ class GeminiIntentRouter:
             operation=operation,
             include_failed_usage=True,
         ) as diagnostics:
-            encoded = await self._structured(system, schema, evidence, usage.last_usage)
+            wire_schema = (
+                policy_response_schema(schema)
+                if operation == "decide_policy"
+                else schema
+            )
+            projected = wire_schema is not schema
+            if projected:
+                system += ENCODED_ARGUMENTS_INSTRUCTION
+            encoded = await self._structured(
+                system, wire_schema, evidence, usage.last_usage
+            )
             diagnostics["response"] = {"http_status": 200}
-            return structured_result(encoded, schema)
+            return structured_result(
+                decode_policy(encoded) if projected else encoded, schema
+            )
 
     @measure("gemini", "routing")
     async def classify(

@@ -353,6 +353,7 @@ def _listen_legacy(args: WorkerOptions, lifecycle: contextlib.ExitStack) -> None
                             context,
                             answers,
                             emit,
+                            source="text",
                         )
                     if (
                         command["command"] == "waiting_chime"

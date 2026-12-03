@@ -9,6 +9,7 @@ from contextlib import suppress
 from dataclasses import dataclass
 from typing import TypeVar, cast
 
+from xupon.conversation.ports import KEYBOARD_SCOPE
 from xupon.storage.database import Database
 from xupon.storage.request_effects import mark_uncertain
 
@@ -57,15 +58,24 @@ def cancel_request(database: Database, request_id: str) -> None:
             )
 
 
+def _scope_sql(alias: str) -> str:
+    """Recognize older keyboard requests from their original worker turn."""
+    return f"""CASE WHEN {alias}.owner='' AND EXISTS (
+        SELECT 1 FROM request_turns rt JOIN turn_metrics m ON m.id=rt.metrics_id
+        WHERE rt.request_id={alias}.id AND rt.position=0 AND m.trigger='text'
+    ) THEN '{KEYBOARD_SCOPE}' ELSE {alias}.owner END"""
+
+
 def adopt_pending_turn(database: Database, request_id: str, incoming_id: str) -> None:
     """Link a resolved utterance to its valid waiting request in one transaction."""
     now = time.time()
     with database.transaction() as conn:
         continuation = conn.execute(
-            """SELECT incoming.run_id,pending.replan_count FROM requests incoming
+            f"""SELECT incoming.run_id,pending.replan_count,{_scope_sql("incoming")} AS owner
+            FROM requests incoming
             JOIN requests pending ON pending.id=? AND pending.id<>incoming.id
             JOIN conversation_sessions s ON s.id=pending.session_id AND s.id=incoming.session_id
-            WHERE incoming.id=? AND incoming.owner=pending.owner AND s.expires_at>?
+            WHERE incoming.id=? AND {_scope_sql("incoming")}={_scope_sql("pending")} AND s.expires_at>?
               AND incoming.status='contextualizing' AND pending.status='awaiting_user'
               AND EXISTS (SELECT 1 FROM request_events e
                           WHERE e.request_id=incoming.id AND e.stage='resolved_context')
@@ -93,8 +103,8 @@ def adopt_pending_turn(database: Database, request_id: str, incoming_id: str) ->
             (request_id, continuation["replan_count"] + 1, incoming_id),
         )
         conn.execute(
-            "UPDATE requests SET run_id=?,status='contextualizing',updated_at=? WHERE id=?",
-            (continuation["run_id"], now, request_id),
+            "UPDATE requests SET run_id=?,owner=?,status='contextualizing',updated_at=? WHERE id=?",
+            (continuation["run_id"], continuation["owner"], now, request_id),
         )
         conn.execute("DELETE FROM requests WHERE id=?", (incoming_id,))
 
@@ -102,13 +112,13 @@ def adopt_pending_turn(database: Database, request_id: str, incoming_id: str) ->
 def read_pending(
     database: Database, session_id: str, owner: str
 ) -> PendingRequest | None:
-    """Load the newest protected continuation scoped to the active speaker."""
+    """Load the newest protected continuation in the same speaker or keyboard scope."""
     with database.connect(readonly=True) as conn:
         row = conn.execute(
-            """SELECT r.id,r.max_replans,r.replan_count,e.payload
+            f"""SELECT r.id,r.max_replans,r.replan_count,e.payload
             FROM requests r JOIN conversation_sessions s ON s.id=r.session_id
             JOIN request_events e ON e.request_id=r.id AND e.stage='awaiting_user'
-            WHERE r.session_id=? AND r.owner=? AND r.status='awaiting_user'
+            WHERE r.session_id=? AND {_scope_sql("r")}=? AND r.status='awaiting_user'
               AND s.expires_at>? ORDER BY r.updated_at DESC,e.id DESC LIMIT 1""",
             (session_id, owner, time.time()),
         ).fetchone()
@@ -190,14 +200,15 @@ def read_history_owners(database: Database, session_id: str) -> dict[str, str]:
         return {
             row["turn_key"]: row["owner"]
             for row in conn.execute(
-                """SELECT COALESCE(rt.turn_key,t.id) AS turn_key,r.owner
+                """SELECT COALESCE(rt.turn_key,t.id) AS turn_key,
+                    CASE WHEN m.trigger='text' AND r.owner='' THEN ? ELSE r.owner END AS owner
                 FROM request_turns rt JOIN requests r ON r.id=rt.request_id
                 JOIN conversation_sessions s ON s.id=r.session_id
                 LEFT JOIN turn_metrics m ON m.id=rt.metrics_id
                 LEFT JOIN conversation_turns t ON t.metrics_id=rt.metrics_id AND t.session_id=s.id
                 WHERE r.session_id=? AND s.expires_at>?
                 ORDER BY COALESCE(m.started_at,r.started_at) DESC,rt.position DESC LIMIT 25""",
-                (session_id, time.time()),
+                (KEYBOARD_SCOPE, session_id, time.time()),
             )
             if row["turn_key"] is not None
         }

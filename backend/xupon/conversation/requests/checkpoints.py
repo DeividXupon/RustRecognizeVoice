@@ -29,12 +29,21 @@ class Checkpoints:
         """Make each state observable before starting its corresponding operation."""
         self.request.transition(status)
         self.started = time.monotonic()
+        execution = (
+            {
+                "replan_count": self.request.replan_count,
+                "max_replans": self.request.max_replans,
+            }
+            if status in {"executing", "replanning"}
+            else None
+        )
         await self.journal.record(
             self.request.request_id,
             status,
             status=status,
             iteration=self.request.replan_count + 1,
             replan_count=self.request.replan_count,
+            payload=execution,
         )
 
     async def record(
@@ -107,9 +116,10 @@ def restore(pending: PendingRequest, item: Input) -> RequestContext:
         row = object_value(entry)
         message = row.get("message")
         normalized = row.get("normalized")
+        source = row.get("source", "stt")
         if not isinstance(message, str) or not isinstance(normalized, str):
             raise RequestError("Invalid stored request input")
-        inputs.append(Input(message, normalized))
+        inputs.append(Input(message, normalized, "text" if source == "text" else "stt"))
     objective = []
     if isinstance(stored, dict):
         intent = object_value(stored).copy()

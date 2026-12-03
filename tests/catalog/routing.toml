@@ -2,6 +2,8 @@
 "tests/backend/routing/integration/test_request_authorization.py" = "backend/xupon/conversation/requests/actions.py"
 "tests/backend/routing/integration/test_request_effect_fencing.py" = "backend/xupon/conversation/requests/effect_grounding.py"
 "tests/backend/routing/integration/test_request_orchestrator.py" = "backend/xupon/conversation/requests"
+"tests/backend/routing/integration/test_request_regressions.py" = "backend/xupon/conversation/requests"
+"tests/backend/routing/integration/test_request_schemas.py" = "backend/xupon/conversation/requests"
 "tests/backend/routing/application/test_request_tool_execution.py" = "backend/xupon/conversation/requests/execution.py"
 "tests/backend/routing/application/test_research_followup.py" = "backend/xupon/conversation/routing/planning.py"
 "tests/backend/adapters/intent_routing/test_claude_router.py" = "backend/xupon/adapters/intent_routing/claude"

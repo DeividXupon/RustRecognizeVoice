@@ -5,10 +5,41 @@ from types import SimpleNamespace
 from unittest.mock import AsyncMock, Mock
 from xupon.conversation.ports import AnswerError
 from xupon.adapters.weather.open_meteo.forecast import WeatherError
+from xupon.features.weather.forecast import forecast_evidence
 from tests.support.tool_stream import connection, event, backend
 
 
 class WeatherRoutingTests(unittest.IsolatedAsyncioTestCase):
+    def test_weather_evidence_only_includes_selected_day(self) -> None:
+        """Given a full forecast for today and tomorrow,
+        When the requested date is tomorrow,
+        Then the writer sees tomorrow's forecast and the panel keeps both days.
+
+        Source: docs/engineering/intent-routing.md#follow-a-request
+        """
+        today, tomorrow = "2035-01-08", "2035-01-09"
+        first_day = {"date": today, "max": 24}
+        second_day = {"date": tomorrow, "max": 17}
+        first_hour = {"time": f"{today}T12:00", "temperature": 22}
+        second_hour = {"time": f"{tomorrow}T12:00", "temperature": 15}
+        forecast = {
+            "selected_date": tomorrow,
+            "updated_at": f"{today}T10:30",
+            "location": "Porto, Portugal",
+            "temperature": 21,
+            "daily": [first_day, second_day],
+            "hourly": [first_hour, second_hour],
+        }
+        evidence = forecast_evidence(forecast)
+        self.assertEqual(evidence["daily"], [second_day])
+        self.assertEqual(evidence["hourly"], [second_hour])
+        self.assertNotIn("temperature", evidence)
+        self.assertEqual(forecast["daily"], [first_day, second_day])
+        self.assertEqual(forecast["hourly"], [first_hour, second_hour])
+        self.assertEqual(
+            forecast_evidence(forecast | {"selected_date": today})["temperature"], 21
+        )
+
     async def test_weather_bypasses_web_research_preserves_call_and_finishes_without_tools(
         self,
     ) -> None:

@@ -4,8 +4,9 @@ import asyncio
 import threading
 from collections.abc import Callable, Sequence
 from contextlib import aclosing
+from contextvars import copy_context
 
-from xupon.conversation.ports import Cancelled, HistoryItem
+from xupon.conversation.ports import Cancelled, HistoryItem, InputSource
 from xupon.conversation.routing.replies import RoutedAnswers
 
 
@@ -37,6 +38,7 @@ class BatchRoutedAnswers:
         speaker: dict[str, object] | None = None,
         turn_id: str | int | None = None,
         original_message: str | None = None,
+        source: InputSource = "stt",
     ) -> tuple[str, str]:
         """Collect text for one turn and relay tool events while watching the cancellation signal."""
 
@@ -50,6 +52,7 @@ class BatchRoutedAnswers:
                 turn_id=turn_id,
                 speaker=speaker,
                 original_message=original_message,
+                source=source,
             )
             async with aclosing(stream):
                 async for item in stream:
@@ -78,7 +81,8 @@ class BatchRoutedAnswers:
             try:
                 if cancelled.is_set() or self._closing.is_set():
                     raise Cancelled()
-                return self._runner.run(monitor())
+                # Reuse the loop and its HTTP clients with the current worker turn's context.
+                return self._runner.run(monitor(), context=copy_context())
             finally:
                 if self._closing.is_set():
                     self._close_locked()

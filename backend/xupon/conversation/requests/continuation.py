@@ -1,9 +1,11 @@
 """Restore exact suspended actions and consume locally verified private grants."""
 
+import re
 from collections.abc import Awaitable, Callable
 from typing import cast
 
-from xupon.conversation.requests.checkpoints import restore
+from xupon.bootstrap.regional import message
+from xupon.conversation.requests.checkpoints import Checkpoints, restore
 from xupon.conversation.requests.contracts import (
     Action,
     ContextResolution,
@@ -23,6 +25,44 @@ from xupon.features.people.workflow import NOTIFICATION_FUNCTION, PeopleTurn
 from xupon.storage.requests import PendingRequest, RequestJournal
 
 PrivateContinuations = dict[str, tuple[str, RequestContext, tuple[Action, ...]]]
+_CANCEL = {"cancel", "cancel that", "cancelar", "cancela", "pode cancelar"}
+_CANCEL_PENDING = re.compile(
+    r"^(?:cancele (?:apenas |só )?[oa] (?:pedido|solicitação) pendente|"
+    r"cancel (?:only |just )?the pending request)"
+    r"(?:[.!]\s+(?:não crie nem apague (?:nenhum )?evento(?: da agenda)?|"
+    r"(?:do not|don't) create or delete (?:any )?(?:calendar )?events))?$"
+)
+
+
+def cancels_pending(choice: str, pending: PendingRequest | None) -> bool:
+    """Treat a scoped cancellation as a local request control before consulting a model."""
+    return bool(
+        _CANCEL_PENDING.fullmatch(choice)
+        or pending
+        and (
+            choice in _CANCEL
+            or pending.payload.get("kind") == "confirm"
+            and choice in {"no", "no thanks", "não", "nao", "não confirmo"}
+        )
+    )
+
+
+async def cancel_pending(
+    journal: RequestJournal, pending: PendingRequest, item: Input, lease: Lease
+) -> str:
+    """Close the awaiting request and associate the cancellation utterance with it."""
+    context = restore(pending, item)
+    await journal.attach(
+        context.request_id,
+        message=item.message,
+        turn_key=lease.turn,
+        source=item.source,
+    )
+    reply = message("request.cancelled", spoken=True)
+    await Checkpoints(journal, context).finish(
+        "cancelled", {"type": "response", "message": reply}
+    )
+    return reply
 
 
 def notification_receipt(people: PeopleTurn | None) -> ToolCall | None:
@@ -104,7 +144,12 @@ async def local_request(
     else:
         request = await create()
         return _sealed(request, item.normalized, call, ()) if call else (request, None)
-    await journal.attach(request.request_id, message=item.message, turn_key=lease.turn)
+    await journal.attach(
+        request.request_id,
+        message=item.message,
+        turn_key=lease.turn,
+        source=item.source,
+    )
     if call is None:
         raise RequestError("Continuation has no authorized action")
     return _sealed(request, source, call, suffix)
