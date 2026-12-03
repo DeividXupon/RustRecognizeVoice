@@ -75,6 +75,18 @@
 .google-lock, .google-project-form small, .google-feedback { display: flex; align-items: center; gap: .45rem; }
 .google-feedback, .google-panel [role='alert'] { font-size: .875rem; }
 .google-panel [role='alert'] { color: var(--destructive); }
+.google-install-dialog {
+  margin: auto;
+  width: min(28rem, calc(100vw - 2rem));
+  padding: 1.5rem;
+  border: 1px solid var(--border);
+  border-radius: .85rem;
+  color: var(--foreground);
+  background: var(--card);
+}
+.google-install-dialog::backdrop { background: #0008; }
+.google-install-dialog p { margin: .65rem 0 1.25rem; color: var(--muted-foreground); font-size: .875rem; }
+.google-install-dialog .actions { justify-content: flex-end; }
 @container (min-width: 50rem) {
   .google-panels { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .google-panels:has(.google-consent) { align-items: start; }

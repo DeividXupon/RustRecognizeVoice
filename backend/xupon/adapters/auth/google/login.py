@@ -4,13 +4,14 @@ import os
 import queue
 import re
 import secrets
-import shutil
 import subprocess
+import sys
 import tempfile
 import threading
 from pathlib import Path
 
 from xupon.adapters.auth.google.paths import private_adc_path
+from xupon.adapters.auth.google.sdk import GoogleSdk, platform_archive
 from xupon.features.dashboard.files import replace_files
 from xupon.features.dashboard.settings import InputError
 
@@ -18,13 +19,14 @@ from xupon.features.dashboard.settings import InputError
 class GoogleLogin:
     """Own one expiring authorization process and only disclose its Google consent URL."""
 
-    def __init__(self) -> None:
+    def __init__(self, root: Path) -> None:
         """Initialize an idle flow; its lifetime is bounded independently of browser requests."""
         self.process: subprocess.Popen[str] | None = None
         self.flow = ""
         self.temp: tempfile.TemporaryDirectory[str] | None = None
         self.timer: threading.Timer | None = None
         self.lock = threading.RLock()
+        self.sdk = GoogleSdk(root)
 
     def close(self) -> None:
         """Reap an unfinished login and remove temporary credentials."""
@@ -61,14 +63,26 @@ class GoogleLogin:
         if os.environ.get("GOOGLE_APPLICATION_CREDENTIALS"):
             raise InputError("locked")
         self.close()
-        executable = shutil.which("gcloud")
+        executable = self.sdk.lookup()
         if executable is None:
-            raise InputError("google_unavailable")
+            raise InputError(
+                "google_install_required"
+                if platform_archive()
+                else "google_unavailable"
+            )
+        command = [executable]
+        python = {}
+        if executable == str(self.sdk.executable):
+            if self.sdk.entry_point is not None:
+                # Invoke the bundled interpreter directly so the login owns the child process.
+                command.extend(["-E", "-S", str(self.sdk.entry_point)])
+            else:
+                python["CLOUDSDK_PYTHON"] = sys.executable
         self.temp = tempfile.TemporaryDirectory()
         try:
             process = subprocess.Popen(
                 [
-                    executable,
+                    *command,
                     "auth",
                     "application-default",
                     "login",
@@ -77,6 +91,7 @@ class GoogleLogin:
                 ],
                 env={
                     **os.environ,
+                    **python,
                     "CLOUDSDK_CONFIG": self.temp.name,
                     "CLOUDSDK_CORE_DISABLE_PROMPTS": "false",
                 },

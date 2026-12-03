@@ -2,11 +2,13 @@
 
 from __future__ import annotations
 
-import fcntl
 import os
+import sys
 import time
 from collections.abc import Iterator
 from contextlib import contextmanager
+
+from filelock import FileLock, Timeout
 
 from xupon.storage.configuration import latest_revision
 from xupon.storage.database import Database
@@ -25,9 +27,22 @@ def installation_lock(database: Database) -> Iterator[None]:
     """Serialize listening processes while allowing admin and read transactions."""
     directory = database.path.parent
     directory.mkdir(parents=True, mode=0o700, exist_ok=True)
-    fd = os.open(
-        directory / ".assistant.lock", os.O_CREAT | os.O_RDWR | os.O_NOFOLLOW, 0o600
-    )
+    path = directory / ".assistant.lock"
+    if sys.platform == "win32":
+        lock = FileLock(path, mode=0o600)
+        try:
+            lock.acquire(timeout=0)
+        except Timeout as error:
+            raise InstallationInUse("The installation lock is already held") from error
+        try:
+            yield
+        finally:
+            lock.release()
+        return
+
+    import fcntl
+
+    fd = os.open(path, os.O_CREAT | os.O_RDWR | os.O_NOFOLLOW, 0o600)
     try:
         try:
             fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)

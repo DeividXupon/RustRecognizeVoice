@@ -111,6 +111,8 @@ fn handle(
         (&Method::Post, "/api/settings") => "save",
         (&Method::Post, "/api/google/cancel") => "cancel",
         (&Method::Post, "/api/google/start") => "start",
+        (&Method::Post, "/api/google/install") => "google_install",
+        (&Method::Get, "/api/google/install") => "google_install_status",
         (&Method::Post, "/api/google/finish") => "finish",
         (&Method::Get, asset) => {
             let name = if asset == "/" {

@@ -23,7 +23,8 @@ class DashboardJourney(TerminalJourney):
         The research engine order, Exa mode and SearXNG address persist, and only provider key status reaches the browser.
         The replan budget accepts zero, rejects values above three and persists across restart.
         The terminal still shows the completed exchange after the worker restarts.
-        Google is configured only after dashboard login. The saved Piper provider and voice apply on restart.
+        Google is configured only after dashboard login. The CLI install endpoint requires
+        explicit consent and reuses the existing CLI. The saved Piper provider and voice apply on restart.
 
         Source: docs/engineering/frontend-worker.md#local-web-dashboard
         """
@@ -359,6 +360,14 @@ class DashboardJourney(TerminalJourney):
                     == "applied"
                 ),
             )
+            self.assertEqual(request("/api/google/install", {})[0], 400)
+            status, raw = request("/api/google/install", {"consent": "yes"})
+            self.assertEqual(status, 200, raw)
+            self.assertEqual(json.loads(raw)["status"], "ready")
+            self.assertEqual(
+                json.loads(request("/api/google/install")[1])["status"], "ready"
+            )
+            self.assertFalse((self.root / ".runtime/google-cloud-cli").exists())
             first = json.loads(request("/api/google/start", {})[1])
             self.assertEqual(
                 request("/api/google/cancel", {"flow": first["flow"]})[0], 200

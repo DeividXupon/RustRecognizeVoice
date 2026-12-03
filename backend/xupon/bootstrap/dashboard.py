@@ -32,6 +32,8 @@ from xupon.storage.configuration import audit
 from xupon.storage.database import Database, activate
 from xupon.storage.migration import initialize
 from xupon.storage.piper_settings import PIPER_VOICES
+from xupon.storage.provider_details import ProviderDetails, record_failure
+from xupon.storage.telemetry import insert_log
 
 
 def query(body: dict[str, object]) -> dict[str, str]:
@@ -93,6 +95,26 @@ def dispatch(
         return {"revision": save(body, validate_api_key)}
     if route == "start":
         return dict(login.start())
+    if route == "google_install":
+
+        def install_failed(error: Exception) -> None:
+            """Keep the upstream response in local Activity and return a stable browser error."""
+            details: ProviderDetails = {"operation": "google_cloud_cli_download"}
+            record_failure(details, error)
+            with database.transaction() as conn:
+                insert_log(
+                    conn,
+                    None,
+                    None,
+                    "dashboard",
+                    "error",
+                    "google_install_failed",
+                    json.dumps(details),
+                )
+
+        return {"status": login.sdk.start(body.get("consent"), install_failed)}
+    if route == "google_install_status":
+        return {"status": login.sdk.status()}
     if route == "cancel":
         login.cancel(body)
         return {}
@@ -127,8 +149,8 @@ def dispatch(
 
 def main() -> None:
     """Serve typed reads and serialized edits without exposing raw storage exceptions."""
-    login = GoogleLogin()
     database = Database(Path.cwd())
+    login = GoogleLogin(database.root)
     initialized = False
     try:
         for line in sys.stdin:
