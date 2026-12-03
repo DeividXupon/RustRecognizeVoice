@@ -34,11 +34,6 @@ MAX_PCM_BYTES = SAMPLE_RATE * 2 * 240
 TIMEOUT = httpx.Timeout(30, connect=2)
 
 
-def _endpoint() -> str:
-    """Resolve the local server port without allowing speech to leave loopback."""
-    return f"http://{HOST}:{server_port()}/synthesize"
-
-
 def _extend(audio: bytearray, chunk: bytes, limit: int) -> None:
     """Keep received or assembled audio within the turn's byte budget."""
     if len(audio) + len(chunk) > limit:
@@ -99,12 +94,17 @@ class PiperVoice:
     """Use the server's loaded voice for incremental PCM or a complete legacy WAV."""
 
     provider = "piper"
+    port: int | None = None
+
+    def _endpoint(self) -> str:
+        """Use the managed port or resolve a standalone loopback endpoint."""
+        return f"http://{HOST}:{self.port or server_port()}/synthesize"
 
     async def stream(
         self, text_iterator: AsyncIterable[str]
     ) -> AsyncGenerator[bytes, None]:
         """Request one segment at a time and stop issuing requests when playback cancels."""
-        endpoint = _endpoint()
+        endpoint = self._endpoint()
         total = 0
         try:
             async with (
@@ -153,7 +153,7 @@ class PiperVoice:
         _check_cancelled(cancelled)
         if len(text) > MAX_TEXT_CHARS:
             raise VoiceError(message("streaming.the_reply_and_its_performance_tags"))
-        endpoint = _endpoint()
+        endpoint = self._endpoint()
         _, speech = prepare_speech(text)
         pcm = bytearray()
         try:

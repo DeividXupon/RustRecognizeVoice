@@ -37,18 +37,11 @@ The worker runs the model itself on the CPU. Once the files are cached, transcri
 
 ## Use Piper for local speech
 
-Piper synthesizes replies offline once the engine and voice are installed. On a Raspberry Pi, use a 64-bit operating system. From the checkout, install Piper in a separate Python environment and download the Brazilian Portuguese Cadu voice once.
+In **Services → Voice output**, select **Piper · Local**, choose **Cadu**, **Edresson**, **Faber** or **Jeff** under **Piper voice**, and save. Cadu is the default. On first use, Xupon installs Piper in `.runtime/piper` and downloads the selected Brazilian Portuguese voice to `models/piper`. The first use of each voice requires internet. Cached voices run offline. On a Raspberry Pi, use a 64-bit operating system.
 
-```sh
-python3 -m venv .runtime/piper
-.runtime/piper/bin/python -m pip install 'piper-tts[http]==1.8.0'
-mkdir -p models/piper
-.runtime/piper/bin/python -m piper.download_voices --download-dir models/piper pt_BR-cadu-medium
-```
+For a new installation, set `tts` to `piper` in `config/providers.json` and set `piper_voice` in `config/tts.json` before the first launch. The voice IDs are `pt_BR-cadu-medium`, `pt_BR-edresson-low`, `pt_BR-faber-medium` and `pt_BR-jeff-medium`. Use the dashboard to edit saved settings or set `XUPON_TTS_PROVIDER=piper` and `XUPON_PIPER_VOICE` to override them at launch.
 
-In **Services → Voice output → Voice model**, choose **Piper · Local** and save. Xupon starts the server at startup and when applying a switch to Piper. It stops its server when switching away or exiting. An already running Piper server on the configured loopback port is reused. To select Piper at launch, set `XUPON_TTS_PROVIDER=piper`. This override takes precedence over the dashboard choice. Set `XUPON_SPEECH_LANGUAGE=pt-BR` to match the example voice.
-
-Set `XUPON_PIPER_MODEL` to use another installed voice and `XUPON_PIPER_PORT` to change the loopback port. An existing server uses its own loaded voice. Piper needs no ElevenLabs key for synthesis. Transcription, speaker identification and reply writing use their configured providers. Piper reads the reply without the ElevenLabs performance cues. [Piper HTTP server](https://github.com/OHF-Voice/piper1-gpl/blob/main/docs/API_HTTP.md) · [Voice licensing](https://github.com/OHF-Voice/piper1-gpl/blob/main/docs/LICENSING.md)
+Set `XUPON_PIPER_MODEL` to use an installed `.onnx` voice and its companion `.onnx.json`. Xupon checks for a compatible server on loopback port 5000 before starting one on an available port. Set `XUPON_PIPER_PORT` to use a specific port. An external server on that explicit port uses its loaded voice. Xupon stops the server it started when the voice worker exits. Piper synthesizes locally without an ElevenLabs key. [Piper HTTP server](https://github.com/OHF-Voice/piper1-gpl/blob/main/docs/API_HTTP.md) · [Brazilian Portuguese voice model cards](https://huggingface.co/rhasspy/piper-voices/tree/661e39caff61dcfcbbd2178a7c2dd0144b858b0e/pt/pt_BR)
 
 ## Connect Gemini on Google Cloud
 

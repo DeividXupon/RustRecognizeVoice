@@ -11,7 +11,8 @@ import threading
 from pathlib import Path
 
 from xupon.adapters.auth.google.paths import private_adc_path
-from xupon.features.dashboard.settings import InputError, replace_files
+from xupon.features.dashboard.files import replace_files
+from xupon.features.dashboard.settings import InputError
 
 
 class GoogleLogin:

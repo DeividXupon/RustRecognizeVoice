@@ -14,6 +14,8 @@ The terminal archives each turn's final input and visible reply when a new turn 
 
 The keyboard and eyes views display an error dialog for worker startup failures and problems reported by the active turn. A recoverable `notice` uses `error: true` and may include the owning turn's `id`. The dialog uses the display-safe explanation and HTTP error status when available. Service response bodies stay in Activity. The `error` event reports a worker exit. Enter or Escape dismisses the dialog. Arrow keys and Page Up or Page Down scroll long explanations.
 
+The worker emits `voice_preparing` with a status message while preparing a standalone Piper voice. Before the first microphone frame, the terminal allows up to 30 minutes for this preparation. The worker emits a `null` message when preparation finishes, giving the detector its usual 60-second startup window.
+
 ## Native host and distribution
 
 The worker and its supervisor resolve the same audio options. Automatic mode uses the installed WASAPI executable on Windows or WSL and the portable pipeline on other hosts. The portable pipeline opens the system-selected PortAudio input at its native rate and publishes its name when samples arrive. Device listing reports the default PortAudio input and output without opening a stream.

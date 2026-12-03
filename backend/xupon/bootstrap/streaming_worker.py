@@ -59,7 +59,9 @@ def listen_streaming(args: WorkerOptions) -> None:
                 voice = (
                     None
                     if args.no_answer or args.no_voice
-                    else providers.synthesizer(streaming=True, lifecycle=lifecycle)
+                    else providers.synthesizer(
+                        streaming=True, lifecycle=lifecycle, emit=emit
+                    )
                 )
                 conversation = Conversation(
                     emit,

@@ -192,6 +192,9 @@ pub enum WorkerEvent {
         message: String,
         device: String,
     },
+    VoicePreparing {
+        message: Option<String>,
+    },
     SpeechReady {
         project: Option<String>,
         issue: Option<String>,

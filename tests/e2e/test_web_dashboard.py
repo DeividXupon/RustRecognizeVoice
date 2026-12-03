@@ -23,7 +23,7 @@ class DashboardJourney(TerminalJourney):
         The research engine order, Exa mode and SearXNG address persist, and only provider key status reaches the browser.
         The replan budget accepts zero, rejects values above three and persists across restart.
         The terminal still shows the completed exchange after the worker restarts.
-        Google is configured only after dashboard login. The saved Piper selection applies on restart.
+        Google is configured only after dashboard login. The saved Piper provider and voice apply on restart.
 
         Source: docs/engineering/frontend-worker.md#local-web-dashboard
         """
@@ -402,7 +402,10 @@ class DashboardJourney(TerminalJourney):
                     == "applied"
                 ),
             )
-            status, raw = request("/api/settings", {"tts_provider": "piper"})
+            status, raw = request(
+                "/api/settings",
+                {"tts_provider": "piper", "piper_voice": "pt_BR-faber-medium"},
+            )
             self.assertEqual(status, 200, raw)
             revision = json.loads(raw)["revision"]
 
@@ -412,6 +415,7 @@ class DashboardJourney(TerminalJourney):
                 latest = data["revisions"][0]
                 return bool(
                     data["tts_provider"] == "piper"
+                    and data["values"]["piper_voice"] == "pt_BR-faber-medium"
                     and latest["id"] == revision
                     and latest["state"] == "applied"
                 )

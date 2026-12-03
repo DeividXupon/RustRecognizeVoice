@@ -24,8 +24,9 @@ To set overrides, copy `.env.example` to `.env` at the installation root and ena
 | `XUPON_OPENROUTER_ROUTER_MODEL`, `OPENROUTER_API_KEY` | `baidu/ernie-5.5-flash-preview:free`, unset | OpenRouter intent model and API key. An environment key overrides the dashboard key. |
 | `XUPON_TTS_PROVIDER` | `elevenlabs` | Synthesis provider. Choose `openai` for OpenAI speech or `piper` for a [local Piper server](../guides/providers.md#use-piper-for-local-speech). |
 | `XUPON_TTS_VOICE_ID` | empty | ElevenLabs voice ID for spoken replies. Piper uses the model selected on its server. |
-| `XUPON_PIPER_PORT` | `5000` | Port of the Piper synthesis server on `127.0.0.1`. |
-| `XUPON_PIPER_MODEL` | `models/piper/pt_BR-cadu-medium.onnx` | Installed voice model used when Xupon starts Piper. Relative paths are resolved from the installation root. |
+| `XUPON_PIPER_PORT` | automatic | Fixed Piper port on `127.0.0.1`. Automatic mode checks port 5000 for a compatible server before choosing an available port. |
+| `XUPON_PIPER_VOICE` | `pt_BR-cadu-medium` | Overrides the [Piper voice](../guides/providers.md#use-piper-for-local-speech) selected in settings. |
+| `XUPON_PIPER_MODEL` | unset | Overrides the catalog with an installed Piper model and companion metadata. Relative paths use the installation root. |
 | `GOOGLE_CLOUD_PROJECT` | project saved in the dashboard or `config/cloud.json` | Google inference project. An explicit `--cloud-project` takes precedence. |
 | `GOOGLE_APPLICATION_CREDENTIALS` | `data/dashboard/google/application_default_credentials.json` within the installation | Explicit ADC file for Google providers. |
 | `ELEVENLABS_API_KEY`, `ELEVENLABS_API_KEY_FILE` | key file from TTS configuration | Provide either a key or its file path. An explicit key takes precedence. |

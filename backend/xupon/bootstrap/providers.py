@@ -354,15 +354,27 @@ class Providers:
 
     @overload
     def synthesizer(
-        self, *, streaming: Literal[True], lifecycle: ExitStack | None = None
+        self,
+        *,
+        streaming: Literal[True],
+        lifecycle: ExitStack | None = None,
+        emit: EventPublisher | None = None,
     ) -> SpeechSynthesizer: ...
     @overload
     def synthesizer(
-        self, *, streaming: Literal[False], lifecycle: ExitStack | None = None
+        self,
+        *,
+        streaming: Literal[False],
+        lifecycle: ExitStack | None = None,
+        emit: EventPublisher | None = None,
     ) -> BatchSpeechSynthesizer: ...
 
     def synthesizer(
-        self, *, streaming: bool, lifecycle: ExitStack | None = None
+        self,
+        *,
+        streaming: bool,
+        lifecycle: ExitStack | None = None,
+        emit: EventPublisher | None = None,
     ) -> SpeechSynthesizer | BatchSpeechSynthesizer:
         """Build synthesis and bind any owned local service to the worker lifecycle."""
         names = self.settings.chain("tts", self.settings.tts)
@@ -404,18 +416,30 @@ class Providers:
                 "tts",
             )
         factory = selected(self.voices, self.settings.tts, "TTS")
-        if streaming:
-            return self._voice_factory(self.settings.tts, service, factory.streaming)
-        return self._voice_factory(self.settings.tts, service, factory.batch)
+        if emit is not None and service is not None:
+            emit("voice_preparing", message=localized("tts.piper_preparing"))
+        try:
+            if streaming:
+                return self._voice_factory(
+                    self.settings.tts, service, factory.streaming
+                )
+            return self._voice_factory(self.settings.tts, service, factory.batch)
+        finally:
+            if emit is not None and service is not None:
+                emit("voice_preparing", message=None)
 
     @staticmethod
     def _voice_factory(
         name: str, service: LocalVoiceService | None, build: Callable[[], Factory]
     ) -> Factory:
         """Prepare a managed local voice only when its factory is used."""
+        voice = build()
         if service is not None and name == "piper":
-            service.prepare()
-        return build()
+            from xupon.adapters.tts.piper.voice import PiperVoice
+
+            if isinstance(voice, PiperVoice):
+                voice.port = service.prepare()
+        return voice
 
 
 @runtime_checkable

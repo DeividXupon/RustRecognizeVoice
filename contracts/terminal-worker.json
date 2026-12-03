@@ -30,6 +30,8 @@
     {"event":"session_reset","id":3},
     {"event":"notice","id":1,"error":true,"message":"The model hit a shared quota.\nHTTP 429"},
     {"event":"notice","error":false,"message":"Preparing speech recognition"},
+    {"event":"voice_preparing","message":"Preparing Piper"},
+    {"event":"voice_preparing","message":null},
     {"event":"error","message":"Set up Windows audio with bash scripts/setup-audio-host.sh"}
   ]
 }

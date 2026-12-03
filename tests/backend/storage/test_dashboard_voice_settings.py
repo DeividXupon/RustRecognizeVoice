@@ -54,10 +54,25 @@ class DashboardVoiceSettingsTests(unittest.TestCase):
             initialize(db)
             activate(db)
             settings.save({"tts_model": "eleven_v3", "voice_id": "FixtureVoice"}, str)
-            self.assertIsNotNone(settings.save({"tts_provider": "piper"}, str))
+            self.assertIsNotNone(
+                settings.save(
+                    {"tts_provider": "piper", "piper_voice": "pt_BR-faber-medium"}, str
+                )
+            )
             self.assertEqual(ProviderSettings.load().tts, "piper")
             payload = settings.settings(str, google_configured=False)
             self.assertEqual(payload["tts_provider"], "piper")
+            self.assertEqual(payload["values"]["piper_voice"], "pt_BR-faber-medium")
+            with self.assertRaisesRegex(settings.InputError, "invalid_settings"):
+                settings.save({"piper_voice": "../untrusted.onnx"}, str)
+            with patch.dict(
+                "os.environ", {"XUPON_PIPER_MODEL": "/private/fixture.onnx"}
+            ):
+                override = settings.settings(str, google_configured=False)
+                self.assertEqual(override["values"]["piper_voice"], "fixture")
+                self.assertIn("piper_voice", override["locked"])
+                with self.assertRaisesRegex(settings.InputError, "locked"):
+                    settings.save({"piper_voice": "pt_BR-cadu-medium"}, str)
             settings.save({"tts_provider": "elevenlabs", "tts_model": "eleven_v4"}, str)
             self.assertEqual(ProviderSettings.load().tts, "elevenlabs")
             voice = configuration.profile("tts")
@@ -65,6 +80,7 @@ class DashboardVoiceSettingsTests(unittest.TestCase):
             self.assertEqual(
                 (voice["model"], voice["voice_id"]), ("eleven_v4", "FixtureVoice")
             )
+            self.assertEqual(voice["piper_voice"], "pt_BR-faber-medium")
             with self.assertRaisesRegex(settings.InputError, "invalid_settings"):
                 settings.save({"tts_provider": "unknown"}, str)
             with patch.dict("os.environ", {"XUPON_TTS_PROVIDER": "piper"}):

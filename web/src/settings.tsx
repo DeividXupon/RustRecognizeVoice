@@ -110,7 +110,11 @@ export function SettingsForm({
     setDraft(current => ({ ...current, ...primaryEdit('tts', provider), tts_provider: provider,
       ...(provider === 'elevenlabs' && { tts_model: value }) }))
   }
+  const savedPiperVoice = settings.values.piper_voice
+  const piperVoices = settings.piper_voices.some(([id]) => id === savedPiperVoice)
+    ? settings.piper_voices : [...settings.piper_voices, [savedPiperVoice, savedPiperVoice] as [string, string]]
   const options: Partial<Record<Field, [string, string, string?][]>> = {
+    piper_voice: piperVoices,
     ui_language: [
       ['en', 'English'],
       ['pt-BR', 'Português do Brasil'],
@@ -160,6 +164,7 @@ export function SettingsForm({
       if (key === 'gemini_model' && !uses('llm', 'gemini')) return false
       if (routerModelFields.includes(key as Field) && !Object.entries(routerModels).some(([name, model]) => model === key && uses('router', name))) return false
       if (key === 'tts_provider') return savedTtsProvider !== value
+      if (key === 'piper_voice' && !uses('tts', 'piper')) return false
       if (key === 'searxng_url' && !engineOrder.includes('searxng')) return false
       if (!uses('tts', 'elevenlabs') && (key === 'tts_model' || key === 'voice_id')) return false
       if (key === 'api_key') return needsElevenLabs && Boolean(value)
@@ -194,7 +199,7 @@ export function SettingsForm({
         const key = cap === 'stt' ? 'openai_stt_model' : 'openai_tts_model'
         return draft[key] ?? settings.values[key]
       }
-      if (cap === 'tts') return name === 'piper' ? settings.piper_model : draft.tts_model ?? settings.values.tts_model
+      if (cap === 'tts') return name === 'piper' ? draft.piper_voice ?? savedPiperVoice : draft.tts_model ?? settings.values.tts_model
       if (cap === 'speaker_identification') return name === 'elevenlabs' ? 'Scribe v2' : 'CAM++ INT8'
       return { elevenlabs: 'Scribe v3 Live', google: 'latest_long', groq: 'whisper-large-v3', uncloseai: 'Parakeet TDT 0.6B v3' }[name]
     }
@@ -215,6 +220,7 @@ export function SettingsForm({
         : cap === 'llm' ? field(writerModels[name], { provider: name })
         : cap === 'stt' && name === 'openai' ? field('openai_stt_model')
         : cap === 'tts' && name === 'openai' ? <>{field('openai_tts_model')}{field('openai_voice')}</>
+        : cap === 'tts' && name === 'piper' ? field('piper_voice')
         : cap === 'tts' && name === 'elevenlabs' ? <>{field('tts_model')}{field('voice_id')}</> : null} />
   }
 
@@ -395,6 +401,7 @@ export function SettingsForm({
                 {ttsProviderLocked && <small><LockKeyhole size={12} /> {t.locked}</small>}
               </div>
               {usesElevenVoice && field('voice_id')}
+              {ttsProvider === 'piper' && field('piper_voice')}
               {ttsProvider === 'openai' && <>{field('openai_tts_model')}{field('openai_voice')}</>}
               {field('windows_output_device')}
             </ServiceCard>

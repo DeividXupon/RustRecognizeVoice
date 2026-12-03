@@ -162,6 +162,17 @@ impl App {
                 }
                 self.detail = model_issue.unwrap_or_default();
             }
+            WorkerEvent::VoicePreparing { message } => {
+                if self.last_frame.is_none() {
+                    if let Some(message) = message {
+                        self.voice_preparation_started.get_or_insert(now);
+                        self.detail = message;
+                    } else if self.voice_preparation_started.take().is_some() {
+                        self.started = now;
+                        self.detail.clear();
+                    }
+                }
+            }
             WorkerEvent::SpeechReady {
                 project,
                 provider,

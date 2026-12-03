@@ -18,7 +18,6 @@ from xupon.adapters.llm.claude import catalog as claude_catalog
 from xupon.adapters.llm.gemini import catalog as gemini_catalog
 from xupon.adapters.llm.kilo import catalog as kilo_catalog
 from xupon.adapters.llm.openai import catalog as openai_catalog
-from xupon.adapters.tts.piper.server import configured_model as piper_model
 from xupon.features.calendar.events import CalendarError
 from xupon.features.dashboard import personalities
 from xupon.features.dashboard.activity import (
@@ -32,6 +31,7 @@ from xupon.features.dashboard.settings import InputError, save, settings
 from xupon.storage.configuration import audit
 from xupon.storage.database import Database, activate
 from xupon.storage.migration import initialize
+from xupon.storage.piper_settings import PIPER_VOICES
 
 
 def query(body: dict[str, object]) -> dict[str, str]:
@@ -81,7 +81,7 @@ def dispatch(
     if route == "read":
         return {
             **settings(load_api_key, credentials_configured()),
-            "piper_model": piper_model().stem,
+            "piper_voices": list(PIPER_VOICES.items()),
         }
     if route == "personalities":
         return personalities.read(database)

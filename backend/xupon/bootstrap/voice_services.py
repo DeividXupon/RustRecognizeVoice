@@ -13,19 +13,20 @@ class LocalVoiceService:
         """Register cleanup before any synthesis thread can start the local server."""
         self.resources = ExitStack()
         self.lock = Lock()
-        self.started = self.closed = False
+        self.port: int | None = None
+        self.closed = False
         lifecycle.callback(self.close)
 
-    def prepare(self) -> None:
+    def prepare(self) -> int:
         """Reuse an initialized server and leave failed startup eligible for retry."""
         from xupon.adapters.tts.piper.server import piper_server
 
         with self.lock:
             if self.closed:
                 raise Cancelled()
-            if not self.started:
-                self.resources.enter_context(piper_server())
-                self.started = True
+            if self.port is None:
+                self.port = self.resources.enter_context(piper_server())
+            return self.port
 
     def close(self) -> None:
         """Wait for ongoing initialization, then release the server exactly once."""

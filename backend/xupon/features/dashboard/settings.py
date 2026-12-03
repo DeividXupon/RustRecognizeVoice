@@ -3,7 +3,6 @@
 import json
 import os
 import re
-import tempfile
 from collections.abc import Callable, Mapping
 from pathlib import Path
 from typing import cast
@@ -11,6 +10,7 @@ from urllib.parse import urlsplit
 
 from xupon.bootstrap.regional import load_settings
 from xupon.conversation.memory import DEFAULT_CONTEXT_MINUTES
+from xupon.features.dashboard.files import replace_files
 from xupon.features.research.settings import (
     DEFAULT_EXA_MODEL,
     ENGINE_LABELS,
@@ -20,6 +20,12 @@ from xupon.features.research.settings import (
 from xupon.storage import configuration as db_settings
 from xupon.storage.fallbacks import FALLBACK_FIELDS, PROVIDER_OPTIONS, parse_fallbacks
 from xupon.storage.database import current
+from xupon.storage.piper_settings import (
+    PIPER_VOICES,
+    model_override,
+    voice_override,
+    voice_selection,
+)
 from xupon.voice_interaction.speech_output.ports import VoiceError
 
 REGIONAL = (
@@ -40,6 +46,7 @@ PROFILES = {
     "gemini_model": "providers",
     "kilo_model": "providers",
     "voice_id": "tts",
+    "piper_voice": "tts",
     "project_id": "cloud",
     "tts_provider": "providers",
     "tts_model": "tts",
@@ -120,6 +127,8 @@ def profile(name: str) -> dict[str, object]:
 def locked_fields() -> list[str]:
     """Identify settings controlled by external process or launcher overrides."""
     fields = [k for k, name in ENV.items() if os.environ.get(name)]
+    if model_override() or voice_override():
+        fields.append("piper_voice")
     if os.environ.get("XUPON_DASHBOARD_PROJECT"):
         fields.append("project_id")
     return fields
@@ -135,6 +144,10 @@ def settings(
         or profiles[section].get(STORE_KEY.get(key, key), "")
         for key, section in PROFILES.items()
     }
+    override = model_override()
+    values["piper_voice"] = (
+        override.stem if override else voice_selection(values["piper_voice"])
+    )
     for key in FALLBACK_FIELDS:
         chain = profiles["providers"].get(key, [])
         values[key] = ",".join(parse_fallbacks(FALLBACK_FIELDS[key], chain))
@@ -202,39 +215,6 @@ def settings(
         },
         "google_configured": google_configured,
     }
-
-
-def replace_files(updates: dict[Path, bytes | None]) -> None:
-    """Stage every write before publishing and restore earlier files if replacement fails."""
-    staged: dict[Path, Path] = {}
-    originals: dict[Path, bytes | None] = {}
-    applied: list[Path] = []
-    try:
-        for path, content in updates.items():
-            originals[path] = path.read_bytes() if path.exists() else None
-            if content is None:
-                continue
-            path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
-            with tempfile.NamedTemporaryFile(dir=path.parent, delete=False) as output:
-                staged[path] = Path(output.name)
-                output.write(content)
-        for path in updates:
-            if path in staged:
-                staged[path].replace(path)
-            else:
-                path.unlink(missing_ok=True)
-            applied.append(path)
-    except OSError:
-        for path in reversed(applied):
-            previous = originals[path]
-            if previous is None:
-                path.unlink(missing_ok=True)
-            else:
-                replace_files({path: previous})
-        raise
-    finally:
-        for temp in staged.values():
-            temp.unlink(missing_ok=True)
 
 
 def save(
@@ -375,6 +355,7 @@ def _parse_field(field: str, value: str) -> object:
         ("router", PROVIDER_OPTIONS["router"]),
         ("tts_provider", PROVIDER_OPTIONS["tts"]),
         ("tts_model", ("eleven_v3", "eleven_v4")),
+        ("piper_voice", tuple(PIPER_VOICES)),
         ("speaker_identification", ("none", "elevenlabs", "sherpa_onnx")),
         ("research_enabled", ("true", "false")),
         ("exa_model", tuple(EXA_MODELS)),
