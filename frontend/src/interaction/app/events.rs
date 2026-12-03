@@ -131,6 +131,11 @@ impl App {
                     self.ntfy = None;
                 }
             }
+            WorkerEvent::SessionReset { id } => {
+                if id == self.detections && !self.demo {
+                    self.clear_session(now);
+                }
+            }
             WorkerEvent::Notice { id, message, error } => {
                 if id.is_some_and(|turn| turn != self.detections) {
                     return;

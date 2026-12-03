@@ -25,7 +25,7 @@ from xupon.voice_interaction.turns.configuration import (
 from xupon.voice_interaction.turns.configuration import (
     load_config as load_config,
 )
-from xupon.voice_interaction.turns.input_updates import apply_transcription, submit_text
+from xupon.voice_interaction.turns import input_updates
 from xupon.voice_interaction.turns.response import ResponseRuntime
 from xupon.voice_interaction.turns.state import Metrics, Turn
 
@@ -237,8 +237,9 @@ class Conversation:
         self.emit("turn_started", id=self.id, trigger=trigger)
         self._window_event()
 
-    _transcription = apply_transcription
-    submit_text = submit_text
+    _transcription = input_updates.apply_transcription
+    submit_text = input_updates.submit_text
+    reset_context = input_updates.reset_context
 
     def feed(self, sequence: int, pcm: bytes) -> None:
         """Advance capture in frame order and detect onset during the follow-up window."""

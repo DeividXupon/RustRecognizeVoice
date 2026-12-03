@@ -8,16 +8,18 @@ Run commands from the checkout. The installed command-line interface lists its o
 | --- | --- |
 | Try the dashboard without audio or accounts | `make dev ARGS=--demo` |
 | Preview animated eyes | `make run ARGS=--demo` |
+| Talk and type from the dashboard with the default system microphone | `make dev` |
 | Talk from the eyes view with the default system microphone | `make run` |
 | Detect the wake word locally | `make dev ARGS=--no-transcription` |
 | Transcribe without generating a reply | `make dev ARGS=--no-answer` |
 | Read replies with voice synthesis off | `make dev ARGS=--no-voice` |
-| Chat without audio devices | `make dev` |
+| Chat without audio devices | `bash scripts/run.sh` |
 
 Automatic audio uses the installed WASAPI host on Windows or WSL and the portable pipeline elsewhere. An explicit PortAudio device or PulseAudio output also selects the portable pipeline.
 
 | Option | Effect |
 | --- | --- |
+| `--audio` | Open the dashboard with audio enabled. `make dev` supplies this option. |
 | `--list-devices`, `--device INDEX` | Inspect the WASAPI endpoints or list PortAudio inputs with the system default marked `*`. Use an index to override the input. |
 | `--pipeline MODE` | Use `auto` for system selection, `legacy` for portable audio, or `streaming` to require the WASAPI host. |
 | `--model PATH`, `--word LABEL` | Select the ONNX wake classifier and its display name. Keep shared extractors beside the classifier. |
@@ -30,11 +32,15 @@ A relative path supplied with `--model` is resolved from your shell's current di
 
 ## Dashboard and panels
 
-With `make dev`, Xupon opens with the message field focused and uses the configured intent and reply providers without opening audio devices. Type or paste a message and press **Enter** to send. **Esc** returns to the dashboard shortcuts and keeps the draft. Press **/** to focus the field again. In voice sessions the same field is available when replies are enabled. Typed messages share the tools and conversation history of spoken requests. Voice registration and verification use a session with a microphone.
+With `make dev`, Xupon opens the voice dashboard with the microphone meter, wake-word controls and playback status. Say the wake word to talk or press **/** to focus the message field. Type or paste a message and press **Enter** to send. **Esc** returns to the dashboard shortcuts and keeps the draft. In a keyboard-only session the message field starts focused. Typed messages share the tools and conversation context of spoken requests. Voice registration and verification use a session with a microphone.
+
+The transcript keeps the terminal session's finalized input and replies, including the text received before a reply was interrupted. Review earlier turns with the wheel over the transcript, **↑/↓** or **Page Up/Page Down**, even while editing a message. Outside the message field, **Home** reaches the first turn and **End** reaches the latest. New worker events leave the scroll position in place while you review earlier turns. Sending a new message returns the view to the active turn.
+
+Select **New session** beside the message field or press **Ctrl+N** to end the current context and clear the terminal transcript. Xupon cancels the current capture or reply and stays ready for voice or keyboard input. The next question starts the new context.
 
 | Context | Controls |
 | --- | --- |
-| Dashboard | **Q** or **Ctrl+C** exits. **Esc** closes a visible panel first. Use **↑/↓** or **Page Up/Page Down** to scroll the transcript. |
+| Dashboard | **Q** or **Ctrl+C** exits. **Esc** closes a visible panel first. |
 | Error details | **Enter** or **Esc** closes the dialog in the dashboard or eyes view. Use **↑/↓** or **Page Up/Page Down** to read long messages. |
 | Demo or live playback | **Space** simulates activation in the demo. During a spoken reply, it stops the current audio and the written reply can continue. |
 | Detector | **+** or **=** raises the threshold. **−** (the minus key) lowers it. Lower values increase sensitivity. |

@@ -137,3 +137,17 @@ def publish_question(
             speaker or {"phase": "idle", "speaker_id": ""},
             source=source,
         )
+
+
+def reset_context(
+    context: LegacyConversationMemory,
+    interview: Interview,
+    transcriber: CommandTranscriber | None,
+    request_id: int,
+) -> None:
+    """Retire local capture and verification before clearing the batch conversation."""
+    if transcriber:
+        transcriber.close()
+        transcriber.input_lost()
+    interview.reset()
+    context.reset_context(request_id)

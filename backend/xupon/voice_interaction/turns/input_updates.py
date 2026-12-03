@@ -33,6 +33,26 @@ def submit_text(self: Conversation, text: str) -> bool:
     return True
 
 
+def reset_context(self: Conversation) -> None:
+    """Retire capture and reply ownership before acknowledging a blank conversation."""
+    self.accept_results = self.response_active = self.rearm_pending = False
+    self.runtime.cancel()
+    if self.speakers:
+        self.speakers.cancel()
+    self.transcriber.close()
+    self.transcriber.input_lost()
+    self.interview.reset()
+    if self.metrics:
+        self.metrics.finish("interrupted")
+        self.metrics = None
+    self.memory_token = None
+    self.question = self.answer = ""
+    self._end_listening()
+    self.memory.reset()
+    self._context_event()
+    self.emit("session_reset", id=self.id)
+
+
 def apply_transcription(self: Conversation, event: str, **raw_fields: object) -> None:
     """Apply transcription events to the current turn, including private interview and reply handling."""
     fields = turn_fields(raw_fields)

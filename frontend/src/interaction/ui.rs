@@ -29,6 +29,8 @@ pub(crate) const RED: Color = Color::Rgb(246, 133, 143);
 /// Render the dashboard and visible panels.
 pub fn draw(frame: &mut Frame, app: &mut App, now: Instant) {
     let area = frame.area();
+    app.transcript_area = Rect::ZERO;
+    app.new_session_button = Rect::ZERO;
     frame.render_widget(Block::new().bg(BACKGROUND).fg(TEXT), area);
     if !app.registration.is_empty() && !app.error && !app.stopped {
         let title = if app.verifying_secret {
@@ -132,7 +134,7 @@ pub fn draw(frame: &mut Frame, app: &mut App, now: Instant) {
         ])
         .areas(content);
         draw_transcript(frame, app, transcript);
-        app.composer.draw(frame, composer, app.text_ready);
+        app.new_session_button = app.composer.draw(frame, composer, app.text_ready);
         draw_notice(frame, app, notice);
         draw_footer(frame, app, footer);
     } else if wide {
@@ -157,7 +159,7 @@ pub fn draw(frame: &mut Frame, app: &mut App, now: Instant) {
         draw_stats(frame, app, now, stats);
         draw_speaker(frame, app, speaker);
         draw_transcript(frame, app, transcript);
-        app.composer.draw(frame, composer, app.text_ready);
+        app.new_session_button = app.composer.draw(frame, composer, app.text_ready);
         draw_notice(frame, app, notice);
         draw_footer(frame, app, footer);
     } else {
@@ -188,23 +190,26 @@ pub fn draw(frame: &mut Frame, app: &mut App, now: Instant) {
         draw_stats(frame, app, now, stats);
         draw_speaker(frame, app, speaker);
         draw_transcript(frame, app, transcript);
-        app.composer.draw(frame, composer, app.text_ready);
+        app.new_session_button = app.composer.draw(frame, composer, app.text_ready);
         draw_notice(frame, app, notice);
         draw_footer(frame, app, footer);
     }
     if let Some(panel) = &app.weather
         && panel.visible
     {
+        app.transcript_area = Rect::ZERO;
         crate::weather::draw(frame, panel, app);
     }
     if let Some(panel) = &app.calendar
         && panel.visible
     {
+        app.transcript_area = Rect::ZERO;
         crate::calendar::draw(frame, panel, now, app);
     }
     if let Some(panel) = &app.ntfy
         && panel.visible
     {
+        app.transcript_area = Rect::ZERO;
         crate::ntfy::draw(frame, panel, app);
     }
 }

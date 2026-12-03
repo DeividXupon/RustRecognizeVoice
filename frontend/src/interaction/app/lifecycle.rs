@@ -1,6 +1,8 @@
 //! Advance dashboard timers, turn ownership and local simulation.
 
 use super::*;
+use crate::interaction::history::TranscriptTurn;
+use ratatui::crossterm::event::KeyCode;
 
 impl App {
     /// Open a recoverable dialog with the current problem's explanation.
@@ -142,7 +144,21 @@ impl App {
 
     /// Reset per-turn state when a newer worker turn starts.
     pub(super) fn begin_turn(&mut self, id: u64, now: Instant) {
-        // Clear the previous registration display because another person may be speaking.
+        self.archive_turn();
+        self.clear_turn();
+        self.detections = id;
+        self.last_detection = Some(now);
+        if self.transcription_enabled && self.speech_ready && !self.demo {
+            self.speech_phase = TranscriptionPhase::Capturing;
+            self.speech_message.clear();
+            self.transcript.clear();
+            self.speech_elapsed_ms = 0;
+            self.speech_silence_ms = 0;
+        }
+    }
+
+    /// Drop feedback belonging to the retired turn while preserving device and readiness state.
+    fn clear_turn(&mut self) {
         self.ntfy = None;
         self.reset_voice_meter();
         self.research_started = None;
@@ -162,21 +178,88 @@ impl App {
         self.answer_scroll_pending = false;
         self.pending_waiting_beep = None;
         self.last_chime_reason = None;
-        self.detections = id;
         self.farewell_started = false;
         self.error_notice_started = false;
         self.error_notice_previous_phase = VoicePhase::Idle;
         self.conversation_remaining = 0;
         self.confirmation_progress = 0;
-        self.last_detection = Some(now);
-        if self.transcription_enabled && self.speech_ready && !self.demo {
-            self.speech_phase = TranscriptionPhase::Capturing;
-            self.speech_message.clear();
-            self.transcript.clear();
-            self.transcript_scroll = 0;
-            self.speech_elapsed_ms = 0;
-            self.speech_silence_ms = 0;
+    }
+
+    /// Clear the visible conversation after the worker acknowledges that its context was retired.
+    pub(super) fn clear_session(&mut self, now: Instant) {
+        self.clear_turn();
+        self.typed_turn = false;
+        self.last_detection = None;
+        self.speech_phase = TranscriptionPhase::Idle;
+        self.speech_message.clear();
+        self.transcript.clear();
+        self.speech_elapsed_ms = 0;
+        self.speech_silence_ms = 0;
+        self.history = TranscriptHistory::default();
+        self.transcript_scroll = 0;
+        self.transcript_scroll_limit = 0;
+        self.reviewing_transcript = false;
+        self.composer.clear();
+        self.calendar = None;
+        self.weather = None;
+        self.registration.clear();
+        self.verifying_secret = false;
+        self.context_session_id.clear();
+        self.context_remaining_seconds = 0;
+        self.context_turns = 0;
+        self.context_active = false;
+        self.context_was_active = false;
+        self.context_reset_at = Some(now);
+    }
+
+    /// Preserve the displayed final input and reply, excluding uncommitted speech partials.
+    fn archive_turn(&mut self) {
+        if self.speech_phase == TranscriptionPhase::Done && !self.transcript.trim().is_empty() {
+            self.history.push(TranscriptTurn {
+                question: std::mem::take(&mut self.transcript),
+                answer: std::mem::take(&mut self.answer_text),
+                answer_phase: self.answer_phase,
+                answer_message: std::mem::take(&mut self.answer_message),
+                research_message: if matches!(
+                    self.research_phase,
+                    Some(ResearchPhase::Done | ResearchPhase::Error)
+                ) {
+                    std::mem::take(&mut self.research_message)
+                } else {
+                    String::new()
+                },
+                sources: std::mem::take(&mut self.research_sources),
+            });
         }
+    }
+
+    /// Restart a worker generation while retaining the terminal session's transcript and position.
+    pub fn reset_worker(&mut self, args: &Args) {
+        self.archive_turn();
+        let mut next = Self::new(args);
+        next.dashboard_url = std::mem::take(&mut self.dashboard_url);
+        next.history = std::mem::take(&mut self.history);
+        next.transcript_scroll = self.transcript_scroll;
+        next.reviewing_transcript = self.reviewing_transcript;
+        *self = next;
+    }
+
+    /// Move within the session transcript and keep the position during incoming updates.
+    pub fn scroll_transcript(&mut self, key: KeyCode) {
+        let page = usize::from(self.transcript_area.height.saturating_sub(1).max(1));
+        let position = self.transcript_scroll;
+        self.transcript_scroll = match key {
+            KeyCode::Up => position.saturating_sub(1),
+            KeyCode::Down => position.saturating_add(1),
+            KeyCode::PageUp => position.saturating_sub(page),
+            KeyCode::PageDown => position.saturating_add(page),
+            KeyCode::Home => 0,
+            KeyCode::End => self.transcript_scroll_limit,
+            _ => return,
+        }
+        .min(self.transcript_scroll_limit);
+        self.reviewing_transcript = self.transcript_scroll < self.transcript_scroll_limit;
+        self.answer_scroll_pending = false;
     }
 
     /// Mark in-flight research as interrupted when its owning turn ends.

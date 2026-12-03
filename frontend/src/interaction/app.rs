@@ -1,5 +1,6 @@
 //! Hold the terminal session state and expose commands appropriate for the active mode.
 
+use super::history::TranscriptHistory;
 use crate::{
     cli::Args,
     worker::{
@@ -7,6 +8,7 @@ use crate::{
         WorkerCommand, WorkerEvent,
     },
 };
+use ratatui::layout::Rect;
 use std::collections::VecDeque;
 use std::time::{Duration, Instant};
 
@@ -29,6 +31,7 @@ pub struct App {
     pub text_ready: bool,
     pub typed_turn: bool,
     pub composer: super::composer::Composer,
+    pub new_session_button: Rect,
     pub device: String,
     pub listening: bool,
     pub microphone_recovering: bool,
@@ -51,7 +54,11 @@ pub struct App {
     pub speech_phase: TranscriptionPhase,
     pub speech_message: String,
     pub transcript: String,
-    pub transcript_scroll: u16,
+    pub transcript_scroll: usize,
+    pub transcript_scroll_limit: usize,
+    pub transcript_area: Rect,
+    pub reviewing_transcript: bool,
+    pub history: TranscriptHistory,
     pub speech_elapsed_ms: u64,
     pub speech_silence_ms: u64,
     pub answer_enabled: bool,
@@ -119,6 +126,7 @@ impl App {
             text_ready: false,
             typed_turn: false,
             composer: super::composer::Composer::new(args.text_only),
+            new_session_button: Rect::ZERO,
             device: "—".into(),
             listening: false,
             microphone_recovering: false,
@@ -159,6 +167,10 @@ impl App {
             },
             transcript: String::new(),
             transcript_scroll: 0,
+            transcript_scroll_limit: 0,
+            transcript_area: Rect::ZERO,
+            reviewing_transcript: false,
+            history: TranscriptHistory::default(),
             speech_elapsed_ms: 0,
             speech_silence_ms: 0,
             answer_enabled: !args.no_answer && !args.no_transcription && !args.demo,

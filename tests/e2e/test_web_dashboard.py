@@ -22,6 +22,7 @@ class DashboardJourney(TerminalJourney):
         New personalities stay inactive until selected. The selected profile applies after playback.
         The research engine order, Exa mode and SearXNG address persist, and only provider key status reaches the browser.
         The replan budget accepts zero, rejects values above three and persists across restart.
+        The terminal still shows the completed exchange after the worker restarts.
         Google is configured only after dashboard login. The saved Piper selection applies on restart.
 
         Source: docs/engineering/frontend-worker.md#local-web-dashboard
@@ -300,6 +301,8 @@ class DashboardJourney(TerminalJourney):
                 "next worker using saved configuration",
                 lambda: b'"apply":"applied"' in request("/api/events")[1],
             )
+            term.key(b"\x1b[H")
+            term.shows("The final sentence arrived.")
             self.assertEqual(
                 json.loads(request(personality_path)[1])["active_id"],
                 saved_profile["id"],

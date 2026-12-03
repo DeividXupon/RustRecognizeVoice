@@ -250,14 +250,14 @@ fn transcript_remains_readable_and_scroll_is_clamped_in_both_layouts() {
         app.detail.clear();
         app.speech_phase = TranscriptionPhase::Done;
         app.transcript = "Acenda a luz da sala. ".repeat(40);
-        app.transcript_scroll = u16::MAX;
+        app.transcript_scroll = usize::MAX;
         let mut terminal = crate::test_screen::TestScreen::new(width, height);
         terminal
             .draw(|frame| {
                 draw(frame, &mut app, Instant::now());
             })
             .unwrap();
-        assert!(app.transcript_scroll < u16::MAX);
+        assert!(app.transcript_scroll < usize::MAX);
         let content = terminal
             .backend()
             .buffer()

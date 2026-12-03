@@ -141,11 +141,10 @@ impl App {
         self.speech_silence_ms = silence_ms;
         self.transcript = text;
         if phase == TranscriptionPhase::Done {
-            self.transcript_scroll = 0;
+            self.answer_scroll_pending = true;
             if self.answer_enabled && !self.transcript.trim().is_empty() {
                 self.answer_phase = AnswerPhase::Generating;
                 self.answer_started = Some(now);
-                self.answer_scroll_pending = true;
             }
         }
         if !self.speech_busy() {
@@ -183,7 +182,6 @@ impl App {
         }
         if phase != AnswerPhase::Generating {
             self.answer_started = None;
-            self.transcript_scroll = 0;
             self.answer_scroll_pending = true;
         }
     }

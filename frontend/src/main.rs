@@ -19,8 +19,8 @@ use clap::CommandFactory;
 use ratatui::crossterm::{
     SynchronizedUpdate,
     event::{
-        self, DisableBracketedPaste, EnableBracketedPaste, Event, KeyCode, KeyEventKind,
-        KeyModifiers,
+        self, DisableBracketedPaste, DisableMouseCapture, EnableBracketedPaste, EnableMouseCapture,
+        Event, KeyCode, KeyEventKind, KeyModifiers, MouseButton, MouseEventKind,
     },
     execute,
 };
@@ -56,6 +56,7 @@ fn main() -> Result<()> {
         "Abra o programa em um terminal interativo"
     ))?;
     let result = (|| {
+        execute!(std::io::stdout(), EnableMouseCapture)?;
         if app.answer_enabled {
             execute!(std::io::stdout(), EnableBracketedPaste)?;
         }
@@ -64,6 +65,7 @@ fn main() -> Result<()> {
     if app.answer_enabled {
         let _ = execute!(std::io::stdout(), DisableBracketedPaste);
     }
+    let _ = execute!(std::io::stdout(), DisableMouseCapture);
     ratatui::restore();
     // Drop stops and reaps the process so exiting releases the microphone.
     drop(worker);
@@ -160,9 +162,53 @@ fn run(
             if quitting.is_some() || ErrorDialog::consume(&mut app.error_dialog, &input) {
                 continue;
             }
+            if !eyes_visible && !app.new_session_button.is_empty() {
+                let new_session = match &input {
+                    Event::Key(key) => {
+                        key.kind == KeyEventKind::Press
+                            && key.code == KeyCode::Char('n')
+                            && key.modifiers == KeyModifiers::CONTROL
+                    }
+                    Event::Mouse(mouse) => {
+                        mouse.kind == MouseEventKind::Down(MouseButton::Left)
+                            && app
+                                .new_session_button
+                                .contains((mouse.column, mouse.row).into())
+                    }
+                    _ => false,
+                };
+                if new_session && let Some(worker) = worker.as_mut() {
+                    worker.send(&worker::WorkerCommand::NewSession)?;
+                    continue;
+                }
+            }
             let mut quit = false;
             match input {
                 Event::Paste(text) if app.composer.focused => app.composer.insert(&text),
+                Event::Key(key)
+                    if !eyes_visible
+                        && !app.transcript_area.is_empty()
+                        && key.kind != KeyEventKind::Release
+                        && (matches!(
+                            key.code,
+                            KeyCode::Up | KeyCode::Down | KeyCode::PageUp | KeyCode::PageDown
+                        ) || (!app.composer.focused
+                            && matches!(key.code, KeyCode::Home | KeyCode::End))) =>
+                {
+                    app.scroll_transcript(key.code);
+                }
+                Event::Mouse(mouse)
+                    if !eyes_visible
+                        && app
+                            .transcript_area
+                            .contains((mouse.column, mouse.row).into()) =>
+                {
+                    match mouse.kind {
+                        MouseEventKind::ScrollUp => app.scroll_transcript(KeyCode::Up),
+                        MouseEventKind::ScrollDown => app.scroll_transcript(KeyCode::Down),
+                        _ => {}
+                    }
+                }
                 Event::Key(key)
                     if app.error_dialog.is_none()
                         && app.composer.focused
@@ -181,6 +227,7 @@ fn run(
                                     text: text.to_owned(),
                                 })?;
                                 app.composer.clear();
+                                app.reviewing_transcript = false;
                             }
                         }
                         _ => app.composer.edit(key),
@@ -294,16 +341,6 @@ fn run(
                         {
                             worker.send(&command)?;
                         }
-                    }
-                    KeyCode::Down => {
-                        app.transcript_scroll = app.transcript_scroll.saturating_add(1)
-                    }
-                    KeyCode::Up => app.transcript_scroll = app.transcript_scroll.saturating_sub(1),
-                    KeyCode::PageDown => {
-                        app.transcript_scroll = app.transcript_scroll.saturating_add(5)
-                    }
-                    KeyCode::PageUp => {
-                        app.transcript_scroll = app.transcript_scroll.saturating_sub(5)
                     }
                     _ => {}
                 },

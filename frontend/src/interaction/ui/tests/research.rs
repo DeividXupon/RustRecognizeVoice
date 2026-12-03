@@ -64,7 +64,7 @@ fn research_status_stays_visible_with_answer_context_speaker_and_scroll() {
         for expected in ["Web · pesquisa concluída", "Chuva", "locutor-teste"] {
             assert!(content.contains(expected), "{width}×{height}: {content}");
         }
-        app.transcript_scroll = u16::MAX;
+        app.transcript_scroll = usize::MAX;
         let content = render(&mut terminal, &mut app);
         assert!(
             content.contains("Web · pesquisa concluída"),

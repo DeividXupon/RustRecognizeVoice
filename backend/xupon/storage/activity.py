@@ -204,6 +204,9 @@ class Activity:
             self._recognized(ident, phase == "done" and bool(fields.get("text")))
         if not self.batch or ident not in self.turns:
             return
+        if event == "session_reset":
+            self._finish(ident, "interrupted")
+            return
         aliases = {
             ("transcription", "transcribing"): "turn_end",
             ("transcription", "done"): "stt_final",

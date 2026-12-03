@@ -181,6 +181,15 @@ class LegacyConversationMemory:
                 message=issue,
             )
 
+    def reset_context(self, request_id: int) -> None:
+        """Retire batch turn tokens before confirming the terminal session reset."""
+        self.request_id = self.token = None
+        self.answer = ""
+        self.generating = self.interrupted = False
+        self.memory.reset()
+        self.poll()
+        self.publish("session_reset", id=request_id)
+
     def close(self) -> None:
         """Flush the last answer and release the background memory writer."""
         if self.generating:

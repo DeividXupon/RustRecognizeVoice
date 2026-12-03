@@ -11,6 +11,7 @@
   "request.confirm": "Confirm that I should run {tool} with these details, {arguments}?",
   "request.identity": "Identity verification is required.",
   "request.cancelled": "I cancelled the request.",
+  "request.no_pending": "There is no pending request in this conversation.",
   "request.failed": "I couldn't complete the request.",
   "request.failure_type": "The request stopped with {code}.",
   "request.partial": "I could complete only part of your request.",

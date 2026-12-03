@@ -69,13 +69,16 @@ Para conversar com voz, **configure a credencial e a voz ElevenLabs e o projeto 
 | O que você quer fazer | Comando a partir da raiz |
 | --- | --- |
 | Testar a ativação local com microfone | `make dev ARGS=--no-transcription` |
+| Conversar por voz e teclado no painel | `make dev` |
 | Conversar na tela dos olhos com o microfone padrão do sistema | `make run` |
 | Transcrever um comando sem gerar resposta | `make dev ARGS=--no-answer` |
 | Ler a resposta escrita sem síntese de voz | `make dev ARGS=--no-voice` |
-| Conversar pelo teclado, sem abrir dispositivos de áudio | `make dev` |
+| Conversar pelo teclado, sem abrir dispositivos de áudio | `bash scripts/run.sh` |
 | Listar dispositivos | `make dev ARGS=--list-devices` |
 
-Com `make dev`, o campo de mensagem abre focado. Digite ou cole e pressione **Enter** para enviar. **Esc** volta aos atalhos e preserva o rascunho. Pressione **/** para voltar ao campo. As mensagens digitadas usam os mesmos provedores de resposta, ferramentas e histórico das perguntas faladas.
+Com `make dev`, o painel mostra o microfone, o detector e a reprodução de voz. Diga a palavra de ativação para falar ou pressione **/** para digitar. Digite ou cole e pressione **Enter** para enviar. **Esc** volta aos atalhos e preserva o rascunho. O histórico reúne perguntas faladas, mensagens digitadas e respostas da sessão. Use a roda do mouse sobre a conversa, **↑/↓** ou **Page Up/Page Down** para rolar. Fora do campo de mensagem, **Home** volta ao início e **End** vai à mensagem mais recente.
+
+Clique em **Nova sessão** ao lado do campo ou pressione **Ctrl+N** para encerrar o contexto atual e limpar a conversa na tela. A próxima pergunta inicia o novo contexto.
 
 O modo automático usa o host WASAPI quando ele está instalado no Windows ou no WSL. No macOS e no Linux, usa PortAudio e abre o microfone padrão do sistema. `make dev ARGS=--list-devices` marca essa entrada com `*` e mostra a saída padrão. Use `--device` para selecionar outra entrada. No WSL, `bash scripts/setup-audio-host.sh` prepara o host em `.runtime/audio-host/`. A opção `--pipeline streaming` exige esse host.
 
