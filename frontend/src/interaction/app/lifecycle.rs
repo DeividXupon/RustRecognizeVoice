@@ -131,6 +131,17 @@ impl App {
                     .into(),
                 );
             }
+        } else if let Some(started) = self.voice_preparation_started {
+            // The engine install, shared install lock and model download may each take minutes.
+            if now.duration_since(started) >= Duration::from_secs(30 * 60) {
+                self.fail(
+                    crate::tr!(
+                        "Voice preparation timed out. Check Activity and restart.",
+                        "A preparação da voz demorou demais. Confira Atividade e reinicie."
+                    )
+                    .into(),
+                );
+            }
         } else if now.duration_since(self.started) > Duration::from_secs(60) {
             self.fail(
                 crate::tr!(

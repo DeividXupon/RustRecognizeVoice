@@ -1,6 +1,7 @@
 {
   "provider": "elevenlabs",
   "voice_id": "",
+  "piper_voice": "pt_BR-cadu-medium",
   "model": "eleven_v4",
   "language_code": "en",
   "api_key_file": "~/.config/xupon/elevenlabs-api-key",

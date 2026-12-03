@@ -80,6 +80,7 @@ FIELDS = {
     "tts": (
         "provider",
         "voice_id",
+        "piper_voice",
         "model",
         "language_code",
         "api_key_file",

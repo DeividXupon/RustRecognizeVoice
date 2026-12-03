@@ -34,18 +34,11 @@ O próprio Xupon executa o modelo na CPU. Com os arquivos baixados, a transcriç
 
 ## Piper para voz local
 
-O Piper sintetiza as respostas sem internet depois da instalação do motor e do download da voz. No Raspberry Pi, use um sistema de 64 bits. Na raiz do repositório, instale o Piper em um ambiente Python próprio e baixe a voz brasileira Cadu uma vez.
+Em **Serviços → Saída de voz**, selecione **Piper · Local**, escolha **Cadu**, **Edresson**, **Faber** ou **Jeff** em **Voz do Piper** e salve. Cadu é a voz padrão. No primeiro uso, o Xupon instala o Piper em `.runtime/piper` e baixa a voz brasileira selecionada para `models/piper`. O primeiro uso de cada voz precisa de internet. As vozes baixadas funcionam offline. No Raspberry Pi, use um sistema de 64 bits.
 
-```sh
-python3 -m venv .runtime/piper
-.runtime/piper/bin/python -m pip install 'piper-tts[http]==1.8.0'
-mkdir -p models/piper
-.runtime/piper/bin/python -m piper.download_voices --download-dir models/piper pt_BR-cadu-medium
-```
+Antes da primeira execução de uma instalação, defina `tts` como `piper` em `config/providers.json` e preencha `piper_voice` em `config/tts.json`. Os IDs de voz são `pt_BR-cadu-medium`, `pt_BR-edresson-low`, `pt_BR-faber-medium` e `pt_BR-jeff-medium`. Use o painel para editar a configuração salva ou defina `XUPON_TTS_PROVIDER=piper` e `XUPON_PIPER_VOICE` para aplicar sua escolha na inicialização.
 
-No painel **Serviços → Saída de voz → Modelo da voz**, selecione **Piper · Local** e salve. O Xupon inicia o servidor ao abrir com Piper selecionado ou ao aplicar a troca no painel. Ele encerra o servidor que iniciou ao trocar de provedor ou fechar o aplicativo. Se já houver um Piper rodando na porta local configurada, o Xupon reaproveita esse servidor. Para escolher o Piper na inicialização, defina `XUPON_TTS_PROVIDER=piper`. Essa variável tem prioridade sobre a escolha no painel. Use `XUPON_SPEECH_LANGUAGE=pt-BR` para combinar com a voz do exemplo.
-
-Use `XUPON_PIPER_MODEL` para escolher outra voz instalada e `XUPON_PIPER_PORT` para alterar a porta local. Um servidor reaproveitado usa a voz que já estiver carregada. O Piper dispensa chave ElevenLabs para síntese. A transcrição, a identificação de locutor e a geração de respostas usam os provedores configurados. O Piper lê o texto da resposta sem as marcações de interpretação do ElevenLabs. [Servidor HTTP do Piper](https://github.com/OHF-Voice/piper1-gpl/blob/main/docs/API_HTTP.md) · [Licenças das vozes](https://github.com/OHF-Voice/piper1-gpl/blob/main/docs/LICENSING.md)
+Use `XUPON_PIPER_MODEL` para apontar para uma voz `.onnx` instalada com seu arquivo `.onnx.json`. O Xupon procura um servidor compatível na porta local 5000 e, se necessário, inicia um em uma porta disponível. Defina `XUPON_PIPER_PORT` para usar uma porta específica. Um servidor externo nessa porta usa a voz que já estiver carregada. O Xupon encerra o servidor que iniciou quando o processo de voz termina. O Piper sintetiza localmente sem chave da ElevenLabs. [Servidor HTTP do Piper](https://github.com/OHF-Voice/piper1-gpl/blob/main/docs/API_HTTP.md) · [Fichas das vozes brasileiras](https://huggingface.co/rhasspy/piper-voices/tree/661e39caff61dcfcbbd2178a7c2dd0144b858b0e/pt/pt_BR)
 
 ## Google e Gemini
 

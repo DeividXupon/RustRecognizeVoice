@@ -15,6 +15,7 @@ export type Field =
   | 'gemini_model'
   | 'kilo_model'
   | 'voice_id'
+  | 'piper_voice'
   | 'project_id'
   | 'timezone'
   | 'weather_location'
@@ -48,7 +49,7 @@ export type Settings = {
   values: Record<Field, string> & { tts_provider?: string } & Partial<Record<FallbackKey, string>>
   exa_models: [string, string][]
   tts_provider?: string
-  piper_model?: string
+  piper_voices: [string, string][]
   key_configured: boolean
   kilo_key_configured: boolean
   groq_key_configured: boolean

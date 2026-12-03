@@ -111,7 +111,7 @@ def prepare_voice(
     """Attach the selected batch voice and its local waiting audio to the legacy output."""
     from xupon.voice_interaction.speech_output.legacy import VoiceWorker
 
-    synth = providers.synthesizer(streaming=False, lifecycle=lifecycle)
+    synth = providers.synthesizer(streaming=False, lifecycle=lifecycle, emit=emit)
     return VoiceWorker(
         synth, emit, args.playback_backend, waiting_bank=waiting_bank(synth)
     )
