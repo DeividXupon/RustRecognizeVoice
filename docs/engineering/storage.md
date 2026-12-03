@@ -6,6 +6,8 @@ The voice worker, local dashboard and maintenance commands share `data/xupon.sql
 
 Python owns SQL and schema upgrades. Features preserve the transaction boundaries for their data. Connections enable foreign keys and use WAL to allow dashboard queries while the worker writes. The installation lease limits each household database to one listening process. The database file is owner-readable and owner-writable. [Connections](../../backend/xupon/storage/database.py) · [Schema](../../backend/xupon/storage/schema.py)
 
+Write connections wait up to five seconds for a busy database lock. A transaction acquires the writer lock before running its updates, so a queued request checkpoint can wait for memory or telemetry to finish without replaying its work.
+
 Xupon opens format 6 databases and upgrades earlier formats in a transaction. The schema retains both historical routing traces and progressively committed request checkpoints. If a database uses a newer format, the terminal shows the database version and the highest version the executable supports. Open that installation with a compatible Xupon build. If another process holds the installation lock, the terminal asks you to close that process first.
 
 - Executions identify each worker generation, including restarts caused by preferences. A turn ID includes its execution, so process-local counters can restart without collisions. Logs, wake outcomes, tool executions, and provider calls refer to those records.

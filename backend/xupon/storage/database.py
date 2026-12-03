@@ -9,6 +9,8 @@ from contextlib import closing, contextmanager
 from pathlib import Path
 
 DATABASE_PATH = Path("data/xupon.sqlite3")
+# Journal checkpoints share the writer lock with memory, telemetry and the dashboard.
+WRITE_LOCK_TIMEOUT_SECONDS = 5.0
 _active: Database | None = None
 
 
@@ -24,7 +26,8 @@ class Database:
     def connect(self, *, readonly: bool = False) -> Iterator[sqlite3.Connection]:
         """Open one connection and always release its statements, locks and file handles."""
         uri = self.path.as_uri() + ("?mode=ro" if readonly else "?mode=rw")
-        with closing(sqlite3.connect(uri, uri=True, timeout=1.0)) as conn:
+        timeout = 1.0 if readonly else WRITE_LOCK_TIMEOUT_SECONDS
+        with closing(sqlite3.connect(uri, uri=True, timeout=timeout)) as conn:
             conn.row_factory = sqlite3.Row
             conn.execute("PRAGMA foreign_keys = ON")
             if not readonly:
