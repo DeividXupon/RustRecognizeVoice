@@ -43,12 +43,13 @@ impl App {
             return;
         }
         self.voice_phase = phase;
+        if phase == VoicePhase::Error {
+            self.show_error(&message);
+            self.answer_scroll_pending = true;
+        }
         self.voice_message = message;
         if !matches!(phase, VoicePhase::Waiting | VoicePhase::Playing) {
             self.reset_voice_meter();
-        }
-        if phase == VoicePhase::Error {
-            self.answer_scroll_pending = true;
         }
     }
 
@@ -132,6 +133,9 @@ impl App {
             return;
         }
         self.speech_phase = phase;
+        if phase == TranscriptionPhase::Error {
+            self.show_error(&message);
+        }
         self.speech_message = message;
         self.speech_elapsed_ms = elapsed_ms;
         self.speech_silence_ms = silence_ms;
@@ -163,11 +167,12 @@ impl App {
             self.answer_scroll_pending = true;
         }
         self.answer_text = text;
-        self.answer_message = message;
         if phase == AnswerPhase::Error {
+            self.show_error(&message);
             self.interrupt_research();
             self.reset_voice_meter();
         }
+        self.answer_message = message;
         if phase == AnswerPhase::Error
             && matches!(
                 self.voice_phase,
@@ -208,6 +213,9 @@ impl App {
         }
         self.research_phase = Some(phase);
         self.research_query = query;
+        if phase == ResearchPhase::Error {
+            self.show_error(&message);
+        }
         self.research_message = message;
         self.research_sources = sources;
     }

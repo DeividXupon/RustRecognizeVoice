@@ -21,6 +21,7 @@ from xupon.conversation.requests.continuation import (
     notification_receipt,
     restore_steps,
 )
+from xupon.conversation.requests.diagnostics import failure_notice
 from xupon.conversation.requests.execution import available_tools
 from xupon.conversation.requests.loop import AgentLoop, localized
 from xupon.conversation.requests.reset import split_reset
@@ -365,6 +366,7 @@ class RequestOrchestrator:
         except (AnswerError, sqlite3.Error, OSError, ValueError) as error:
             active(lease)
             notify("answer")
+            reply = localized("failed")
             if checkpoints is not None:
                 await checkpoints.record(
                     "stage_failure", {"code": type(error).__name__}
@@ -372,12 +374,14 @@ class RequestOrchestrator:
                 if loop is not None and (loop.had_progress or loop.receipts):
                     if checkpoints.request.status != "evaluating":
                         await checkpoints.transition("evaluating")
-                    yield await loop.partial()
-                    return
-                await checkpoints.finish(
-                    "failed", {"type": "response", "message": localized("failed")}
-                )
-            yield localized("failed")
+                    reply = await loop.partial()
+                else:
+                    await checkpoints.finish(
+                        "failed", {"type": "response", "message": reply}
+                    )
+            active(lease)
+            yield failure_notice(error)
+            yield reply
         finally:
             lease.active = False
 

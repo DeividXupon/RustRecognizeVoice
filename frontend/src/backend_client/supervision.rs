@@ -101,25 +101,17 @@ impl Supervisor {
         static LAUNCH: OnceLock<String> = OnceLock::new();
         let id = snapshot.run_id();
         let launch = LAUNCH.get_or_init(|| id.clone());
-        let mode = if args.text_only
-            || args.pipeline == "legacy"
-            || args.playback_backend == "pulse"
-            || args.device.is_some()
-        {
-            "legacy"
-        } else {
-            "streaming"
-        };
-        let mut child = launcher::command_for(args, snapshot)?
-            .args([
-                "-u",
-                "-m",
-                "xupon.bootstrap.supervision",
-                &id,
-                launch,
-                env!("CARGO_PKG_VERSION"),
-                mode,
-            ])
+        let mut command = launcher::command_for(args, snapshot)?;
+        command.args([
+            "-u",
+            "-m",
+            "xupon.bootstrap.supervision",
+            &id,
+            launch,
+            env!("CARGO_PKG_VERSION"),
+        ]);
+        launcher::apply_worker_options(args, &mut command);
+        let mut child = command
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
             .stderr(Stdio::null())

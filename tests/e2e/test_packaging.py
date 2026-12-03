@@ -13,8 +13,9 @@ class PackagingTests(unittest.TestCase):
 
     def test_packaged_startup(self) -> None:
         """Given a built terminal and a disposable installation with synthetic devices,
-        When streaming, legacy, device listing and the bilingual demo launch,
-        Then each mode shows its expected output and shutdown removes the extracted worker.
+        When streaming, an explicit input, automatic audio and the bilingual demo launch,
+        Then system audio lists and opens the default device without a WASAPI host
+        and shutdown removes each extracted worker.
 
         Source: docs/engineering/frontend-worker.md#native-host-and-distribution
         """

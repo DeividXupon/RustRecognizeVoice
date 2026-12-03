@@ -72,16 +72,19 @@ class Playback:
         self.envelope = AudioEnvelope(pcm, rate)
         self.started_at = time.monotonic()
         self.latency = 0.1
-        if force_pulse or Path("/mnt/wslg/PulseServer").is_socket():
-            self.label = "PulseAudio"
+        pulse = Path("/mnt/wslg/PulseServer").is_socket()
+        executable = None
+        if force_pulse or pulse:
             local = Path(".runtime/audio/root/usr/bin/pacat").resolve()
             executable = str(local) if local.is_file() else shutil.which("pacat")
-            if not executable:
-                raise PlaybackError(
-                    localized("playback.wsl_playback_requires_pacat_run_bash")
-                )
+        if force_pulse and not executable:
+            raise PlaybackError(
+                localized("playback.wsl_playback_requires_pacat_run_bash")
+            )
+        if executable:
+            self.label = "PulseAudio"
             server = os.environ.get("PULSE_SERVER")
-            if not server and Path("/mnt/wslg/PulseServer").is_socket():
+            if not server and pulse:
                 server = "unix:/mnt/wslg/PulseServer"
             self.process = subprocess.Popen(
                 [
@@ -187,12 +190,22 @@ class Playback:
 
 
 def resolve_playback_backend(preference: str) -> str:
-    """Resolve automatic playback to the native host on WSL or the system output elsewhere."""
+    """Prefer the installed Windows player on WSL and the system output otherwise."""
     if preference != "auto":
         return preference
     release = Path("/proc/sys/kernel/osrelease")
     wsl = release.is_file() and "microsoft" in release.read_text().lower()
-    return "windows" if wsl else "system"
+    libraries = Path(".runtime/windows-audio")
+    if (
+        wsl
+        and shutil.which("powershell.exe")
+        and all(
+            (libraries / name).is_file()
+            for name in ("NAudio.Core.dll", "NAudio.Wasapi.dll")
+        )
+    ):
+        return "windows"
+    return "system"
 
 
 def playback_log(message: str) -> None:

@@ -7,19 +7,21 @@ from types import SimpleNamespace
 import numpy as np
 from numpy.typing import NDArray
 
-default = SimpleNamespace(device=(0, 0))
-device: dict[str, str | int] = {
-    "name": "FixtureMic",
-    "max_input_channels": 1,
-    "default_samplerate": 16000,
-}
+default = SimpleNamespace(device=(1, 2))
+devices: list[dict[str, str | int]] = [
+    {"name": "SecondaryMic", "max_input_channels": 1, "default_samplerate": 16000},
+    {"name": "FixtureMic", "max_input_channels": 1, "default_samplerate": 16000},
+    {"name": "FixtureOutput", "max_input_channels": 0, "default_samplerate": 48000},
+]
 
 
 def query_devices(
-    *args: object, **kwargs: object
+    device: int | None = None, kind: str | None = None
 ) -> dict[str, str | int] | list[dict[str, str | int]]:
     """Mirror device enumeration and single-device lookups for the fixture microphone."""
-    return device if args or kwargs else [device]
+    if device is not None:
+        return devices[device]
+    return devices[1 if kind == "input" else 2] if kind else devices
 
 
 def check_input_settings(**settings: object) -> None:

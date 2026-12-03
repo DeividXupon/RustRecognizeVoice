@@ -101,8 +101,14 @@ pub(super) fn command_for(args: &Args, snapshot: &Snapshot) -> Result<Command> {
 /// Build the voice process with its effective provider credentials and launch arguments.
 pub(super) fn prepare(args: &Args) -> Result<(Snapshot, Command)> {
     let (snapshot, mut command) = python_command(args)?;
+    command.args(["-u", "-m", "xupon.bootstrap.worker"]);
+    apply_worker_options(args, &mut command);
+    Ok((snapshot, command))
+}
+
+/// Supply the same options to the worker and the supervisor that records its pipeline.
+pub(super) fn apply_worker_options(args: &Args, command: &mut Command) {
     command
-        .args(["-u", "-m", "xupon.bootstrap.worker"])
         .arg("--playback-backend")
         .arg(&args.playback_backend)
         .arg("--model")
@@ -136,5 +142,4 @@ pub(super) fn prepare(args: &Args) -> Result<(Snapshot, Command)> {
     if args.denoise {
         command.arg("--denoise");
     }
-    Ok((snapshot, command))
 }

@@ -2,7 +2,7 @@
 
 ## Ver qual dispositivo está em uso
 
-Rode estes comandos a partir da raiz da instalação. O primeiro mostra a entrada e a saída que o Windows escolheu para o streaming no WSL. O segundo lista os dispositivos PortAudio disponíveis no modo legacy.
+Rode estes comandos a partir da raiz da instalação. O primeiro consulta o modo automático e o segundo lista os dispositivos PortAudio do modo legacy. No PortAudio, `*` marca a entrada padrão. Se ela for virtual, selecione o microfone desejado nas configurações de som e reabra o Xupon. No macOS, verifique também se o terminal pode acessar o microfone.
 
 ```sh
 bash scripts/run.sh --list-devices
@@ -17,7 +17,7 @@ Se faltar o host, execute `bash scripts/setup-audio-host.sh` no WSL Ubuntu x86_6
 
 No streaming, o cancelamento de eco (AEC3) usa o loopback da saída para tratar a captura. O Xupon só aceita a palavra de ativação durante a própria fala quando dispõe da referência e dos timestamps. Use Espaço para interromper se essa condição faltar. A qualidade do cancelamento depende do microfone, dos alto-falantes e do ambiente. [Implementação Sonora](https://docs.rs/sonora/0.3.0/sonora/)
 
-No modo legacy, o detector pausa durante a reprodução e por mais 350 ms. O player pode usar Windows/NAudio ou PulseAudio. Para configurar os dispositivos de saída do player Windows, consulte o [modelo de áudio](../../config/audio.example.json).
+No modo legacy, o detector pausa durante a reprodução e por mais 350 ms. O player pode usar PortAudio, PulseAudio ou Windows/NAudio. Para configurar os dispositivos de saída do player Windows, consulte o [modelo de áudio](../../config/audio.example.json).
 
 ## Preparar o modo legacy no WSL
 
@@ -51,7 +51,7 @@ Para usar a saída do Windows no modo legacy, execute `python3 scripts/setup-win
 
 ## Há volume no medidor, mas o chamado não funciona
 
-1. Se a tela indicar demonstração, saia com **Q** e rode `bash scripts/run.sh --pipeline streaming` no WSL ou `bash scripts/run.sh --pipeline legacy` no Linux.
+1. Se a tela indicar demonstração, saia com **Q** e rode `make run` para abrir a escuta com o áudio padrão do sistema.
 2. Se aparecer “aguardando modelo”, confira seu classificador e os dois extratores na pasta de modelos. O classificador Xupon precisa ser fornecido separadamente. [Instalação e teste com modelo alternativo](installation.md#experimentar-outro-classificador)
 3. Use `bash scripts/run.sh --no-transcription` para separar o teste de ativação dos serviços de rede. Na tela, observe o score e o limiar enquanto diz a palavra. O score é uma saída do classificador, em uma escala própria.
 4. Ajuste `+` (ou `=`) para elevar o limiar, ou `-` para baixá-lo em passos de 0,01. Anote tanto falhas de detecção quanto ativações por conversa, ruído e TV. A mudança não reescreve o ONNX.

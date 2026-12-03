@@ -26,11 +26,11 @@ from xupon.conversation.requests.schemas import (
     CONTEXT_SCHEMA,
     EVALUATION_SCHEMA,
     INTENT_SCHEMA,
-    POLICY_SCHEMA,
     checked,
     parse_evaluation,
     parse_intent,
     parse_policy,
+    policy_schema,
 )
 from xupon.conversation.routing.contracts import RoutingError, StructuredModel, ToolSpec
 from xupon.conversation.routing.recovery import apply_edits, can_recover
@@ -321,6 +321,7 @@ class Semantics:
     ) -> Policy:
         """Ask how to advance the goal with only the installed capabilities."""
         evidence = request.resolutions[-1]
+        schema = policy_schema(tools)
         result = await self._ask(
             "decide_policy",
             prompts.POLICY,
@@ -337,9 +338,9 @@ class Semantics:
                 "remaining_replans": request.max_replans - request.replan_count,
                 "speech_language": regional().speech_language,
             },
-            POLICY_SCHEMA,
+            schema,
         )
-        return parse_policy(result)
+        return parse_policy(result, schema)
 
     async def evaluate(
         self,

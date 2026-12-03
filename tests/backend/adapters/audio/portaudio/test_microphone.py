@@ -10,8 +10,50 @@ from xupon.adapters.audio.portaudio.microphone import (
     InputError,
     Microphone,
     PulseInput,
+    SoundDeviceInput,
     open_input,
 )
+
+
+class DefaultDeviceTests(unittest.TestCase):
+    def test_opens_the_named_system_default_or_an_explicit_input(self) -> None:
+        """Given a default microphone with an index other than zero,
+        When capture opens with or without an explicit index,
+        Then the stream and the displayed microphone name use the same device.
+
+        Source: docs/engineering/voice-interaction.md#from-wake-to-a-final-transcript
+        """
+        driver = Mock()
+        driver.default.device = (2, 3)
+        driver.query_devices.side_effect = lambda index, _: {
+            "name": f"Microphone {index}",
+            "default_samplerate": 48000,
+        }
+        with patch.dict(sys.modules, sounddevice=driver):
+            for requested, selected in ((None, 2), (0, 0)):
+                with self.subTest(requested=requested):
+                    microphone = SoundDeviceInput(requested)
+                    self.assertEqual(microphone.name, f"Microphone {selected}")
+                    self.assertEqual(
+                        driver.InputStream.call_args.kwargs["device"], selected
+                    )
+                    microphone.close()
+
+    def test_reports_when_the_system_has_no_default_microphone(self) -> None:
+        """Given an installation without a default PortAudio input,
+        When capture opens automatically,
+        Then the adapter reports the missing default and opens no stream.
+
+        Source: docs/engineering/voice-interaction.md#from-wake-to-a-final-transcript
+        """
+        driver = Mock()
+        driver.default.device = (-1, 3)
+        with (
+            patch.dict(sys.modules, sounddevice=driver),
+            self.assertRaisesRegex(InputError, "Nenhum microfone padrão"),
+        ):
+            SoundDeviceInput(None)
+        driver.InputStream.assert_not_called()
 
 
 class RecoveryTests(unittest.TestCase):

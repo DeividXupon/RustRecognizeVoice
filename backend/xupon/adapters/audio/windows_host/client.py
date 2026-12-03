@@ -14,6 +14,7 @@ from typing import IO, BinaryIO, Protocol, Self
 
 import numpy as np
 
+from xupon.adapters.audio.windows_host.paths import HOST_PATH
 from xupon.bootstrap.regional import message as localized
 from xupon.storage.activity import device
 from xupon.storage.telemetry import log
@@ -93,7 +94,7 @@ class AudioHost:
         self._sent = self._played = 0
         self._process = None
         self._stderr_thread: threading.Thread | None = None
-        path = Path(executable or ".runtime/audio-host/xupon-audio-host.exe").resolve()
+        path = Path(executable or HOST_PATH).resolve()
         if not path.is_file():
             raise AudioHostError(localized("client.set_up_windows_audio_with_bash"))
         try:

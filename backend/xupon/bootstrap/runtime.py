@@ -8,7 +8,7 @@ from contextlib import ExitStack, contextmanager
 from pathlib import Path
 from uuid import uuid4
 
-from xupon.bootstrap.cli import WorkerOptions, dispatch
+from xupon.bootstrap.cli import WorkerOptions, audio_pipeline, dispatch
 from xupon.bootstrap.regional import regional
 from xupon.storage import activity, telemetry
 from xupon.storage.configuration import pin, unpin
@@ -29,13 +29,7 @@ def listening_storage(args: WorkerOptions) -> Iterator[None]:
     database = Database(Path.cwd())
     external_id = os.environ.get("XUPON_WORKER_RUN_ID")
     run_id = external_id or uuid4().hex
-    legacy = (
-        args.text_only
-        or args.pipeline == "legacy"
-        or args.playback_backend == "pulse"
-        or args.device is not None
-    )
-    mode = "legacy" if legacy else "streaming"
+    mode = audio_pipeline(args)
     with ExitStack() as resources:
         if not external_id:
             resources.enter_context(installation_lock(database))

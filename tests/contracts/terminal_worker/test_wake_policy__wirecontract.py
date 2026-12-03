@@ -1,11 +1,12 @@
 """Protocol compatibility and backend-owned activation without a terminal or hardware."""
 
 from tests.support import CHECKOUT
+from contextlib import redirect_stdout
 from io import StringIO
 import json
 from queue import Queue
 from unittest import TestCase
-from xupon.bootstrap.protocol import decode_command, read_commands
+from xupon.bootstrap.protocol import decode_command, emit, read_commands
 
 
 class WireContractTests(TestCase):
@@ -42,6 +43,21 @@ class WireContractTests(TestCase):
         for bad in data["invalid_commands"]:
             with self.subTest(message=bad), self.assertRaises(ValueError):
                 decode_command(json.dumps(bad))
+
+    def test_terminal_diagnostic_events(self) -> None:
+        """Given recoverable and fatal diagnostics sent to the terminal,
+        When the worker emits the shared fixtures,
+        Then the turn association and readable message survive JSON Lines encoding.
+
+        Source: contracts/terminal-worker.json
+        """
+        fixture = CHECKOUT / "contracts/terminal-worker.json"
+        for expected in json.loads(fixture.read_text())["diagnostic_events"]:
+            fields = {key: value for key, value in expected.items() if key != "event"}
+            output = StringIO()
+            with redirect_stdout(output):
+                emit(expected["event"], **fields)
+            self.assertEqual(json.loads(output.getvalue()), expected)
 
     def test_reader_routes_panel_requests_and_ends_on_eof(self) -> None:
         """Given an input stream shared by the panel and worker control queues,

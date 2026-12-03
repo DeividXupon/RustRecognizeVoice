@@ -180,8 +180,10 @@ mod tests {
         for invalid in data["invalid_commands"].as_array().unwrap() {
             assert!(serde_json::from_value::<WorkerCommand>(invalid.clone()).is_err());
         }
-        for event in data["wake_events"].as_array().unwrap() {
-            serde_json::from_value::<WorkerEvent>(event.clone()).unwrap();
+        for group in ["wake_events", "diagnostic_events"] {
+            for event in data[group].as_array().unwrap() {
+                serde_json::from_value::<WorkerEvent>(event.clone()).unwrap();
+            }
         }
         for (key, message) in [("version", "supports up to 6"), ("lock", "Another process")] {
             let reply = data["storage_failures"][key].to_string();

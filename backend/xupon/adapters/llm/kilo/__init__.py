@@ -38,8 +38,16 @@ def api_key() -> str:
 def http_error_key(status: int, error: object = None) -> str:
     """Translate gateway failures without forwarding provider text or credentials."""
     if status == 429:
-        if isinstance(error, dict) and error.get("message") == FREE_QUOTA_MESSAGE:
-            return "kilo.quota"
+        if isinstance(error, dict):
+            if error.get("message") == FREE_QUOTA_MESSAGE:
+                return "kilo.quota"
+            metadata = error.get("metadata")
+            if (
+                isinstance(metadata, dict)
+                and metadata.get("limit_source") == "upstream_provider_shared_pool"
+                and metadata.get("provider_error_code") == "tpm_rate_limit_exceeded"
+            ):
+                return "kilo.shared_token_limit"
         return "kilo.rate_limited"
     code = {
         400: "config",
