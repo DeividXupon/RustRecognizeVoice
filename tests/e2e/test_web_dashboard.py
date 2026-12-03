@@ -7,6 +7,10 @@ from http.client import HTTPConnection
 from urllib.parse import quote, urlsplit
 
 from tests.support import CHECKOUT
+from tests.support.dashboard_google import (
+    check_google_connection,
+    configure_google_fixture,
+)
 from tests.support.terminal import Terminal
 from tests.support.terminal_flow import TerminalJourney
 
@@ -24,25 +28,15 @@ class DashboardJourney(TerminalJourney):
         The replan budget accepts zero, rejects values above three and persists across restart.
         The terminal still shows the completed exchange after the worker restarts.
         Google is configured only after dashboard login. The CLI install endpoint requires
-        explicit consent and reuses the existing CLI. The saved Piper provider and voice apply on restart.
+        explicit consent and reuses the existing CLI. The project catalog uses the
+        dashboard credentials and lists project names and IDs. The saved Piper provider and voice apply on restart.
 
         Source: docs/engineering/frontend-worker.md#local-web-dashboard
         """
         for path in (CHECKOUT / "config").glob("*.example.json"):
             shutil.copy(path, self.root / "config")
         (self.root / "fixture-search").touch()
-        sdk_config = self.root / "separate-sdk-profile"
-        sdk_config.mkdir()
-        (sdk_config / "application_default_credentials.json").write_text("{}")
-        self.env["CLOUDSDK_CONFIG"] = str(sdk_config)
-        sdk = self.root / "gcloud"
-        sdk.write_text(
-            '#!/bin/sh\nprintf "%s\n" "https://accounts.google.com/o/oauth2/auth?fixture"\n'
-            'read -r code\n[ "$code" = "demo-code" ] || exit 1\n'
-            """echo '{"type":"authorized_user"}' > "$CLOUDSDK_CONFIG/application_default_credentials.json"\n"""
-        )
-        sdk.chmod(0o755)
-        self.env["PATH"] = str(self.root) + ":" + self.env["PATH"]
+        configure_google_fixture(self.root, self.env)
         launcher = self.voice_python()
         with Terminal(
             [self.binary, "--python", str(launcher), "--pipeline", "streaming"],
@@ -104,6 +98,9 @@ class DashboardJourney(TerminalJourney):
             self.assertEqual(data["tts_provider"], "elevenlabs")
             self.assertFalse(data["key_configured"])
             self.assertFalse(data["google_configured"])
+            self.assertEqual(
+                json.loads(request("/api/google/projects")[1]), {"projects": []}
+            )
             self.assertFalse(data["groq_key_configured"])
             self.assertFalse(data["exa_key_configured"])
             self.assertFalse(data["openrouter_key_configured"])
@@ -360,38 +357,7 @@ class DashboardJourney(TerminalJourney):
                     == "applied"
                 ),
             )
-            self.assertEqual(request("/api/google/install", {})[0], 400)
-            status, raw = request("/api/google/install", {"consent": "yes"})
-            self.assertEqual(status, 200, raw)
-            self.assertEqual(json.loads(raw)["status"], "ready")
-            self.assertEqual(
-                json.loads(request("/api/google/install")[1])["status"], "ready"
-            )
-            self.assertFalse((self.root / ".runtime/google-cloud-cli").exists())
-            first = json.loads(request("/api/google/start", {})[1])
-            self.assertEqual(
-                request("/api/google/cancel", {"flow": first["flow"]})[0], 200
-            )
-            stale = request(
-                "/api/google/finish", {"flow": first["flow"], "code": "demo-code"}
-            )
-            self.assertEqual(json.loads(stale[1])["error"], "google_expired")
-            second = json.loads(request("/api/google/start", {})[1])
-            self.assertEqual(
-                request(
-                    "/api/google/finish", {"flow": second["flow"], "code": "demo-code"}
-                )[0],
-                200,
-            )
-            self.assertTrue(
-                json.loads(request("/api/settings")[1])["google_configured"]
-            )
-            self.assertTrue(
-                (
-                    self.root
-                    / "data/dashboard/google/application_default_credentials.json"
-                ).is_file()
-            )
+            check_google_connection(self, self.root, request)
             (self.root / "fail-next-start").touch()
             self.assertEqual(request("/api/settings", {"units": "imperial"})[0], 200)
             term.until(

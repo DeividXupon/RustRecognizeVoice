@@ -5,7 +5,6 @@ import queue
 import re
 import secrets
 import subprocess
-import sys
 import tempfile
 import threading
 from pathlib import Path
@@ -63,21 +62,14 @@ class GoogleLogin:
         if os.environ.get("GOOGLE_APPLICATION_CREDENTIALS"):
             raise InputError("locked")
         self.close()
-        executable = self.sdk.lookup()
-        if executable is None:
+        invocation = self.sdk.invocation()
+        if invocation is None:
             raise InputError(
                 "google_install_required"
                 if platform_archive()
                 else "google_unavailable"
             )
-        command = [executable]
-        python = {}
-        if executable == str(self.sdk.executable):
-            if self.sdk.entry_point is not None:
-                # Invoke the bundled interpreter directly so the login owns the child process.
-                command.extend(["-E", "-S", str(self.sdk.entry_point)])
-            else:
-                python["CLOUDSDK_PYTHON"] = sys.executable
+        command, python = invocation
         self.temp = tempfile.TemporaryDirectory()
         try:
             process = subprocess.Popen(

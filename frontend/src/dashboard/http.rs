@@ -112,6 +112,7 @@ fn handle(
         (&Method::Post, "/api/google/cancel") => "cancel",
         (&Method::Post, "/api/google/start") => "start",
         (&Method::Post, "/api/google/install") => "google_install",
+        (&Method::Get, "/api/google/projects") => "google_projects",
         (&Method::Get, "/api/google/install") => "google_install_status",
         (&Method::Post, "/api/google/finish") => "finish",
         (&Method::Get, asset) => {
@@ -226,7 +227,9 @@ fn handle(
     })()
     .unwrap_or_else(|_| json!({"error":"storage_unavailable"}));
     let status = match response.get("error").and_then(Value::as_str) {
-        Some("storage_unavailable" | "model_catalog_unavailable") => 503,
+        Some(
+            "storage_unavailable" | "model_catalog_unavailable" | "google_projects_unavailable",
+        ) => 503,
         Some("turn_not_found") => 404,
         Some(_) => 400,
         None => 200,

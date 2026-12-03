@@ -4,6 +4,7 @@ import hashlib
 import os
 import platform
 import shutil
+import sys
 import tarfile
 import tempfile
 import threading
@@ -117,6 +118,18 @@ class GoogleSdk:
     def lookup(self) -> str | None:
         """Prefer a preinstalled CLI, then the launcher from a completed download."""
         return shutil.which("gcloud") or self._managed_launcher(self.directory)
+
+    def invocation(self) -> tuple[list[str], dict[str, str]] | None:
+        """Return the CLI command prefix and any interpreter override for this installation."""
+        executable = self.lookup()
+        if executable is None:
+            return None
+        if executable != str(self.executable):
+            return [executable], {}
+        if self.entry_point is not None:
+            # Invoke the bundled interpreter directly so callers own the child process.
+            return [executable, "-E", "-S", str(self.entry_point)], {}
+        return [executable], {"CLOUDSDK_PYTHON": sys.executable}
 
     def _managed_launcher(self, directory: Path) -> str | None:
         """Find the executable and any required script, even in the staging directory."""

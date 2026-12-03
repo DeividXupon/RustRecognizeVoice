@@ -12,6 +12,7 @@ type Installation = { status: 'idle' | 'installing' | 'ready' | 'failed' }
 
 export function GoogleAccount({ settings, reload, t }: SettingsFormProps) {
   const [flow, setFlow] = useState<Consent | null>(null)
+  const [accountRevision, setAccountRevision] = useState(0)
   const [code, setCode] = useState('')
   const [busy, setBusy] = useState<Operation | null>(null)
   const [notice, setNotice] = useState<{ error: boolean; text: string } | null>(null)
@@ -55,6 +56,7 @@ export function GoogleAccount({ settings, reload, t }: SettingsFormProps) {
         await post('google/finish', { flow: flow.flow, code: code.trim() })
         setCode('')
         await reload()
+        setAccountRevision(revision => revision + 1)
         setFlow(null)
         setNotice({ error: false, text: t.submitted })
       }
@@ -169,7 +171,7 @@ export function GoogleAccount({ settings, reload, t }: SettingsFormProps) {
         <h2 id="google-project-title">{t.googleCloudProject}</h2>
       </header>
       <p className="google-intro">{t.googleProjectHint}</p>
-      <SettingsForm area="google" settings={settings} t={t} reload={reload} />
+      <SettingsForm area="google" settings={settings} t={t} reload={reload} googleAccountRevision={accountRevision} />
     </section>
   </div>
 }

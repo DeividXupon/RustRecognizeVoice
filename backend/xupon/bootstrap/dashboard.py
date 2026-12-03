@@ -11,6 +11,7 @@ import httpx
 from xupon.adapters.auth.elevenlabs.credentials import load_api_key, validate_api_key
 from xupon.adapters.auth.google.login import GoogleLogin
 from xupon.adapters.auth.google.paths import credentials_configured
+from xupon.adapters.auth.google.projects import projects
 from xupon.adapters.intent_routing._chat_completions.catalog import valid_id
 from xupon.adapters.intent_routing.groq import catalog as groq_catalog
 from xupon.adapters.intent_routing.openrouter import catalog as openrouter_catalog
@@ -32,7 +33,11 @@ from xupon.storage.configuration import audit
 from xupon.storage.database import Database, activate
 from xupon.storage.migration import initialize
 from xupon.storage.piper_settings import PIPER_VOICES
-from xupon.storage.provider_details import ProviderDetails, record_failure
+from xupon.storage.provider_details import (
+    ProviderDetails,
+    ProviderFailure,
+    record_failure,
+)
 from xupon.storage.telemetry import insert_log
 
 
@@ -76,6 +81,16 @@ def model_catalog(filters: dict[str, str]) -> dict[str, object]:
         raise InputError("model_catalog_unavailable") from None
 
 
+def google_failure(
+    database: Database, code: str, operation: str, error: Exception
+) -> None:
+    """Keep sanitized Google CLI failure details in local Activity."""
+    details: ProviderDetails = {"operation": operation}
+    record_failure(details, error)
+    with database.transaction() as conn:
+        insert_log(conn, None, None, "dashboard", "error", code, json.dumps(details))
+
+
 def dispatch(
     database: Database, login: GoogleLogin, route: str, body: dict[str, object]
 ) -> dict[str, object]:
@@ -95,22 +110,21 @@ def dispatch(
         return {"revision": save(body, validate_api_key)}
     if route == "start":
         return dict(login.start())
+    if route == "google_projects":
+        try:
+            return {"projects": projects(login.sdk)}
+        except (OSError, ProviderFailure) as error:
+            google_failure(
+                database, "google_projects_unavailable", "google_projects_list", error
+            )
+            raise InputError("google_projects_unavailable") from None
     if route == "google_install":
 
         def install_failed(error: Exception) -> None:
-            """Keep the upstream response in local Activity and return a stable browser error."""
-            details: ProviderDetails = {"operation": "google_cloud_cli_download"}
-            record_failure(details, error)
-            with database.transaction() as conn:
-                insert_log(
-                    conn,
-                    None,
-                    None,
-                    "dashboard",
-                    "error",
-                    "google_install_failed",
-                    json.dumps(details),
-                )
+            """Keep the upstream response in Activity and return a stable browser error."""
+            google_failure(
+                database, "google_install_failed", "google_cloud_cli_download", error
+            )
 
         return {"status": login.sdk.start(body.get("consent"), install_failed)}
     if route == "google_install_status":
