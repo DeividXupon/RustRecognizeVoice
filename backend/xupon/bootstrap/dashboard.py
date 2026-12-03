@@ -21,7 +21,12 @@ from xupon.adapters.llm.openai import catalog as openai_catalog
 from xupon.adapters.tts.piper.server import configured_model as piper_model
 from xupon.features.calendar.events import CalendarError
 from xupon.features.dashboard import personalities
-from xupon.features.dashboard.activity import activity, overview, turn_details
+from xupon.features.dashboard.activity import (
+    activity,
+    overview,
+    turn_details,
+    turn_request_payload,
+)
 from xupon.features.dashboard.household import agenda, conversation, people, sessions
 from xupon.features.dashboard.settings import InputError, save, settings
 from xupon.storage.configuration import audit
@@ -112,6 +117,11 @@ def dispatch(
         if not isinstance(ident, str):
             raise InputError("invalid_filter")
         return turn_details(database, unquote(ident)) or {"error": "turn_not_found"}
+    if route == "request_payload":
+        event_id = body.get("event_id")
+        if type(event_id) is not int:
+            raise InputError("invalid_filter")
+        return turn_request_payload(database, query(body).get("turn_id", ""), event_id)
     raise InputError("invalid_settings")
 
 

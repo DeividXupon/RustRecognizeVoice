@@ -131,7 +131,8 @@ export default function TurnFlow({ steps, data, t }: { steps: FlowStep[]; data: 
         </div>}
       </div>
       {showIntent ? <IntentFlow steps={routing} start={data.request?.started_at ?? data.turn.started_at}
-        elapsedLabel={data.request ? t.flowRequestElapsed : t.flowElapsed} t={t} /> : <>
+        elapsedLabel={data.request ? t.flowRequestElapsed : t.flowElapsed}
+        turnId={data.turn.id} localPayloads={data.request_payloads_local === true} t={t} /> : <>
         <div className="turn-flow-canvas" id={id} ref={canvas} onKeyDownCapture={selectWithKeyboard} />
         <label className="flow-stage-picker">
           {t.providerOperation}

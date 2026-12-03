@@ -1,26 +1,8 @@
-import type { ReactNode } from 'react'
 import { ChevronDown } from 'lucide-react'
 import { label, timestamp, type Labels, type Provider } from './api'
+import { JsonPreview } from './json-preview'
 import { Status, TimeValue } from './observe'
 import { Card, CardContent, CardHeader, CardTitle } from './ui/card'
-
-const jsonTokens = /("(?:[^"\\]|\\.)*")(:)?|(-?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?)|true|false|null/g
-
-/** Color tokens in pretty-printed JSON while preserving its copyable text. */
-function highlightJson(source: string): ReactNode[] {
-  const parts: ReactNode[] = []
-  let end = 0
-  for (const match of source.matchAll(jsonTokens)) {
-    const [token, quoted, colon, number] = match
-    const kind = colon ? 'key' : quoted ? 'string' : number ? 'number' : 'literal'
-    const value = quoted ?? token
-    parts.push(source.slice(end, match.index))
-    parts.push(<span key={match.index} className={'json-' + kind}>{value}</span>)
-    end = match.index + value.length
-  }
-  parts.push(source.slice(end))
-  return parts
-}
 
 export function ProviderCalls({ calls, t, zone }: { calls: Provider[]; t: Labels; zone?: string }) {
   return (
@@ -98,9 +80,7 @@ function ProviderCallDetails({ call, t, zone }: { call: Provider; t: Labels; zon
       ) : call.outcome === 'error' && !localError && <p className="provider-no-detail">{t.providerNoResponse}</p>}
       <div className="provider-json">
         <h3>{jsonTitle}</h3>
-        <pre tabIndex={0} aria-label={jsonTitle}>
-          <code>{typeof json === 'string' ? json : highlightJson(JSON.stringify(json, null, 2) ?? '')}</code>
-        </pre>
+        <JsonPreview value={json} label={jsonTitle} plainText />
       </div>
     </div>
   )

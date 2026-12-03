@@ -81,7 +81,13 @@ fn reply(request: Request, status: u16, kind: &str, data: Vec<u8>) {
 }
 
 /// Route only declared local operations and compiled assets.
-fn handle(mut request: Request, feed: &Feed, admin: &Mutex<Option<Admin>>, args: &Args) {
+fn handle(
+    mut request: Request,
+    feed: &Feed,
+    admin: &Mutex<Option<Admin>>,
+    args: &Args,
+    local_peer: bool,
+) {
     let (path, query) = request.url().split_once('?').unwrap_or((request.url(), ""));
     let path = path.to_owned();
     let query = query.to_owned();
@@ -101,6 +107,7 @@ fn handle(mut request: Request, feed: &Feed, admin: &Mutex<Option<Admin>>, args:
         (&Method::Get, "/api/agenda") => "agenda",
         (&Method::Get, "/api/people") => "people",
         (&Method::Get, asset) if asset.starts_with("/api/turns/") => "turn",
+        (&Method::Get, asset) if asset.starts_with("/api/request-events/") => "request_payload",
         (&Method::Post, "/api/settings") => "save",
         (&Method::Post, "/api/google/cancel") => "cancel",
         (&Method::Post, "/api/google/start") => "start",
@@ -134,6 +141,30 @@ fn handle(mut request: Request, feed: &Feed, admin: &Mutex<Option<Admin>>, args:
     let mut body = json!({ "query": query });
     if route == "turn" {
         body["id"] = json!(path.strip_prefix("/api/turns/").unwrap_or(""));
+    }
+    if route == "request_payload" {
+        if !local_peer {
+            reply(
+                request,
+                403,
+                "application/json",
+                br#"{"error":"denied"}"#.to_vec(),
+            );
+            return;
+        }
+        let id = path
+            .strip_prefix("/api/request-events/")
+            .and_then(|id| id.parse::<i64>().ok());
+        let Some(id) = id else {
+            reply(
+                request,
+                400,
+                "application/json",
+                br#"{"error":"invalid_filter"}"#.to_vec(),
+            );
+            return;
+        };
+        body["event_id"] = json!(id);
     }
     if request.method() == &Method::Post {
         let mut bytes = Vec::new();
@@ -176,7 +207,7 @@ fn handle(mut request: Request, feed: &Feed, admin: &Mutex<Option<Admin>>, args:
             }
         }
     }
-    let response = (|| -> Result<Value> {
+    let mut response = (|| -> Result<Value> {
         let mut slot = admin.lock().unwrap();
         anyhow::ensure!(!feed.closed.load(Ordering::Acquire), "Dashboard is closing");
         if slot.is_none() {
@@ -200,6 +231,9 @@ fn handle(mut request: Request, feed: &Feed, admin: &Mutex<Option<Admin>>, args:
     };
     if status == 200 && response["revision"].is_number() {
         feed.pending.store(true, Ordering::Release);
+    }
+    if status == 200 && route == "turn" {
+        response["request_payloads_local"] = json!(local_peer);
     }
     reply(
         request,
@@ -231,10 +265,13 @@ pub(super) fn serve(feed: Arc<Feed>, args: Args) -> Result<(String, thread::Join
                 continue;
             }
             clients.fetch_add(1, Ordering::AcqRel);
+            let local_peer = req
+                .remote_addr()
+                .is_some_and(|peer| network.is_local_peer(peer.ip()));
             let (feed, admin, clients) = (feed.clone(), admin.clone(), clients.clone());
             let args = args.clone();
             thread::spawn(move || {
-                handle(req, &feed, &admin, &args);
+                handle(req, &feed, &admin, &args, local_peer);
                 clients.fetch_sub(1, Ordering::AcqRel);
             });
         }

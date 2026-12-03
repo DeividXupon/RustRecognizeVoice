@@ -228,6 +228,28 @@
   overflow-wrap: anywhere;
 }
 
+.intent-json-note,
+.intent-json-unavailable,
+.intent-step-json {
+  color: var(--muted-foreground);
+  font-size: .78rem;
+}
+
+.intent-json-note {
+  max-width: 52rem;
+  margin: .75rem auto 0;
+  padding-inline: 1rem;
+}
+
+.intent-step-json > summary {
+  padding-block: .25rem;
+  cursor: pointer;
+  color: var(--foreground);
+  font-weight: 550;
+}
+
+.intent-step-json .json-preview { margin-top: .3rem; }
+
 .flow-evidence {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
