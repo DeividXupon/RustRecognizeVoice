@@ -1,6 +1,5 @@
 """Drive the calendar panel against the packaged worker and a temporary SQLite agenda."""
 
-import sys
 from datetime import datetime, timedelta, timezone
 
 from tests.support.terminal import Terminal
@@ -13,7 +12,8 @@ class CalendarJourney(TerminalJourney):
     """Check the user-visible calendar workflow in the packaged application."""
 
     def test_calendar_navigation(self) -> None:
-        """Given saved events on consecutive dates in a temporary SQLite agenda,
+        """Given a streaming terminal with a synthetic wake detector and saved events
+        on consecutive dates in a temporary SQLite agenda,
         When the user opens the calendar, moves one day forward and returns,
         Then the panel shows the selected day's event and removes the previous day's title.
 
@@ -32,7 +32,7 @@ class CalendarJourney(TerminalJourney):
             [
                 self.binary,
                 "--python",
-                sys.executable,
+                str(self.voice_python()),
                 "--no-transcription",
                 "--pipeline",
                 "streaming",
