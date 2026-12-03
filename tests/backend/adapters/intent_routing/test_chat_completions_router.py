@@ -143,7 +143,6 @@ class ChatCompletionsRouterTests(unittest.IsolatedAsyncioTestCase):
                         "understand_intent",
                         "decide_policy",
                         "evaluate_result",
-                        "evaluate_result",
                     ],
                 )
                 weather.forecast.assert_awaited_once_with(

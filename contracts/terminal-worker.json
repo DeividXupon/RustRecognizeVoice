@@ -8,6 +8,7 @@
     {"command":"adjust_threshold","increase":false},
     {"command":"waiting_chime","id":27,"reason":"hesitation"},
     {"command":"submit_text","text":"Qual a previsão?"},
+    {"command":"new_session"},
     {"command":"calendar_view","request":1,"date":"2026-01-01"},
     {"command":"ntfy_settings","request":2,"action":"view","person_id":""},
     {"command":"stop_speaking"},
@@ -26,6 +27,7 @@
     {"event":"turn_started","id":1,"trigger":"wake"}
   ],
   "diagnostic_events": [
+    {"event":"session_reset","id":3},
     {"event":"notice","id":1,"error":true,"message":"The model hit a shared quota.\nHTTP 429"},
     {"event":"notice","error":false,"message":"Preparing speech recognition"},
     {"event":"error","message":"Set up Windows audio with bash scripts/setup-audio-host.sh"}

@@ -227,6 +227,7 @@ OTHER_COVERAGE = {
     "auth/google": "stt.google",
     "auth/elevenlabs": "stt.elevenlabs",
     "intent_routing/_chat_completions": "tests/backend/adapters/intent_routing/test_chat_completions_router.py",
+    "intent_routing/_structured_outputs": "tests/backend/adapters/intent_routing/test_structured_model.py",
 }
 
 

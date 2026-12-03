@@ -10,6 +10,7 @@ from xupon.conversation.requests.checkpoints import Checkpoints
 from xupon.conversation.requests.contracts import (
     Action,
     JsonObject,
+    PolicyError,
     RequestError,
     object_value,
 )
@@ -54,7 +55,7 @@ def grounded_action(
     quote = str(action.action["source_quote"])
     source = next((line for line in reversed(messages) if quote in line), "")
     if not source or not quote.strip():
-        raise RequestError("Tool proposal does not quote the user")
+        raise PolicyError("Tool proposal does not quote the user")
     if tool == "consultar_web" and (
         web_lookup_denied(source, quote)
         or source != messages[-1]
@@ -70,7 +71,15 @@ def grounded_action(
     if prepared.effect != "read" and not locally_authorized:
         if not action_intended:
             raise RequestError("A state change requires a direct user request")
-        validate_effect(prepared.call, source, quote, resolved, messages[-1])
+        try:
+            validate_effect(prepared.call, source, quote, resolved, messages[-1])
+        except RequestError as error:
+            if len(messages) > 1 and source == messages[-1]:
+                raise PolicyError(
+                    "For a resumed action, quote the exact authorization in the initial request "
+                    "and use the latest message to fill its missing detail"
+                ) from error
+            raise
     scope = effect_scope(source, quote) if prepared.effect != "read" else ""
     return ApprovedAction(prepared, quote, scope)
 
@@ -109,6 +118,36 @@ class ActionRunner:
         self.people.refresh_actor()
         self.people.question = self.people.previous = self.people.settings_person = ""
 
+    async def _record_result(
+        self,
+        selected: ApprovedAction,
+        outcome: ToolOutcome,
+        retry: int | None = None,
+    ) -> ToolOutcome:
+        """Record the tool's result in its current strategy. A skipped dispatch has no retry number."""
+        active(self.lease)
+        request = self.checkpoints.request
+        prepared = selected.tool
+        await self.checkpoints.journal.record(
+            request.request_id,
+            "tool_result",
+            status=request.status,
+            iteration=request.replan_count + 1,
+            tool=prepared.call.name,
+            retry_count=retry,
+            outcome=outcome.status,
+            payload={
+                "tool": prepared.call.name,
+                "effect": prepared.effect,
+                "arguments": prepared.call.arguments,
+                "operation_key": prepared.operation_key,
+                "source_key": selected.source_key,
+                "result": asdict(outcome),
+            },
+        )
+        active(self.lease)
+        return outcome
+
     async def run(
         self, selected: ApprovedAction
     ) -> AsyncGenerator[JsonObject | ToolOutcome, None]:
@@ -137,9 +176,12 @@ class ActionRunner:
                 None,
             )
             if duplicate:
-                yield ToolOutcome(
-                    "failed" if duplicate["status"] == "success" else "uncertain",
-                    error_code="duplicate_effect",
+                yield await self._record_result(
+                    selected,
+                    ToolOutcome(
+                        "failed" if duplicate["status"] == "success" else "uncertain",
+                        error_code="duplicate_effect",
+                    ),
                 )
                 return
             if effect_key in self.local_claims or not await journal.claim(
@@ -150,10 +192,12 @@ class ActionRunner:
                 arguments=call.arguments,
             ):
                 previous = await journal.effect_outcome(request_id, effect_key)
-                active(self.lease)
-                yield ToolOutcome(
-                    "uncertain" if previous != "committed" else "failed",
-                    error_code="duplicate_effect",
+                yield await self._record_result(
+                    selected,
+                    ToolOutcome(
+                        "uncertain" if previous != "committed" else "failed",
+                        error_code="duplicate_effect",
+                    ),
                 )
                 return
             self.local_claims.add(effect_key)
@@ -162,7 +206,9 @@ class ActionRunner:
                 self.local_claims.discard(effect_key)
                 raise asyncio.CancelledError
         elif next(matching_results, None) is not None:
-            yield ToolOutcome("failed", error_code="repeated_strategy")
+            yield await self._record_result(
+                selected, ToolOutcome("failed", error_code="repeated_strategy")
+            )
             return
         self.dispatched += 1
         index = self.dispatched
@@ -197,23 +243,7 @@ class ActionRunner:
                             outcome = item
                         else:
                             yield item
-                active(self.lease)
-                await journal.record(
-                    request_id,
-                    "tool_result",
-                    status=request.status,
-                    iteration=request.replan_count + 1,
-                    tool=call.name,
-                    retry_count=retry,
-                    outcome=outcome.status,
-                    payload={
-                        "arguments": call.arguments,
-                        "operation_key": prepared.operation_key,
-                        "source_key": selected.source_key,
-                        "result": asdict(outcome),
-                    },
-                )
-                active(self.lease)
+                await self._record_result(selected, outcome, retry)
                 if outcome.status != "failed" or not outcome.retryable:
                     break
             if mutating:

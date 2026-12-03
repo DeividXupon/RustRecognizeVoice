@@ -1,6 +1,6 @@
 //! Edit and render the terminal's single-line message draft.
 
-use super::ui::{CYAN, MUTED, PANEL, TEXT, line_at};
+use super::ui::{BACKGROUND, CYAN, MUTED, PANEL, TEXT, line_at};
 use ratatui::{
     Frame,
     crossterm::event::{KeyCode, KeyEvent, KeyModifiers},
@@ -92,27 +92,54 @@ impl Composer {
         self.cursor = 0;
     }
 
-    /// Paint the prompt and keep the insertion point visible in narrow terminals.
-    pub fn draw(&self, frame: &mut Frame, area: Rect, ready: bool) {
+    /// Paint the composer and return the active new-session button's hit area.
+    pub fn draw(&self, frame: &mut Frame, area: Rect, ready: bool) -> Rect {
         if area.height < 2 || area.width < 4 {
-            return;
+            return Rect::ZERO;
         }
         frame.render_widget(Block::new().bg(PANEL), area);
         let area = Rect::new(area.x + 1, area.y, area.width - 2, area.height);
-        let label = if self.focused && ready {
-            crate::tr!(
-                "MESSAGE · Enter send · Esc back",
-                "MENSAGEM · Enter envia · Esc volta"
+        let (label, compact_label) = if self.focused && ready {
+            (
+                crate::tr!(
+                    "MESSAGE · Enter send · Esc back",
+                    "MENSAGEM · Enter envia · Esc volta"
+                ),
+                crate::tr!("Enter send", "Enter envia"),
             )
         } else if self.focused {
-            crate::tr!("MESSAGE · Esc back", "MENSAGEM · Esc volta")
+            (
+                crate::tr!("MESSAGE · Esc back", "MENSAGEM · Esc volta"),
+                crate::tr!("Esc back", "Esc volta"),
+            )
         } else {
-            crate::tr!("MESSAGE · / to type", "MENSAGEM · / para digitar")
+            (
+                crate::tr!("MESSAGE · / to type", "MENSAGEM · / para digitar"),
+                crate::tr!("/ to type", "/ para digitar"),
+            )
+        };
+        let action = Line::from(if area.width >= 64 {
+            crate::tr!(" New session · Ctrl+N ", " Nova sessão · Ctrl+N ")
+        } else {
+            crate::tr!(" New session ", " Nova sessão ")
+        });
+        let (header, button) = if ready && usize::from(area.width) > action.width() {
+            let width = action.width() as u16;
+            let button = Rect::new(area.right() - width, area.y, width, 1);
+            line_at(frame, action.bg(CYAN).fg(BACKGROUND).bold(), button, 0);
+            (Rect::new(area.x, area.y, area.width - width - 1, 1), button)
+        } else {
+            (area, Rect::ZERO)
+        };
+        let label = if Line::from(label).width() > usize::from(header.width) {
+            compact_label
+        } else {
+            label
         };
         line_at(
             frame,
             Line::from(label).fg(if self.focused { CYAN } else { MUTED }),
-            area,
+            header,
             0,
         );
         let input = Rect::new(area.x, area.y + 1, area.width, 1);
@@ -134,5 +161,6 @@ impl Composer {
         if self.focused {
             frame.set_cursor_position((input.x + (cursor as u16 - offset), input.y));
         }
+        button
     }
 }

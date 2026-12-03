@@ -20,6 +20,7 @@ from xupon.bootstrap.legacy_services import (
     prepare_voice,
     publish_identification,
     publish_question,
+    reset_context,
 )
 from xupon.bootstrap.protocol import WorkerCommand, emit, start_input
 from xupon.bootstrap.providers import Providers
@@ -158,10 +159,10 @@ def _listen_legacy(args: WorkerOptions, lifecycle: contextlib.ExitStack) -> None
         else:
             emit(event, **fields)
 
-    def activate_turn(request: int) -> None:
-        """Retire the previous reply and clear its speaker before accepting new input."""
+    def activate_turn(request: int | None) -> None:
+        """Retire the previous reply and bind its replacement when there is new input."""
         speaker_states.clear()
-        if context:
+        if context and request is not None:
             context.activate(request, interrupted=bool(voice and voice.muted))
         if speakers:
             speakers.cancel()
@@ -336,6 +337,10 @@ def _listen_legacy(args: WorkerOptions, lifecycle: contextlib.ExitStack) -> None
                         voice.cancel(notify=True)
                     if command["command"] == "adjust_threshold":
                         detector.adjust(command["increase"])
+                    if command["command"] == "new_session" and context:
+                        activate_turn(None)
+                        reset_context(context, interview, transcriber, turn_id)
+                        interview_next = False
                     if command["command"] == "submit_text":
                         if not answers or not context or interview.step:
                             message = localized("worker.text_unavailable")
@@ -353,6 +358,7 @@ def _listen_legacy(args: WorkerOptions, lifecycle: contextlib.ExitStack) -> None
                             context,
                             answers,
                             emit,
+                            source="text",
                         )
                     if (
                         command["command"] == "waiting_chime"

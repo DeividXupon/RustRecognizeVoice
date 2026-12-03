@@ -61,7 +61,7 @@ for xupon_argument in "$@"; do
     fi
     # Match the explicit audio options in the terminal CLI. Generic overrides keep keyboard mode.
     case "${xupon_argument%%=*}" in
-        --model|--word|--threshold|--confirm-frames|--cooldown-ms|--no-transcription|--no-answer|--no-voice|--list-devices|--eyes|--raw-audio|--denoise|--playback-backend|--pipeline)
+        --audio|--model|--word|--threshold|--confirm-frames|--cooldown-ms|--no-transcription|--no-answer|--no-voice|--list-devices|--eyes|--raw-audio|--denoise|--playback-backend|--pipeline)
             xupon_audio_requested=true ;;
     esac
     if [[ "$xupon_previous" == --pipeline && "$xupon_argument" == legacy ]] ||

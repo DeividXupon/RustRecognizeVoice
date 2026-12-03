@@ -8,7 +8,7 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from xupon.conversation.ports import HistoryItem
+from xupon.conversation.ports import HistoryItem, InputSource
 from xupon.storage.telemetry import record_metrics
 
 
@@ -90,3 +90,4 @@ class Turn:
     local_reply: str = ""
     memory_token: str | None = None
     original_message: str | None = None
+    source: InputSource = "stt"

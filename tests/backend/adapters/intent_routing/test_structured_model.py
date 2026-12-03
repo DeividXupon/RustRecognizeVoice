@@ -8,7 +8,7 @@ from unittest.mock import Mock, patch
 import httpx
 from jsonschema import Draft202012Validator
 
-from tests.support.request_steps import policy
+from tests.support.request_steps import policy, resolved
 from xupon.adapters.intent_routing.claude.router import ClaudeIntentRouter
 from xupon.adapters.intent_routing.gemini.client import VertexClient
 from xupon.adapters.intent_routing.gemini.router import GeminiIntentRouter
@@ -21,6 +21,7 @@ from xupon.conversation.requests.contracts import (
     RequestContext,
     StructuredIntent,
 )
+from xupon.conversation.requests.schemas import policy_schema
 from xupon.conversation.requests.semantics import Semantics
 from xupon.conversation.routing.cascade import RouterCascade
 from xupon.conversation.routing.catalogue import tools_for
@@ -48,6 +49,133 @@ class FixtureAuth:
 
 class StructuredModelTests(unittest.IsolatedAsyncioTestCase):
     """Evaluate transport encoding, local schema enforcement and cancellation."""
+
+    async def test_context_topic_does_not_invalidate_grounded_references(self):
+        """Given a valid rewrite with an optional, bounded conversation topic,
+        When a hosted resolver returns topics of 79, 80 or 81 characters or omits it,
+        Then the rewrite and its reference survive and only eligible short topics are kept.
+
+        Source: docs/engineering/intent-routing.md#follow-a-request
+        """
+        original = "Check the weather there tomorrow."
+        rewrite = "Check the weather in Lisbon tomorrow."
+        subject = "A" * 81
+        samples = iter((subject[:79], subject[:80], subject, None))
+        reference = {
+            "reference": "there",
+            "value": "Lisbon",
+            "source": "conversation_history",
+            "source_id": "fixture",
+        }
+        history = [{"id": "fixture", "question": f"Lisbon {subject}", "answer": ""}]
+
+        def respond(_request):
+            """Return the same grounded rewrite with a different optional topic."""
+            topic = next(samples)
+            result = resolved(rewrite, ids=["fixture"], refs=[reference], topic=topic)
+            if topic is None:
+                del result["relevant_context"]["current_topic"]
+            return httpx.Response(
+                200,
+                json={
+                    "choices": [
+                        {
+                            "finish_reason": "stop",
+                            "message": {"content": json.dumps(result)},
+                        }
+                    ]
+                },
+            )
+
+        self.enterContext(patch.dict("os.environ", OPENAI_API_KEY="fixture"))
+        router = OpenAIIntentRouter("fixture", "en", httpx.MockTransport(respond))
+        self.addAsyncCleanup(router.aclose)
+        for expected in (subject[:79], subject[:80], "", ""):
+            with self.subTest(expected_length=len(expected)):
+                result = await Semantics(router).resolve(
+                    Input(original, original, "text"), history, "", None
+                )
+                self.assertEqual(result.current_topic, expected)
+                self.assertEqual(result.resolved_message, rewrite)
+                self.assertEqual(result.history_ids, ("fixture",))
+                self.assertEqual(
+                    [ref.value for ref in result.resolved_references], ["Lisbon"]
+                )
+
+    async def test_vertex_policy_keeps_calendar_batch_limits_in_local_validation(self):
+        """Given weather and a calendar operation supporting batches of 50 events,
+        When Vertex receives the compact policy response schema,
+        Then a 50-event plan is accepted locally and a 51-event plan is rejected.
+
+        Source: docs/engineering/providers.md#change-the-recognizer-writer-or-router
+        """
+        tools = (*tools_for("tools.calendar"), *tools_for("tools.weather"))
+        schema = policy_schema(tools)
+        sizes = iter((50, 51))
+
+        def respond(request):
+            """Check that tool argument rules stay in the request evidence and local schema."""
+            body = json.loads(request.content)
+            fields = body["generationConfig"]["responseJsonSchema"]["properties"]
+            remaining = fields["remaining_actions"]
+            self.assertEqual(remaining["maxItems"], 15)
+            self.assertEqual(
+                fields["action"], remaining["items"]["properties"]["action"]
+            )
+            (tool,) = [
+                branch["properties"]
+                for branch in fields["action"]["anyOf"]
+                if "tool" in branch["properties"]
+            ]
+            self.assertEqual(tool["tool"]["enum"], ["calendario", "consultar_clima"])
+            self.assertEqual(tool["arguments"]["type"], "string")
+            count = next(sizes)
+            result = policy(
+                "execute_tool",
+                {
+                    "tool": "calendario",
+                    "arguments": json.dumps(
+                        {
+                            "acao": "criar_lote",
+                            "eventos": [
+                                {"data": "2035-01-08", "titulo": f"Fixture {i}"}
+                                for i in range(count)
+                            ],
+                        }
+                    ),
+                    "source_quote": "Schedule these visits.",
+                },
+            )
+            self.assertIn('"maxItems": 50', body["contents"][0]["parts"][0]["text"])
+            return httpx.Response(
+                200,
+                json={
+                    "candidates": [
+                        {
+                            "finishReason": "STOP",
+                            "content": {"parts": [{"text": json.dumps(result)}]},
+                        }
+                    ]
+                },
+            )
+
+        router = GeminiIntentRouter(
+            VertexClient(
+                "fixture", "fixture-model", FixtureAuth(), httpx.MockTransport(respond)
+            ),
+            "en",
+        )
+        self.addAsyncCleanup(router.aclose)
+        evidence = {"tools": [tool.as_mcp() for tool in tools]}
+        valid = await router.complete_structured(
+            "decide_policy", INSTRUCTION, evidence, schema
+        )
+        self.assertEqual(valid["decision"], "execute_tool")
+        self.assertEqual(len(valid["action"]["arguments"]["eventos"]), 50)
+        with self.assertRaises(RoutingError):
+            await router.complete_structured(
+                "decide_policy", INSTRUCTION, evidence, schema
+            )
 
     async def test_policy_schema_requires_action_fields_on_the_wire(self):
         """Given a forecast tool and a policy with a direct reply after the lookup,

@@ -130,7 +130,8 @@ class Writer:
     ) -> AsyncGenerator[str | dict[str, object], None]:
         """Emit the final phrase only after the test releases this turn."""
         if question != QUESTION:
-            raise ValueError("Unexpected fixture transcript")
+            yield f"Fixture typed reply ({len(history)} prior messages): {question}"
+            return
         if Path("fixture-search").is_file():
             sources = DirectResearch([FailedSearch(), EvidenceSearch()])
             async for event in execute_call(

@@ -11,6 +11,7 @@
   "request.confirm": "Você confirma que devo executar {tool} com estes detalhes, {arguments}?",
   "request.identity": "Preciso verificar a identidade.",
   "request.cancelled": "Cancelei a solicitação.",
+  "request.no_pending": "Não há uma solicitação pendente nesta conversa.",
   "request.failed": "Não consegui concluir a solicitação.",
   "request.failure_type": "A solicitação foi interrompida com o erro {code}.",
   "request.partial": "Só consegui concluir parte da solicitação.",

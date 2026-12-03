@@ -5,7 +5,12 @@ from contextlib import aclosing
 from typing import Protocol
 
 from xupon.bootstrap.regional import message
-from xupon.conversation.ports import AnswerError, HistoryItem, StructuredReply
+from xupon.conversation.ports import (
+    AnswerError,
+    HistoryItem,
+    InputSource,
+    StructuredReply,
+)
 from xupon.conversation.requests.orchestrator import RequestOrchestrator
 from xupon.conversation.routing.coordinator import RouteCoordinator
 from xupon.conversation.tools import ToolServices
@@ -68,6 +73,7 @@ class RoutedAnswers:
         clarify: bool = False,
         on_intent: Callable[[str], None] | None = None,
         original_message: str | None = None,
+        source: InputSource = "stt",
     ) -> AsyncGenerator[str | dict[str, object], None]:
         """Resolve the current speaker and stream the coordinator's text and feature progress."""
         if not text.strip():
@@ -95,6 +101,8 @@ class RoutedAnswers:
 
         person: PeopleTurn | None = None
         try:
+            if source == "text":
+                speaker = None
             if self.people is not None and not clarify:
                 person = await self.people.turn(conversation_id, speaker, text, history)
             if isinstance(self.coordinator, RequestOrchestrator):
@@ -111,6 +119,7 @@ class RoutedAnswers:
                     original_message=original_message,
                     history=history,
                     on_writer_history=replace_writer_history,
+                    source=source,
                 )
             else:
                 stream = self.coordinator.stream(

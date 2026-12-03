@@ -85,7 +85,7 @@ class RequestFlowTests(unittest.IsolatedAsyncioTestCase):
     ):
         """Given a grounded pronoun and an empty search,
         When another viable search returns a score,
-        Then policy replans once before an evaluated answer and SQLite retains the original STT.
+        Then the journal retains each stage output and attributes both strategies to one request.
 
         Source: docs/engineering/intent-routing.md#web-search-queries
         """
@@ -128,7 +128,6 @@ class RequestFlowTests(unittest.IsolatedAsyncioTestCase):
             ("evaluate_result", assessment(False, replan=True)),
             ("decide_policy", lookup("Minecraft avaliação crítica", question)),
             ("evaluate_result", assessment(True)),
-            ("evaluate_result", assessment(True)),
         )
         self.search.side_effect = [{}, self.search.return_value]
         app = RequestOrchestrator(model, max_replans=1, journal=self.journal)
@@ -147,7 +146,47 @@ class RequestFlowTests(unittest.IsolatedAsyncioTestCase):
             self.events("resolved_context")[0][1]["resolved_message"],
             "Qual a nota do Minecraft?",
         )
-        self.assertEqual(len(self.events("policy")), 2)
+        request_id = self.events("input")[-1][0]
+        self.assertEqual(
+            self.events("replanning"),
+            [(request_id, {"replan_count": 1, "max_replans": 1})],
+        )
+        self.assertEqual(
+            self.events("executing"),
+            [
+                (request_id, {"replan_count": count, "max_replans": 1})
+                for count in (0, 1)
+            ],
+        )
+        with self.database.connect(readonly=True) as connection:
+            self.assertEqual(
+                [
+                    tuple(row)
+                    for row in connection.execute(
+                        """SELECT stage,iteration FROM request_events WHERE request_id=?
+                    AND stage IN ('structured_intent','policy','tool_result','evaluation','candidate','result') ORDER BY id""",
+                        (request_id,),
+                    )
+                ],
+                [
+                    ("structured_intent", 1),
+                    ("policy", 1),
+                    ("tool_result", 1),
+                    ("evaluation", 1),
+                    ("policy", 2),
+                    ("tool_result", 2),
+                    ("candidate", 2),
+                    ("evaluation", 2),
+                    ("result", 2),
+                ],
+            )
+        self.assertEqual(
+            self.events("candidate"), [(request_id, {"message": reply[-1]})]
+        )
+        self.assertEqual(
+            self.events("result"),
+            [(request_id, {"type": "response", "message": reply[-1]})],
+        )
         self.assertFalse(model.responses)
 
     async def test_waiting_request_resumes_under_same_id_after_restart(self):
@@ -177,7 +216,6 @@ class RequestFlowTests(unittest.IsolatedAsyncioTestCase):
             ),
             ("understand_intent", intent("Consultar o horário do Museu do Café")),
             ("decide_policy", lookup("horário Museu do Café", "Museu do Café")),
-            ("evaluate_result", assessment(True)),
             ("evaluate_result", assessment(True)),
         )
         second = RequestOrchestrator(model, max_replans=3, journal=self.journal)
@@ -254,7 +292,6 @@ class RequestFlowTests(unittest.IsolatedAsyncioTestCase):
                 ),
             ),
             ("evaluate_result", assessment(True)),
-            ("evaluate_result", assessment(True)),
         )
         app = RequestOrchestrator(model, max_replans=0, journal=self.journal)
         await self.collect(app, f"{first} and {second}.")
@@ -280,7 +317,6 @@ class RequestFlowTests(unittest.IsolatedAsyncioTestCase):
         model = ScriptedModel(
             ("understand_intent", intent("Check hours")),
             ("decide_policy", lookup("opening hours", query)),
-            ("evaluate_result", assessment(True)),
             ("evaluate_result", assessment(True)),
         )
         app = RequestOrchestrator(model, max_replans=0, journal=self.journal)
@@ -317,7 +353,6 @@ class RequestFlowTests(unittest.IsolatedAsyncioTestCase):
         model = ScriptedModel(
             ("understand_intent", intent("Check museum hours")),
             ("decide_policy", lookup("museum hours", suffix)),
-            ("evaluate_result", assessment(True)),
             ("evaluate_result", assessment(True)),
         )
         app = RequestOrchestrator(model, max_replans=0, journal=self.journal)
@@ -359,6 +394,7 @@ class RequestFlowTests(unittest.IsolatedAsyncioTestCase):
             SlowModel(
                 ("understand_intent", intent("Explain the topic", "explanation")),
                 ("decide_policy", policy("respond", {"focus": ""})),
+                ("evaluate_result", assessment(False)),
                 ("evaluate_result", assessment(False)),
             ),
             max_replans=0,

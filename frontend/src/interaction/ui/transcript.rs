@@ -1,6 +1,8 @@
-//! Render the current utterance, answer and tool progress in the transcript area.
+//! Render the live interaction alongside the terminal session history.
 
 use super::*;
+use crate::interaction::history::{push_sources, scroll_rows};
+use ratatui::widgets::{Scrollbar, ScrollbarOrientation, ScrollbarState};
 
 /// Lay out the visible conversation and progress lines within the transcript viewport.
 pub(super) fn draw_transcript(frame: &mut Frame, app: &mut App, area: Rect) {
@@ -100,7 +102,12 @@ pub(super) fn draw_transcript(frame: &mut Frame, app: &mut App, area: Rect) {
         }
     };
     let area = surface(frame, area, TRANSCRIPT_BACKGROUND);
-    let mut inner = section(frame, area, &title, accent);
+    let title = if app.reviewing_transcript {
+        crate::tr!("CONVERSATION · ↑↓ scroll", "CONVERSA · ↑↓ rolar")
+    } else {
+        &title
+    };
+    let mut inner = section(frame, area, title, accent);
     if let Some(line) = research_line(app, inner.width) {
         line_at(frame, line, inner, 0);
         inner.y = inner.y.saturating_add(u16::from(inner.height > 0));
@@ -206,30 +213,45 @@ pub(super) fn draw_transcript(frame: &mut Frame, app: &mut App, area: Rect) {
                 };
                 lines.push(Line::from(app.research_message.as_str()).fg(tint));
             }
-            if !app.research_sources.is_empty() {
-                lines.push(Line::from(""));
-                lines.push(Line::from(crate::tr!("SOURCES", "FONTES")).fg(MUTED).bold());
-                for source in &app.research_sources {
-                    if !source.title.is_empty() {
-                        lines.push(Line::from(source.title.as_str()).fg(MUTED));
-                    }
-                    lines.push(Line::from(source.url.as_str()).fg(CYAN));
-                }
-            }
+            push_sources(&mut lines, &app.research_sources);
         }
     }
-    let paragraph = Paragraph::new(lines).wrap(Wrap { trim: true });
-    let max_scroll = paragraph
-        .line_count(inner.width)
-        .saturating_sub(usize::from(inner.height));
-    if app.answer_scroll_pending {
-        app.transcript_scroll = answer_line.min(usize::from(u16::MAX)) as u16;
-        app.answer_scroll_pending = false;
+    app.transcript_area = inner;
+    if inner.is_empty() {
+        return;
     }
-    app.transcript_scroll = app
-        .transcript_scroll
-        .min(max_scroll.min(usize::from(u16::MAX)) as u16);
-    frame.render_widget(paragraph.scroll((app.transcript_scroll, 0)), inner);
+    let paragraph = Paragraph::new(lines).wrap(Wrap { trim: true });
+    let archived_rows = app.history.rows(inner.width);
+    let viewport_rows = usize::from(inner.height);
+    let rows = archived_rows + paragraph.line_count(inner.width);
+    let max_scroll = rows.saturating_sub(viewport_rows);
+    app.transcript_scroll_limit = max_scroll;
+    if !app.reviewing_transcript
+        && (app.answer_scroll_pending || app.transcript_scroll < archived_rows)
+    {
+        app.transcript_scroll = archived_rows + answer_line;
+    }
+    app.answer_scroll_pending = false;
+    app.transcript_scroll = app.transcript_scroll.min(max_scroll);
+    let live = app.history.draw(frame, inner, app.transcript_scroll);
+    if !live.is_empty() {
+        let offset = app.transcript_scroll.saturating_sub(archived_rows);
+        frame.render_widget(paragraph.scroll((scroll_rows(offset), 0)), live);
+    }
+    if max_scroll > 0 {
+        let scrollbar = Scrollbar::new(ScrollbarOrientation::VerticalRight)
+            .begin_symbol(None)
+            .end_symbol(None)
+            .thumb_style(MUTED);
+        let mut state = ScrollbarState::new(max_scroll + 1)
+            .position(app.transcript_scroll)
+            .viewport_content_length(viewport_rows);
+        frame.render_stateful_widget(
+            scrollbar,
+            Rect::new(inner.right(), inner.y, 1, inner.height),
+            &mut state,
+        );
+    }
 }
 
 /// Format the current research phase and any available source summary.

@@ -4,6 +4,9 @@ from collections.abc import AsyncGenerator, Callable, Mapping, Sequence
 from threading import Event
 from typing import Literal, NotRequired, Protocol, TypeAlias, TypedDict
 
+InputSource: TypeAlias = Literal["stt", "text"]
+KEYBOARD_SCOPE = "terminal:text"
+
 
 class AnswerError(Exception):
     """A model failure safe for presentation."""
@@ -33,6 +36,7 @@ class BatchContext(ReplyContext, total=False):
 
     turn_id: str
     original_message: str
+    source: InputSource
 
 
 class StreamContext(ReplyContext, total=False):
@@ -42,6 +46,7 @@ class StreamContext(ReplyContext, total=False):
     clarify: bool
     on_intent: Callable[[str], None]
     original_message: str
+    source: InputSource
 
 
 class ReplyGenerator(Protocol):
@@ -58,6 +63,7 @@ class ReplyGenerator(Protocol):
         speaker: dict[str, object] | None = None,
         turn_id: str | None = None,
         original_message: str | None = None,
+        source: InputSource = "stt",
     ) -> AsyncGenerator[str | dict[str, object], None]:
         """Yield text or progress events until completion. Closing the generator cancels outstanding work."""
         ...
@@ -80,6 +86,7 @@ class BatchReplyGenerator(Protocol):
         speaker: dict[str, object] | None = None,
         turn_id: str | None = None,
         original_message: str | None = None,
+        source: InputSource = "stt",
     ) -> tuple[str, str]:
         """Return completed answer text and any completion notice, forwarding optional progress callbacks."""
         ...

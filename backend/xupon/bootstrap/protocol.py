@@ -13,7 +13,7 @@ from xupon.storage.activity import observe
 class Control(TypedDict):
     """Terminal commands that carry only a control name."""
 
-    command: Literal["shutdown", "stop_speaking"]
+    command: Literal["shutdown", "stop_speaking", "new_session"]
 
 
 class AdjustThreshold(TypedDict):
@@ -63,6 +63,7 @@ _EMIT_LOCK = threading.Lock()
 _FIELDS: dict[str, dict[str, type]] = {
     "shutdown": {},
     "stop_speaking": {},
+    "new_session": {},
     "adjust_threshold": {"increase": bool},
     "waiting_chime": {"id": int, "reason": str},
     "ntfy_settings": {"request": int, "action": str, "person_id": str},

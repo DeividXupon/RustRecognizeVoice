@@ -6,7 +6,7 @@ from typing import TYPE_CHECKING
 
 from xupon.bootstrap.regional import message as localized
 from xupon.conversation.memory import ConversationMemory
-from xupon.conversation.ports import HistoryItem
+from xupon.conversation.ports import HistoryItem, InputSource
 from xupon.voice_interaction.events import EventPublisher, TurnFields
 
 if TYPE_CHECKING:
@@ -75,6 +75,8 @@ class LegacyConversationMemory:
         original: str,
         answers: AnswerWorker | None,
         speaker: dict[str, object],
+        *,
+        source: InputSource = "stt",
     ) -> None:
         """Record the final recognition and start the answer using its original STT text."""
         text = fields.get("text", "")
@@ -92,6 +94,7 @@ class LegacyConversationMemory:
                 speaker=speaker,
                 turn_id=self.token,
                 original_message=original,
+                source=source,
             )
 
     def apply_control(
@@ -177,6 +180,15 @@ class LegacyConversationMemory:
                 active=remaining > 0,
                 message=issue,
             )
+
+    def reset_context(self, request_id: int) -> None:
+        """Retire batch turn tokens before confirming the terminal session reset."""
+        self.request_id = self.token = None
+        self.answer = ""
+        self.generating = self.interrupted = False
+        self.memory.reset()
+        self.poll()
+        self.publish("session_reset", id=request_id)
 
     def close(self) -> None:
         """Flush the last answer and release the background memory writer."""

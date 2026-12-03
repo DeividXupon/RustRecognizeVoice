@@ -125,6 +125,13 @@ def clarification_spec(tool: ToolSpec) -> ToolSpec:
     partial = {
         key: value for key, value in tool.input_schema.items() if key != "required"
     }
+    if isinstance(alternatives := partial.get("anyOf"), list):
+        partial["anyOf"] = [
+            {key: value for key, value in branch.items() if key != "required"}
+            if isinstance(branch, dict) and branch.get("type") == "object"
+            else branch
+            for branch in alternatives
+        ]
     properties = {
         "question": {"type": "string", "minLength": 1},
         "known_arguments": partial,

@@ -53,6 +53,4 @@ With the Xupon classifier in place, run `make dev ARGS=--no-transcription` and s
 
 ## Have a conversation
 
-Configure the intent and reply providers, then run `make dev` to chat by keyboard. Type your message and press **Enter** to send it. Use **Ctrl+C** to exit.
-
-For voice, configure transcription and synthesis. Run `make run` to start in the eyes view with automatic audio. Say the wake word, wait for the listening indicator, then ask a question. Press **Q** to exit. Use `make dev ARGS=--help` to list launch options. [Provider setup](providers.md) · [What to ask Xupon](features.md) · [Modes and keyboard controls](../reference/controls.md)
+Configure transcription, intent, replies and synthesis. Run `make dev` to start in the voice dashboard or `make run` to start in the eyes view. Say the wake word, wait for the listening indicator, then ask a question. From the dashboard, press **/** to type a message and **Enter** to send. Use the wheel over the transcript or **Page Up/Page Down** to review earlier turns. Press **Ctrl+C** to exit. For keyboard-only chat with the intent and reply providers, run `bash scripts/run.sh`. Use `make dev ARGS=--help` to list launch options. [Provider setup](providers.md) · [What to ask Xupon](features.md) · [Modes and keyboard controls](../reference/controls.md)

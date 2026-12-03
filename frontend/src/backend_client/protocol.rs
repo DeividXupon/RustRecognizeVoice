@@ -19,6 +19,7 @@ pub enum WorkerCommand {
     SubmitText {
         text: String,
     },
+    NewSession,
     Shutdown,
     AdjustThreshold {
         increase: bool,
@@ -163,6 +164,9 @@ pub enum WorkerEvent {
     },
     ContextReset {
         session_id: String,
+    },
+    SessionReset {
+        id: u64,
     },
     Notice {
         id: Option<u64>,

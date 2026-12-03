@@ -13,7 +13,7 @@ help:
 		'make docker-attach                 Open the running Xupon demo in the terminal' \
 		'make docker-down                   Stop and remove the Xupon container' \
 		'make docker-shell                  Open a shell in the running Xupon container' \
-		'make dev                           Chat by keyboard without audio devices' \
+		'make dev                           Start the voice dashboard with keyboard chat' \
 		'make dev ARGS="--demo"             Preview the dashboard without audio devices' \
 		'make run                           Start voice conversation in the eyes view' \
 		'make test-list MODULE=routing        List behavior, owner, test and reproduction command' \
@@ -61,7 +61,7 @@ docker-shell:
 	docker compose exec xupon bash
 
 dev:
-	@bash scripts/run.sh $(value ARGS)
+	@bash scripts/run.sh --audio $(value ARGS)
 
 run:
 	@bash scripts/run.sh --eyes $(value ARGS)

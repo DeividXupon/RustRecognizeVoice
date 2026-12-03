@@ -3,6 +3,7 @@
 import json
 import re
 from collections.abc import Awaitable, Callable, Mapping, Sequence
+from dataclasses import replace
 from typing import cast
 
 from xupon.bootstrap.regional import regional
@@ -22,8 +23,10 @@ from xupon.conversation.requests.contracts import (
     object_value,
     strings,
 )
+from xupon.conversation.requests.effect_grounding import calendar_date_answer
 from xupon.conversation.requests.schemas import (
     CONTEXT_SCHEMA,
+    CONTEXT_TOPIC_CHARACTERS,
     EVALUATION_SCHEMA,
     INTENT_SCHEMA,
     checked,
@@ -47,6 +50,17 @@ _PROTECTED = re.compile(
 )
 _UNBOUND_REFERENCE = re.compile(
     r"\b(?:dele|dela|disso|daquele|daquela|him|hers|theirs|its)\b", re.IGNORECASE
+)
+_KEYBOARD_FOLLOW_UP = re.compile(
+    r"^\s*(?:e|and|corrija|retifique|atualize|correct|update)\b|"
+    r"\b(?:lá|ali|anterior|últim[oa]|ultim[oa]|mesm[oa]s?|"
+    r"same|previous|last|there)\b",
+    re.IGNORECASE,
+)
+_ASKS_DATE = re.compile(
+    r"\b(?:qual (?:é a |a )?data|que data|qual dia|que dia|informe a data|"
+    r"which date|what date|which day|what day)\b",
+    re.IGNORECASE,
 )
 _CONNECTORS = frozenset(
     "a o ao aos as os algum alguma um uma de do da dos das em no na nos nas "
@@ -195,7 +209,8 @@ def parse_context(
         and corrected.casefold() != resolved.casefold()
     ):
         raise RequestError("Reformulation goes beyond its checked transcript edits")
-    topic = cast(str, context["current_topic"])
+    label = cast(str, context.get("current_topic", ""))
+    topic = label if len(label) <= CONTEXT_TOPIC_CHARACTERS else ""
     if topic and not any(
         topic.casefold() in text.casefold()
         for text in (
@@ -205,7 +220,7 @@ def parse_context(
             str(pending or ""),
         )
     ):
-        raise RequestError("Resolver topic has no eligible evidence")
+        topic = ""
     return ContextResolution(
         item.message,
         resolved,
@@ -266,27 +281,74 @@ class Semantics:
                     dict.fromkeys(_UNBOUND_REFERENCE.findall(item.normalized))
                 ),
             )
+        payload: JsonObject = {
+            "original_message": item.message,
+            "normalized_message": item.normalized,
+            "history": list(history),
+            "session_summary": summary,
+            "pending_request": pending,
+            "recognition_uncertain": uncertain,
+        }
         data = await self._ask(
-            "context_resolver",
-            prompts.RESOLVE,
-            {
-                "original_message": item.message,
-                "normalized_message": item.normalized,
-                "history": list(history),
-                "session_summary": summary,
-                "pending_request": pending,
-                "recognition_uncertain": uncertain,
-            },
-            CONTEXT_SCHEMA,
+            "context_resolver", prompts.RESOLVE, payload, CONTEXT_SCHEMA
         )
         try:
-            return parse_context(
+            resolution = parse_context(
                 data, item, history, summary, pending, uncertain=uncertain
             )
         except RequestError as error:
-            return ContextResolution(
-                item.message, item.normalized, validation_error=str(error)
+            context = data.get("relevant_context")
+            claimed = context.get("history_ids") if isinstance(context, dict) else None
+            resolution = ContextResolution(
+                item.message,
+                item.normalized,
+                history_ids=tuple(
+                    str(row["id"])
+                    for row in history
+                    if isinstance(claimed, list) and row["id"] in claimed
+                ),
+                validation_error=str(error),
             )
+            if pending and data.get("resumes_pending") is True:
+                repaired = await self._ask(
+                    "context_resolver",
+                    prompts.RESOLVE
+                    + "\nThe proposed reference was rejected. Return normalized_message verbatim, "
+                    "without resolved_references or transcript_edits. Decide resumes_pending again.",
+                    payload,
+                    CONTEXT_SCHEMA,
+                )
+                try:
+                    resolution = parse_context(
+                        repaired, item, history, summary, pending
+                    )
+                except RequestError:
+                    pass
+        if (
+            item.source == "text"
+            and not resolution.resumes_pending
+            and pending
+            and pending.get("kind") == "clarify"
+            and _ASKS_DATE.search(str(pending.get("question", "")))
+            and calendar_date_answer(item.normalized)
+        ):
+            resolution = replace(resolution, resumes_pending=True)
+        if (
+            item.source == "text"
+            and not resolution.history_ids
+            and history
+            and (
+                resolution.validation_error
+                or resolution.unresolved_references
+                or _KEYBOARD_FOLLOW_UP.search(item.normalized)
+            )
+        ):
+            # A rejected rewrite leaves the literal request in place. Its recent keyboard
+            # context can still inform the goal and the reply without authorizing an effect.
+            return replace(
+                resolution, history_ids=tuple(str(row["id"]) for row in history[-2:])
+            )
+        return resolution
 
     async def understand(
         self,
@@ -318,6 +380,8 @@ class Semantics:
         request: RequestContext,
         tools: Sequence[ToolSpec],
         permissions: JsonObject,
+        *,
+        validation_feedback: str = "",
     ) -> Policy:
         """Ask how to advance the goal with only the installed capabilities."""
         evidence = request.resolutions[-1]
@@ -331,12 +395,18 @@ class Semantics:
                 "normalized_message": request.inputs[-1].normalized,
                 "structured_intent": request.intents[-1].json(),
                 "relevant_context": evidence.json()["relevant_context"],
+                "history": request.history,
                 "unresolved_references": list(evidence.unresolved_references),
                 "tools": [tool.as_mcp() for tool in tools],
                 "permissions": permissions,
                 "prior_attempts": request.attempts(),
                 "remaining_replans": request.max_replans - request.replan_count,
                 "speech_language": regional().speech_language,
+                **(
+                    {"validation_feedback": validation_feedback}
+                    if validation_feedback
+                    else {}
+                ),
             },
             schema,
         )
@@ -350,15 +420,24 @@ class Semantics:
     ) -> Evaluation:
         """Assess a strategy or an unpublished candidate against the original objective."""
         intent = request.intents[-1]
+        payload: JsonObject = {
+            "original_message": request.inputs[0].message,
+            "structured_intent": intent.json(),
+            "history": request.history,
+            "attempts": [
+                {"number": attempt.get("number"), "results": attempt.get("results", [])}
+                for attempt in request.attempts()
+            ],
+            "candidate": candidate,
+        }
         result = await self._ask(
-            "evaluate_result",
-            prompts.EVALUATE,
-            {
-                "original_message": request.inputs[0].message,
-                "structured_intent": intent.json(),
-                "attempts": request.attempts(),
-                "candidate": candidate,
-            },
-            EVALUATION_SCHEMA,
+            "evaluate_result", prompts.EVALUATE, payload, EVALUATION_SCHEMA
+        )
+        try:
+            return parse_evaluation(result, len(intent.explicit_requirements))
+        except RequestError as error:
+            payload["validation_feedback"] = str(error)
+        result = await self._ask(
+            "evaluate_result", prompts.EVALUATE, payload, EVALUATION_SCHEMA
         )
         return parse_evaluation(result, len(intent.explicit_requirements))

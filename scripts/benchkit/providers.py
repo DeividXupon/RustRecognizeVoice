@@ -11,7 +11,7 @@ from benchkit.catalog import ASSETS
 from benchkit.signals import mark
 from xupon.bootstrap.providers import ReplyOptions
 from xupon.bootstrap.routed_replies import WriterBinding
-from xupon.conversation.ports import HistoryItem
+from xupon.conversation.ports import HistoryItem, InputSource
 from xupon.conversation.routing.batch import BatchRoutedAnswers
 from xupon.conversation.routing.contracts import RouteContext, RouteStep, ToolSpec
 from xupon.conversation.tools import ToolCall
@@ -237,6 +237,7 @@ class RetryProbe(BatchRoutedAnswers):
         speaker: dict[str, object] | None = None,
         turn_id: str | int | None = None,
         original_message: str | None = None,
+        source: InputSource = "stt",
     ) -> tuple[str, str]:
         """Preserve conversation and turn identity for the repeated application-level request."""
         generate = super().generate
@@ -254,6 +255,7 @@ class RetryProbe(BatchRoutedAnswers):
                 speaker,
                 turn_id,
                 original_message,
+                source,
             )
 
         self.retry = replay
@@ -266,4 +268,5 @@ class RetryProbe(BatchRoutedAnswers):
             speaker,
             turn_id,
             original_message,
+            source,
         )

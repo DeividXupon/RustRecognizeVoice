@@ -6,4 +6,5 @@ pub(crate) mod composer;
 mod detection_reference;
 pub(crate) mod error_dialog;
 pub(crate) mod eyes;
+mod history;
 pub(crate) mod ui;

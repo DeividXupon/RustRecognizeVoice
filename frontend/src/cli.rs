@@ -34,6 +34,9 @@ pub struct Args {
     /// Display replies as text with speech synthesis disabled
     #[arg(help = crate::tr!("Display replies as text with speech synthesis disabled", "Mostra a resposta em texto sem sintetizar nem reproduzir a voz"), long)]
     pub no_voice: bool,
+    /// Open the conversation dashboard with the system's audio devices.
+    #[arg(help = crate::tr!("Open the conversation dashboard with audio enabled", "Abre o painel de conversa com áudio ativado"), long)]
+    pub audio: bool,
     /// Chat by keyboard without opening audio devices
     #[arg(skip)]
     pub text_only: bool,
@@ -90,7 +93,8 @@ impl Args {
             "playback_backend",
             "pipeline",
         ];
-        args.text_only = !args.demo
+        args.text_only = !args.audio
+            && !args.demo
             && !audio_options
                 .into_iter()
                 .any(|id| matches.value_source(id) == Some(ValueSource::CommandLine));
@@ -125,6 +129,7 @@ fn threshold(text: &str) -> Result<f64, String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use clap::CommandFactory;
 
     /// Given a terminal invocation,
     /// When the caller supplies relative paths,
@@ -133,7 +138,6 @@ mod tests {
     /// Source: https://github.com/DeividXupon/RustRecognizeVoice/blob/5d88fa0ba9d681c17b6924c17508cea378e36016/frontend/src/cli.rs#L117
     #[test]
     fn explicit_paths_remain_relative_to_the_callers_directory() {
-        use clap::CommandFactory;
         let invocation = Path::new("/different/checkout");
         let matches = Args::command()
             .try_get_matches_from(["xupon", "--model", "my/model.onnx"])
@@ -145,6 +149,21 @@ mod tests {
         let args = Args::at_invocation(&defaults, invocation).unwrap();
         assert_eq!(args.model, Path::new("models/xupon.onnx"));
         assert!(args.text_only);
+    }
+
+    /// Given a development dashboard launch,
+    /// When audio is enabled without selecting a pipeline or view,
+    /// Then the dashboard uses automatic system audio and does not start in the eyes view.
+    /// Source: docs/reference/controls.md#choose-a-run-mode
+    #[test]
+    fn audio_opens_the_dashboard_with_automatic_audio() {
+        let matches = Args::command()
+            .try_get_matches_from(["xupon", "--audio"])
+            .unwrap();
+        let args = Args::at_invocation(&matches, Path::new("/checkout")).unwrap();
+        assert!(!args.text_only);
+        assert!(!args.eyes);
+        assert_eq!(args.pipeline, "auto");
     }
 
     /// Given a terminal invocation,

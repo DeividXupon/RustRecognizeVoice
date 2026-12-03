@@ -201,6 +201,7 @@ export type RequestEvent = {
   tool: string | null
   outcome: string | null
   retry_count: number | null
+  has_payload: boolean
 }
 export type TurnDetails = {
   turn: {
@@ -215,6 +216,7 @@ export type TurnDetails = {
   providers: Provider[]
   tools: { id: string; tool: string; step: number | null; occurred_at: number; outcome: string; duration_ms: number; error_code: string | null }[]
   routing_trace?: RoutingEvent[]
+  request_payloads_local?: boolean
   request?: {
     id: string
     status: string

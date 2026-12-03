@@ -308,7 +308,7 @@
   font-weight: 600;
 }
 
-.provider-json pre {
+.json-preview {
   --json-key: #5941a0;
   --json-string: #126448;
   --json-number: #914707;
@@ -325,7 +325,7 @@
   font-size: .78rem;
 }
 
-.dark .provider-json pre {
+.dark .json-preview {
   --json-key: #c9b6ff;
   --json-string: #8be1b1;
   --json-number: #ffcb88;

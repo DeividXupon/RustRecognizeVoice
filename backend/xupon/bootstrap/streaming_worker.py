@@ -125,7 +125,9 @@ def listen_streaming(args: WorkerOptions) -> None:
                     if command["command"] == "adjust_threshold":
                         detector.adjust(command["increase"])
                     if conversation:
-                        if command["command"] == "stop_speaking":
+                        if command["command"] == "new_session":
+                            conversation.reset_context()
+                        elif command["command"] == "stop_speaking":
                             conversation.stop_voice()
                         elif command["command"] == "waiting_chime":
                             conversation.chime(command["id"], command["reason"])

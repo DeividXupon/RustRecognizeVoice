@@ -88,6 +88,11 @@ async def stream_response(runtime: ResponseRuntime, turn: Turn) -> None:
             and turn.original_message is not None
         ):
             context["original_message"] = turn.original_message
+        if (
+            turn.source == "text"
+            and getattr(runtime.answers, "supports_request_context", False) is True
+        ):
+            context["source"] = turn.source
         if decides_intent:
 
             def decided(intent: str) -> None:

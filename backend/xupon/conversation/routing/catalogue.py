@@ -52,15 +52,100 @@ def _search_quotes(description: str) -> dict[str, object]:
     }
 
 
-_DATE = _string("Local date as YYYY-MM-DD.", pattern=r"^(?:\d{4}-\d{2}-\d{2})?$")
+_DATE = _string("Local date as YYYY-MM-DD.", pattern=r"^\d{4}-\d{2}-\d{2}$")
+_EMPTY = _string("Omit this field or leave it empty.", maxLength=0)
 _EVENT: dict[str, object] = {
     "data": _DATE,
-    "titulo": _string("Event title, preserving the user's wording.", maxLength=120),
+    "titulo": _string(
+        "Event title, preserving the user's wording.", minLength=1, maxLength=120
+    ),
     "hora": _string(
         "Local HH:MM time, empty for all-day. For removal the existing 'dia inteiro' value selects an all-day event.",
         maxLength=11,
     ),
     "descricao": _string("Only details given by the user.", maxLength=1000),
+}
+
+
+def _calendar_action(
+    action: str, fields: dict[str, object], *required: str
+) -> dict[str, object]:
+    """Bind a closed argument object to one calendar operation."""
+    return _object(
+        {"acao": _string("Operation to perform.", enum=[action]), **fields},
+        "acao",
+        *required,
+    )
+
+
+_CALENDAR_SCHEMA: dict[str, object] = {
+    "type": "object",
+    "properties": dict.fromkeys(
+        ("acao", "data", "titulo", "hora", "descricao", "id", "escopo", "eventos"), {}
+    ),
+    "additionalProperties": False,
+    "anyOf": [
+        _calendar_action(
+            "consultar",
+            {
+                "data": _DATE,
+                "escopo": _string("Calendar view scope.", enum=["dia", "mes"]),
+                **dict.fromkeys(("titulo", "hora", "descricao", "id"), _EMPTY),
+            },
+            "data",
+        ),
+        _calendar_action("criar", {**_EVENT, "id": _EMPTY}, "data", "titulo"),
+        _calendar_action(
+            "criar_lote",
+            {
+                "data": _string(
+                    "Optional date of the first event.",
+                    pattern=r"^(?:\d{4}-\d{2}-\d{2})?$",
+                ),
+                "eventos": {
+                    "type": "array",
+                    "minItems": 1,
+                    "maxItems": 50,
+                    "items": _object(_EVENT, "data", "titulo"),
+                },
+                **dict.fromkeys(("titulo", "hora", "descricao", "id"), _EMPTY),
+            },
+            "eventos",
+        ),
+        _calendar_action(
+            "remover",
+            {
+                "data": _DATE,
+                "titulo": _string("Title of the event to remove.", maxLength=120),
+                "hora": _EVENT["hora"],
+                "id": _string("Exact stored event ID.", maxLength=128),
+                "descricao": _EMPTY,
+            },
+            "data",
+        ),
+        _calendar_action(
+            "remover_todos",
+            {
+                "data": _DATE,
+                "escopo": _string("Bulk removal scope.", enum=["dia", "mes"]),
+                **dict.fromkeys(("titulo", "hora", "descricao", "id"), _EMPTY),
+            },
+            "data",
+            "escopo",
+        ),
+        _calendar_action(
+            "remover_todos",
+            {
+                "data": _string(
+                    "Optional date for the agenda scope.",
+                    pattern=r"^(?:\d{4}-\d{2}-\d{2})?$",
+                ),
+                "escopo": _string("Entire agenda.", enum=["agenda"]),
+                **dict.fromkeys(("titulo", "hora", "descricao", "id"), _EMPTY),
+            },
+            "escopo",
+        ),
+    ],
 }
 _TOOLS: dict[str, tuple[ToolSpec, ...]] = {
     "research.web": (
@@ -91,7 +176,7 @@ _TOOLS: dict[str, tuple[ToolSpec, ...]] = {
     "tools.weather": (
         ToolSpec(
             "consultar_clima",
-            "Get a local weather forecast.",
+            "Get a local weather forecast for one day. Consult each requested date separately.",
             _object(
                 {
                     "local": _string(
@@ -118,35 +203,13 @@ _TOOLS: dict[str, tuple[ToolSpec, ...]] = {
         ToolSpec(
             "calendario",
             "Read local events and holidays. Create or remove events only on explicit request. "
-            "Use criar_lote for a batch of up to 50 events. An unspecified time means all day. "
-            "Ask about missing dates or ambiguous targets. Reserve bulk removal for an explicit request.",
-            _object(
-                {
-                    **_EVENT,
-                    "acao": _string(
-                        "Operation to perform.",
-                        enum=[
-                            "consultar",
-                            "criar",
-                            "criar_lote",
-                            "remover",
-                            "remover_todos",
-                        ],
-                    ),
-                    "escopo": _string(
-                        "Scope for listing or removal.", enum=["agenda", "dia", "mes"]
-                    ),
-                    "id": _string("Exact stored ID for removal only.", maxLength=128),
-                    "eventos": {
-                        "type": "array",
-                        "minItems": 1,
-                        "maxItems": 50,
-                        "description": "Events for criar_lote only.",
-                        "items": _object(_EVENT, "data", "titulo"),
-                    },
-                },
-                "acao",
-            ),
+            "For consultar, send data and optionally escopo (dia or mes). "
+            "For criar, send data and titulo, plus any supplied hora and descricao. "
+            "Use criar_lote with eventos for up to 50 events. An unspecified time means all day. "
+            "For remover, give the date and the exact event ID or details that identify the event. "
+            "Omit escopo for criar or remover. Reserve remover_todos for explicit bulk removal. "
+            "Ask about missing dates or ambiguous targets.",
+            _CALENDAR_SCHEMA,
         ),
     ),
     "tools.people": (

@@ -288,7 +288,7 @@ class ConversationMemory:
                 self._queue_snapshot()
 
     def reset(self) -> None:
-        """Discard the session and invalidate old tokens so late replies cannot repopulate memory."""
+        """Discard the session, invalidate old tokens and notify its routing owner."""
         if self._closed:
             raise RuntimeError(localized("memory.conversation_memory_is_closed"))
         self.records = []
@@ -298,14 +298,14 @@ class ConversationMemory:
         self._searches.clear()
         self._interrupted.clear()
         self._queue_snapshot()
+        if self.on_expire is not None:
+            self.on_expire()
 
     def _expire(self, now: float) -> bool:
         """Clear expired state and notify interested tools of the abandoned session."""
         if self.expires_at is None or now < self.expires_at:
             return False
         self.reset()
-        if self.on_expire is not None:
-            self.on_expire()
         return True
 
     def expire(self) -> bool:

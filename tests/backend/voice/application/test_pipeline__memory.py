@@ -7,6 +7,37 @@ from tests.support.voice_turn import ConversationFixture
 
 
 class ConversationTests(ConversationFixture):
+    def test_new_session_retires_the_active_reply(self) -> None:
+        """Given an unfinished reply and active memory,
+        When the terminal requests a new session,
+        Then stale results cannot refill memory and the next turn starts with empty history.
+
+        Source: docs/engineering/voice-interaction.md#response-interruption-and-memory
+        """
+        c = self.conversation
+        c.wake(0)
+        self.complete_input("Pergunta antiga")
+        retired = c.id
+        previous = self.memory.session_id
+        reset = []
+        self.memory.on_expire = lambda: reset.append(True)
+        c._publish("answer", id=retired, phase="done", text="Resposta atrasada")
+
+        c.reset_context()
+        c.poll()
+        self.assertEqual(reset, [True])
+        self.assertEqual(self.memory.active_session_id, "")
+        self.assertFalse(c.history)
+        self.assertFalse(c.response_active)
+        self.assertIn({"event": "session_reset", "id": retired}, self.events)
+        self.assertFalse(any(e.get("text") == "Resposta atrasada" for e in self.events))
+
+        self.assertTrue(c.submit_text("Pergunta nova"))
+        turn = c.runtime.starts[-1]
+        self.assertGreater(turn.id, retired)
+        self.assertEqual(turn.history, [])
+        self.assertNotEqual(turn.conversation_id, previous)
+
     def test_voice_topic_change_updates_uuid_timer_and_blocks_old_callbacks(
         self,
     ) -> None:

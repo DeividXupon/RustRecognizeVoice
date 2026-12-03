@@ -10,7 +10,7 @@ from collections.abc import Mapping
 from typing import cast
 
 from xupon.storage.database import Database
-from xupon.storage.request_activity import request_details
+from xupon.storage.request_activity import request_details, request_event_payload
 
 TIMELINE = """
 SELECT started_at AS at,'run' AS kind,id, id AS run_id,NULL AS turn_id,
@@ -235,3 +235,13 @@ def turn_details(database: Database, ident: str) -> dict[str, object] | None:
         "routing_trace": routing_trace,
         "request": request,
     }
+
+
+def turn_request_payload(
+    database: Database, turn_id: str, event_id: int
+) -> dict[str, object]:
+    """Return one protected checkpoint for a host-local dashboard request."""
+    if not turn_id or len(turn_id) > 160 or not 1 <= event_id < (1 << 63):
+        raise ValueError("Invalid turn or checkpoint ID")
+    with database.connect(readonly=True) as conn:
+        return {"payload": request_event_payload(conn, turn_id, event_id)}
