@@ -19,6 +19,7 @@ impl App {
         self.composer.focused = false;
         self.listening = false;
         self.score = None;
+        self.recent_wake_scores.clear();
         self.level_db = -90.0;
         self.level_history.clear();
         self.reset_voice_meter();

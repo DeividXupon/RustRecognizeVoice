@@ -35,6 +35,7 @@ from xupon.voice_interaction.speech_output.ports import (
 from xupon.voice_interaction.speech_output.reactions import (
     prepare_speech,
 )
+from xupon.voice_interaction.speech_output.reply_timing import ReplyTiming
 from xupon.voice_interaction.speech_output.waiting_audio import Clip, WaitingAudioBank
 
 
@@ -208,6 +209,7 @@ class VoiceWorker:
         level_db: float,
         playing: bool,
         expression: str | None = None,
+        timing: ReplyTiming | None = None,
     ) -> None:
         """Coalesce the latest dBFS and expression so UI polling cannot delay playback."""
         if (
@@ -223,6 +225,8 @@ class VoiceWorker:
             )
             if expression:
                 self.latest_level["expression"] = expression
+            if timing is not None:
+                self.latest_level["reply_timing"] = timing
 
     def _reset_level(self, request: VoiceRequest) -> None:
         """Restore a silent meter after the request leaves output."""

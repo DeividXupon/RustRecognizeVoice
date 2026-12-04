@@ -57,6 +57,7 @@ impl App {
     pub(super) fn on_voice_level(
         &mut self,
         expression: Option<String>,
+        reply_timing: Option<ReplyTiming>,
         id: u64,
         level_db: f32,
         playing: bool,
@@ -84,6 +85,11 @@ impl App {
             return;
         }
         self.voice_expression = expression;
+        self.reply_timing = if self.voice_phase == VoicePhase::Playing {
+            reply_timing
+        } else {
+            None
+        };
         self.voice_level_db = level_db.clamp(-90.0, 0.0);
         self.last_voice_level = Some(now);
         if self.voice_level_history.len() == AUDIO_HISTORY_SIZE {

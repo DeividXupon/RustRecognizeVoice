@@ -216,6 +216,7 @@ impl App {
                 self.device = device;
                 self.listening = false;
                 self.score = None;
+                self.recent_wake_scores.clear();
                 self.level_db = -90.0;
                 self.level_history.clear();
                 self.confirmation_progress = 0;
@@ -262,11 +263,12 @@ impl App {
             }
             WorkerEvent::VoiceLevel {
                 expression,
+                reply_timing,
                 id,
                 level_db,
                 playing,
             } => {
-                self.on_voice_level(expression, id, level_db, playing, now);
+                self.on_voice_level(expression, reply_timing, id, level_db, playing, now);
             }
             WorkerEvent::Speaker {
                 id,
@@ -300,6 +302,11 @@ impl App {
                 }
                 self.level_history.push_back(self.level_db);
                 self.score = score;
+                if let Some(score) = score.filter(|score| (0.0..=1.0).contains(score)) {
+                    self.recent_wake_scores
+                        .retain(|(at, _)| now.saturating_duration_since(*at) < WAKE_SCORE_WINDOW);
+                    self.recent_wake_scores.push_back((now, score));
+                }
             }
             WorkerEvent::Error { message } => self.fail(message),
         }

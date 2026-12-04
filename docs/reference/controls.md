@@ -30,6 +30,21 @@ Automatic audio uses the installed WASAPI host on Windows or WSL and the portabl
 
 A relative path supplied with `--model` is resolved from your shell's current directory. The default model path is relative to the installation.
 
+In the `make run` eyes view, the purple bar at the top shows the highest wake-word score from the last second. The bar interpolates between the levels below and eases into each new position over 240 ms. An activation also depends on frame confirmation and cooldown. [Detector settings](../wake-word.md#reproduce-the-detector-settings)
+
+| Wake-word score as a percentage of the threshold | Bar fill |
+| --- | --- |
+| 0% | 0% |
+| 2.5% | 10% |
+| 10% | 25% |
+| 25% | 50% |
+| 50% | 75% |
+| 100% or higher | 100% |
+
+While Xupon captures a spoken request, plasma filaments with a cyan core and a saturated blue halo flow inward from both sides of the terminal. The microphone level controls their brightness, speed and curvature. Sudden increases add brief branches. A moving blue gradient lights the outer part of each eye and blends into violet toward the center. The effect fades during pauses. Voice playback has its own waveform below the eyes.
+
+During a spoken reply, the caption above the eyes reveals one word at a time at regular intervals tied to the audio. Once the window reaches fifteen words, the oldest word crumbles away to the left and the shared words slide left intact. Each new word starts assembling from particles as soon as its transition begins. The last word enters during the final word interval and the caption clears when playback ends.
+
 ## Dashboard and panels
 
 With `make dev`, Xupon opens the voice dashboard with the microphone meter, wake-word controls and playback status. Say the wake word to talk or press **/** to focus the message field. Type or paste a message and press **Enter** to send. **Esc** returns to the dashboard shortcuts and keeps the draft. In a keyboard-only session the message field starts focused. Typed messages share the tools and conversation context of spoken requests. Voice registration and verification use a session with a microphone.

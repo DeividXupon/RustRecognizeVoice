@@ -243,6 +243,8 @@ pub enum WorkerEvent {
     VoiceLevel {
         #[serde(default)]
         expression: Option<String>,
+        #[serde(default)]
+        reply_timing: Option<ReplyTiming>,
         id: u64,
         level_db: f32,
         playing: bool,
@@ -259,6 +261,13 @@ pub enum WorkerEvent {
     Error {
         message: String,
     },
+}
+
+/// Audible playback position and synthesized reply duration in milliseconds.
+#[derive(Debug, Clone, Copy, Deserialize, PartialEq, Eq)]
+pub struct ReplyTiming {
+    pub played_ms: u64,
+    pub duration_ms: Option<u64>,
 }
 
 /// Feature progress with its query, diagnostics and returned sources.

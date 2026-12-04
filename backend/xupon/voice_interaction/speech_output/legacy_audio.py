@@ -11,6 +11,7 @@ from typing import TYPE_CHECKING
 from xupon.bootstrap.regional import message as localized
 from xupon.voice_interaction.speech_output.ports import VoiceError
 from xupon.voice_interaction.speech_output.reactions import ExpressionTrack
+from xupon.voice_interaction.speech_output.reply_timing import reply_timing
 from xupon.voice_interaction.speech_output.waiting_audio import Clip
 
 if TYPE_CHECKING:
@@ -103,11 +104,15 @@ def play(
                 if now >= next_level:
                     level = getattr(player, "voice_level", None)
                     if isinstance(level, (int, float)):
+                        position = getattr(player, "position_seconds", None)
                         self._publish_level(
                             request,
                             level,
                             True,
-                            track.at(getattr(player, "position_seconds", 0.0)),
+                            track.at(position if position is not None else 0.0),
+                            reply_timing(position, track.duration)
+                            if clip is None and position is not None
+                            else None,
                         )
                     next_level = now + 0.04
             if not request.cancelled.is_set() and not self.stopped.is_set():

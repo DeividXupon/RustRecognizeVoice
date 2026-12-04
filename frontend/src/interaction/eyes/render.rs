@@ -1,11 +1,53 @@
-//! Rasterize eyes and the voice overlay into colored terminal Braille cells.
+//! Render eyes, audio feedback and the wake meter into colored terminal cells.
 
-use super::animation::{Contour, Scene, mix};
+use super::{
+    EYE_VIOLET,
+    animation::{Contour, Scene, mix},
+    listening::ListeningPlasma,
+};
 use ratatui::{Frame, buffer::Cell, style::Color};
 use tiny_skia::{
     Color as Ink, FillRule, GradientStop, LinearGradient, Mask, Paint, Path, PathBuilder, Pixmap,
     Point, SpreadMode, Stroke, Transform,
 };
+
+const WAKE_TRACK: [u8; 3] = [53, 20, 87];
+
+/// Paint the meter and blend the leading cell as the fill moves between columns.
+pub(super) fn draw_wake_meter(frame: &mut Frame, fill: f64) {
+    let area = frame.area();
+    if area.is_empty() {
+        return;
+    }
+    let columns = fill.clamp(0., 1.) * f64::from(area.width);
+    let filled = columns.floor() as u16;
+    let edge = columns.fract() as f32;
+    let color = |[r, g, b]: [u8; 3]| Color::Rgb(r, g, b);
+    let violet = color(EYE_VIOLET);
+    let track = color(WAKE_TRACK);
+    let leading = color(std::array::from_fn(|channel| {
+        super::lerp(
+            f32::from(WAKE_TRACK[channel]),
+            f32::from(EYE_VIOLET[channel]),
+            edge,
+        )
+        .round() as u8
+    }));
+    let buffer = frame.buffer_mut();
+    for column in 0..area.width {
+        let color = if column < filled {
+            violet
+        } else if column == filled {
+            leading
+        } else {
+            track
+        };
+        buffer[(area.x + column, area.y)]
+            .set_symbol("━")
+            .set_fg(color)
+            .set_bg(Color::Rgb(0, 0, 0));
+    }
+}
 
 /// Convert a closed contour into the rasterizer's path.
 fn path(points: &Contour) -> Path {
@@ -67,7 +109,8 @@ fn paints() -> Vec<Paint<'static>> {
         ));
     }
     let mut violet = Paint::default();
-    violet.set_color_rgba8(139, 53, 255, 255);
+    let [r, g, b] = EYE_VIOLET;
+    violet.set_color_rgba8(r, g, b, 255);
     paints.push(violet);
     paints
 }
@@ -134,6 +177,12 @@ fn braille(cell: &mut Cell, dots: [[u8; 3]; 8]) {
 pub(super) struct VoiceWave<'a> {
     pub levels: &'a std::collections::VecDeque<f32>,
     pub time: f64,
+}
+
+/// Choose the overlay owned by the current turn's audio direction.
+pub(super) enum AudioOverlay<'a> {
+    Capture(&'a ListeningPlasma),
+    Playback(VoiceWave<'a>),
 }
 
 impl VoiceWave<'_> {
@@ -217,7 +266,7 @@ impl Renderer {
         w: u32,
         h: u32,
         cell_aspect: f32,
-        voice: Option<VoiceWave>,
+        audio: Option<AudioOverlay>,
     ) -> Option<&Pixmap> {
         if self
             .surface
@@ -254,21 +303,29 @@ impl Renderer {
             }
         }
         pixels.apply_mask(clip);
-        if let Some(voice) = voice {
-            voice.paint(pixels, viewport);
+        match audio {
+            Some(AudioOverlay::Capture(listening)) => {
+                listening.paint(
+                    pixels,
+                    eyes.map(|(_, transform)| transform),
+                    &path(&s.front),
+                );
+            }
+            Some(AudioOverlay::Playback(voice)) => voice.paint(pixels, viewport),
+            None => {}
         }
         Some(pixels)
     }
 
     /// Convert the rasterized scene into cells on the supplied terminal frame.
-    pub fn draw(&mut self, frame: &mut Frame, s: &Scene, aspect: f32, voice: Option<VoiceWave>) {
+    pub fn draw(&mut self, frame: &mut Frame, s: &Scene, aspect: f32, audio: Option<AudioOverlay>) {
         let area = frame.area();
         let Some(bitmap) = self.raster(
             s,
             u32::from(area.width) * 2,
             u32::from(area.height) * 4,
             aspect,
-            voice,
+            audio,
         ) else {
             return;
         };
@@ -289,81 +346,4 @@ impl Renderer {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-    use crate::eyes::animation::Animation;
-
-    /// Given an eye renderer with a synthetic frame,
-    /// When a neutral frame is drawn,
-    /// Then two violet eyes have a recessed edge.
-    ///
-    /// Source: https://github.com/DeividXupon/RustRecognizeVoice/blob/5d88fa0ba9d681c17b6924c17508cea378e36016/frontend/src/interaction/eyes/render.rs#L297
-    #[test]
-    fn neutral_frame_has_two_violet_eyes_with_a_recessed_edge() {
-        let scene = Animation::new(fastrand::Rng::with_seed(1)).advance(0.);
-        let mut renderer = Renderer::new();
-        let pixels = renderer.raster(&scene, 600, 280, 0.5, None).unwrap();
-        let pixel = |x: usize, y: usize| {
-            let p = pixels.pixels()[y * 600 + x];
-            [p.red(), p.green(), p.blue()]
-        };
-        for x in [185, 414] {
-            assert_eq!(pixel(x, 124), [139, 53, 255]);
-        }
-        for x in [100, 300, 499] {
-            assert_eq!(pixel(x, 110), [0, 0, 0]);
-        }
-        for x in [120, 479] {
-            let [r, g, b] = pixel(x, 110);
-            assert!(b > r && r > g && b < 255);
-        }
-    }
-
-    /// Given an eye renderer with a synthetic frame,
-    /// When speech changes to silence,
-    /// Then the filaments move below the eyes and disappear on silence.
-    ///
-    /// Source: https://github.com/DeividXupon/RustRecognizeVoice/blob/5d88fa0ba9d681c17b6924c17508cea378e36016/frontend/src/interaction/eyes/render.rs#L318
-    #[test]
-    fn voice_filaments_move_below_the_eyes_and_disappear_on_silence() {
-        let scene = Animation::new(fastrand::Rng::with_seed(1)).advance(0.);
-        let mut renderer = Renderer::new();
-        let mut frame = |levels: &[f32], time| {
-            let history = levels.iter().copied().collect();
-            let voice = VoiceWave {
-                levels: &history,
-                time,
-            };
-            renderer
-                .raster(&scene, 600, 280, 0.5, Some(voice))
-                .unwrap()
-                .data()
-                .to_vec()
-        };
-        let silent = frame(&[-90.], 0.);
-        let speaking = frame(&[-24., -12.], 0.);
-        let next = frame(&[-24., -12.], 0.2);
-        let bottom = 600 * 200 * 4;
-        assert_eq!(silent[..bottom], speaking[..bottom]);
-        assert!(silent[bottom..].iter().all(|b| *b == 0));
-        assert_ne!(speaking[bottom..], silent[bottom..]);
-        assert_ne!(speaking[bottom..], next[bottom..]);
-    }
-
-    /// Given an eye renderer with a synthetic frame,
-    /// When dots occupy the lower left and upper right cells,
-    /// Then the braille renderer selects the matching bits.
-    ///
-    /// Source: https://github.com/DeividXupon/RustRecognizeVoice/blob/5d88fa0ba9d681c17b6924c17508cea378e36016/frontend/src/interaction/eyes/render.rs#L344
-    #[test]
-    fn braille_places_the_lower_left_and_upper_right_dots() {
-        let mut c = Cell::default();
-        let mut dots = [[0; 3]; 8];
-        dots[1] = [139, 53, 255];
-        dots[6] = dots[1];
-        braille(&mut c, dots);
-        assert_eq!(c.symbol(), "⡈");
-        assert_eq!(c.fg, Color::Rgb(139, 53, 255));
-        assert_eq!(c.bg, Color::Rgb(0, 0, 0));
-    }
-}
+mod tests;

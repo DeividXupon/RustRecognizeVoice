@@ -4,8 +4,8 @@ use super::history::TranscriptHistory;
 use crate::{
     cli::Args,
     worker::{
-        AnswerPhase, ResearchPhase, ResearchSource, SpeakerPhase, TranscriptionPhase, VoicePhase,
-        WorkerCommand, WorkerEvent,
+        AnswerPhase, ReplyTiming, ResearchPhase, ResearchSource, SpeakerPhase, TranscriptionPhase,
+        VoicePhase, WorkerCommand, WorkerEvent,
     },
 };
 use ratatui::layout::Rect;
@@ -13,6 +13,8 @@ use std::collections::VecDeque;
 use std::time::{Duration, Instant};
 
 const AUDIO_HISTORY_SIZE: usize = 100;
+// Hold a short score peak so a near miss is visible between microphone frames.
+const WAKE_SCORE_WINDOW: Duration = Duration::from_secs(1);
 
 /// Dashboard state derived from worker events, user input and monotonic presentation timers.
 pub struct App {
@@ -44,6 +46,7 @@ pub struct App {
     pub level_db: f32,
     pub level_history: VecDeque<f32>,
     pub score: Option<f32>,
+    recent_wake_scores: VecDeque<(Instant, f32)>,
     pub detections: u64,
     pub last_detection: Option<Instant>,
     pub transcription_enabled: bool,
@@ -76,6 +79,7 @@ pub struct App {
     pub voice_expression: Option<String>,
     pub voice_level_db: f32,
     pub voice_level_history: VecDeque<f32>,
+    pub reply_timing: Option<ReplyTiming>,
     last_voice_level: Option<Instant>,
     pub speaker_phase: SpeakerPhase,
     pub speaker_id: String,
@@ -153,6 +157,7 @@ impl App {
             level_db: -90.0,
             level_history: VecDeque::with_capacity(AUDIO_HISTORY_SIZE),
             score: None,
+            recent_wake_scores: VecDeque::new(),
             detections: 0,
             last_detection: None,
             transcription_enabled: !args.no_transcription && !args.text_only,
@@ -195,6 +200,7 @@ impl App {
             voice_expression: None,
             voice_level_db: -90.0,
             voice_level_history: VecDeque::with_capacity(AUDIO_HISTORY_SIZE),
+            reply_timing: None,
             last_voice_level: None,
             speaker_phase: SpeakerPhase::Idle,
             speaker_id: String::new(),
@@ -249,10 +255,26 @@ impl App {
         self.last_voice_level.is_some()
     }
 
+    /// Return the latest microphone RMS in dBFS for the active spoken turn.
+    pub fn capture_level(&self) -> Option<(Instant, f32)> {
+        let started = self.last_detection?;
+        let sampled = self.last_frame?;
+        (self.speech_phase == TranscriptionPhase::Capturing
+            && self.listening
+            && !self.error
+            && !self.stopped
+            && !self.microphone_recovering
+            && !self.voice_audio_active()
+            && self.voice_phase != VoicePhase::Playing
+            && sampled > started)
+            .then_some((sampled, self.level_db))
+    }
+
     /// Clear stale output level and expression when playback stops.
     fn reset_voice_meter(&mut self) {
         self.voice_expression = None;
         self.last_voice_level = None;
+        self.reply_timing = None;
         self.voice_level_db = -90.0;
         self.voice_level_history.clear();
     }
@@ -278,6 +300,16 @@ impl App {
     /// Return the effective detector threshold shown in the terminal.
     pub fn threshold(&self) -> f64 {
         self.threshold
+    }
+
+    /// Return the highest detector score received in the past second.
+    pub fn peak_wake_score(&self, now: Instant) -> Option<f32> {
+        self.recent_wake_scores
+            .iter()
+            .rev()
+            .take_while(|(at, _)| now.saturating_duration_since(*at) < WAKE_SCORE_WINDOW)
+            .map(|(_, score)| *score)
+            .reduce(f32::max)
     }
 
     /// Return the configured consecutive-frame requirement.

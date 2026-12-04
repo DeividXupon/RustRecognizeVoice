@@ -1,8 +1,9 @@
 [suites]
 "frontend/src/cli.rs" = "frontend/src/cli.rs"
 "frontend/src/interaction/eyes/animation/tests.rs" = "frontend/src/interaction/eyes/animation"
-"frontend/src/interaction/eyes/mod.rs" = "frontend/src/interaction/eyes/mod.rs"
-"frontend/src/interaction/eyes/render.rs" = "frontend/src/interaction/eyes/render.rs"
+"frontend/src/interaction/eyes/live_tests.rs" = "frontend/src/interaction/eyes/mod.rs"
+"frontend/src/interaction/eyes/captions/tests.rs" = "frontend/src/interaction/eyes/captions.rs"
+"frontend/src/interaction/eyes/render/tests.rs" = "frontend/src/interaction/eyes/render.rs"
 "frontend/src/interaction/ui/tests/activation.rs" = "frontend/src/interaction/ui.rs"
 "frontend/src/interaction/ui/tests/conversation.rs" = "frontend/src/interaction/ui.rs"
 "frontend/src/interaction/ui/tests/research.rs" = "frontend/src/interaction/ui.rs"

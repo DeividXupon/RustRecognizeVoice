@@ -98,7 +98,7 @@ class VoiceMeterTests(unittest.TestCase):
     def test_legacy_eyes_follow_the_player_position_and_clear_on_cancel(self) -> None:
         """Given a playback meter reading synthetic device progress,
         When legacy playback advances and is cancelled,
-        Then the eyes follow the played position and clear on cancellation.
+        Then the eyes and reply timing follow the played position and clear on cancellation.
 
         Source: https://github.com/DeividXupon/RustRecognizeVoice/blob/5d88fa0ba9d681c17b6924c17508cea378e36016/tests/backend/test_voice_meter.py#L62-L78
         """
@@ -124,8 +124,13 @@ class VoiceMeterTests(unittest.TestCase):
             )
             worker.poll()
             self.assertEqual(events[-1]["expression"], expected)
+            self.assertEqual(
+                events[-1]["reply_timing"],
+                {"played_ms": round(seconds * 1000), "duration_ms": None},
+            )
         worker.cancel(notify=True)
         self.assertNotIn("expression", events[-1])
+        self.assertNotIn("reply_timing", events[-1])
 
     def test_legacy_meter_keeps_only_latest_value_and_resets_when_device_drains(
         self,

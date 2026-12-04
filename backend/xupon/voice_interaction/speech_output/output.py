@@ -1,4 +1,5 @@
 """Serialize playback and synchronize the visible envelope to the physical output."""
+
 import asyncio
 import math
 from collections import deque
@@ -11,6 +12,7 @@ from xupon.bootstrap.regional import message as localized
 from xupon.voice_interaction.devices.events import HostEvent
 from xupon.voice_interaction.events import EventPublisher as PlaybackPublisher
 from xupon.voice_interaction.speech_output.reactions import ExpressionTrack
+from xupon.voice_interaction.speech_output.reply_timing import reply_timing
 from xupon.voice_interaction.turns.state import Turn
 
 
@@ -39,8 +41,9 @@ class PlaybackLevels:
         """Partition PCM into 480-sample windows and retain an incomplete final window."""
         self.pending.extend(pcm)
         while len(self.pending) >= 960:
-            self.windows.append((self.frames, self.frames + 480,
-                                 self.rms(self.pending[:960])))
+            self.windows.append(
+                (self.frames, self.frames + 480, self.rms(self.pending[:960]))
+            )
             self.frames += 480
             del self.pending[:960]
 
@@ -64,6 +67,7 @@ class PlaybackLevels:
 
 class PlaybackState(TypedDict):
     """Device-start, drain, error and meter state belonging to one output ID."""
+
     started: asyncio.Event
     done: asyncio.Event
     on_start: Callable[[], None]
@@ -72,24 +76,30 @@ class PlaybackState(TypedDict):
     expressions: ExpressionTrack | None
     levels: PlaybackLevels | None
     meter_active: bool
+    reply: bool
 
 
 class OutputDevice(Protocol):
     """Acknowledged 24 kHz mono PCM output shared by voice and local cues."""
+
     supports_barge_in: bool
 
     def poll_output(self) -> HostEvent | None:
         """Consume one device event without blocking or return None."""
         ...
+
     def begin_output(self, turn_id: int) -> None:
         """Bind a fresh output ID before writing its first PCM packet."""
         ...
+
     def write_output(self, turn_id: int, pcm: bytes) -> bool | None:
         """Submit aligned PCM to its owning turn and optionally report that it was replaced."""
         ...
+
     def finish_output(self, turn_id: int) -> None:
         """Request a drain acknowledgement after the last sample."""
         ...
+
     def cancel_output(self, turn_id: int) -> None:
         """Discard buffered audio for the supplied output ID."""
         ...
@@ -125,7 +135,9 @@ class AsyncOutput:
                 if kind == "device_changed":
                     self.publish("_device_changed", details=event)
                 output_id = event.get("turn_id")
-                state = self.pending.get(output_id) if isinstance(output_id, int) else None
+                state = (
+                    self.pending.get(output_id) if isinstance(output_id, int) else None
+                )
                 if state is None or state["done"].is_set():
                     continue
                 if kind == "started" and not state["started"].is_set():
@@ -133,41 +145,81 @@ class AsyncOutput:
                     state["on_start"]()
                 if kind in ("started", "progress") and state["started"].is_set():
                     turn = state["turn"]
-                    if (state["levels"] is not None and not state["done"].is_set()
-                            and not turn.cancelled and not turn.suppressed):
+                    if (
+                        state["levels"] is not None
+                        and not state["done"].is_set()
+                        and not turn.cancelled
+                        and not turn.suppressed
+                    ):
                         state["meter_active"] = True
                         played = event.get("played_frames", 0)
-                        fields = {}
-                        if state["expressions"] is not None:
-                            tag = state["expressions"].at(played / 24000.)
+                        fields: dict[str, object] = {}
+                        track = state["expressions"]
+                        if track is not None:
+                            tag = track.at(played / 24000.0)
                             if tag:
                                 fields["expression"] = tag
-                        self.publish("voice_level", id=turn.id, playing=True,
-                                     level_db=state["levels"].level(played), **fields)
+                        if state["reply"]:
+                            fields["reply_timing"] = reply_timing(
+                                played / 24000.0, track.duration if track else None
+                            )
+                        self.publish(
+                            "voice_level",
+                            id=turn.id,
+                            playing=True,
+                            level_db=state["levels"].level(played),
+                            **fields,
+                        )
                 elif kind in ("drained", "cancelled", "error"):
-                    state["error"] = event.get("message", localized("output.audio_output_is_unavailable")) if kind == "error" else None
+                    state["error"] = (
+                        event.get(
+                            "message", localized("output.audio_output_is_unavailable")
+                        )
+                        if kind == "error"
+                        else None
+                    )
                     state["done"].set()
                     self._reset_meter(state)
-            await asyncio.sleep(.01)
+            await asyncio.sleep(0.01)
 
     def _reset_meter(self, state: PlaybackState) -> None:
         """Publish a final silent meter once after active playback ends."""
         if state["meter_active"]:
             state["meter_active"] = False
-            self.publish("voice_level", id=state["turn"].id, playing=False, level_db=-90.0)
+            self.publish(
+                "voice_level", id=state["turn"].id, playing=False, level_db=-90.0
+            )
 
-    async def play(self, turn: Turn, chunks: AsyncIterable[bytes], on_start: Callable[[], None],
-                   skip: Callable[[], bool] | None = None, on_commit: Callable[[], None] | None = None,
-                   meter: bool = True, expressions: ExpressionTrack | None = None) -> bool:
+    async def play(
+        self,
+        turn: Turn,
+        chunks: AsyncIterable[bytes],
+        on_start: Callable[[], None],
+        skip: Callable[[], bool] | None = None,
+        on_commit: Callable[[], None] | None = None,
+        meter: bool = True,
+        expressions: ExpressionTrack | None = None,
+        reply: bool = False,
+    ) -> bool:
         """Acquire output for one turn, respect cancellation and wait for physical completion before releasing it."""
         from xupon.voice_interaction.devices.errors import AudioHostError
+
         async with self.lock:
             if turn.cancelled or turn.suppressed or (skip and skip()):
                 return False
             self.serial += 1
             output_id = (turn.id << 32) | self.serial
-            state: PlaybackState = dict(started=asyncio.Event(), done=asyncio.Event(), error=None, on_start=on_start,
-                         turn=turn, expressions=expressions, levels=PlaybackLevels() if meter else None, meter_active=False)
+            state: PlaybackState = dict(
+                started=asyncio.Event(),
+                done=asyncio.Event(),
+                error=None,
+                on_start=on_start,
+                turn=turn,
+                expressions=expressions,
+                levels=PlaybackLevels() if meter else None,
+                meter_active=False,
+                reply=reply,
+            )
             self.pending[output_id] = state
             self.active_turn = turn.id
             try:
@@ -179,13 +231,17 @@ class AsyncOutput:
                     if turn.cancelled or turn.suppressed:
                         raise asyncio.CancelledError()
                     if len(pcm) % 2:
-                        raise ValueError(localized("output.the_synthesizer_returned_incomplete_pcm"))
+                        raise ValueError(
+                            localized("output.the_synthesizer_returned_incomplete_pcm")
+                        )
                     for offset in range(0, len(pcm), 4800):
-                        chunk = pcm[offset:offset + 4800]
+                        chunk = pcm[offset : offset + 4800]
                         if state["levels"] is not None:
                             state["levels"].feed(chunk)
                         frames += len(chunk) // 2
-                        await asyncio.to_thread(self.host.write_output, output_id, chunk)
+                        await asyncio.to_thread(
+                            self.host.write_output, output_id, chunk
+                        )
                         if state["error"]:
                             raise AudioHostError(state["error"])
                 await asyncio.to_thread(self.host.finish_output, output_id)
@@ -213,4 +269,4 @@ class AsyncOutput:
 async def pcm_chunks(data: bytes) -> AsyncGenerator[bytes, None]:
     """Yield bounded packets of PCM for clips already held in memory."""
     for offset in range(0, len(data), 4800):
-        yield data[offset:offset + 4800]
+        yield data[offset : offset + 4800]
