@@ -180,11 +180,22 @@ mod tests {
         for invalid in data["invalid_commands"].as_array().unwrap() {
             assert!(serde_json::from_value::<WorkerCommand>(invalid.clone()).is_err());
         }
-        for group in ["wake_events", "diagnostic_events"] {
+        for group in ["wake_events", "diagnostic_events", "reply_events"] {
             for event in data[group].as_array().unwrap() {
                 serde_json::from_value::<WorkerEvent>(event.clone()).unwrap();
             }
         }
+        let timed = serde_json::from_value::<WorkerEvent>(data["reply_events"][0].clone()).unwrap();
+        assert!(matches!(
+            timed,
+            WorkerEvent::VoiceLevel {
+                reply_timing: Some(ReplyTiming {
+                    played_ms: 1800,
+                    duration_ms: Some(6300)
+                }),
+                ..
+            }
+        ));
         for (key, message) in [("version", "supports up to 6"), ("lock", "Another process")] {
             let reply = data["storage_failures"][key].to_string();
             let error = supervision::apply_startup_reply(reply.as_bytes()).unwrap_err();

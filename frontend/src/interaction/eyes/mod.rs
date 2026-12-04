@@ -1,8 +1,11 @@
 //! Drive live and preview eye animation from terminal layout and worker feedback.
 
 mod animation;
+mod captions;
+mod listening;
 mod motion;
 mod render;
+mod wake_meter;
 
 use crate::{
     app::App,
@@ -18,6 +21,8 @@ use ratatui::crossterm::{
     terminal::window_size,
 };
 use std::time::{Duration, Instant};
+
+const EYE_VIOLET: [u8; 3] = [139, 53, 255];
 
 /// Interpolate a scalar for smooth visual transitions.
 fn lerp(a: f32, b: f32, t: f32) -> f32 {
@@ -124,6 +129,9 @@ fn live_expression(app: &App, now: Instant) -> Option<&str> {
 pub struct LiveEyes {
     animation: Animation,
     renderer: render::Renderer,
+    wake_meter: wake_meter::WakeMeter,
+    listening: listening::ListeningPlasma,
+    captions: captions::Captions,
     aspect: f32,
     started: Instant,
     last: Instant,
@@ -142,6 +150,9 @@ impl LiveEyes {
         Self {
             animation,
             renderer: render::Renderer::new(),
+            wake_meter: wake_meter::WakeMeter::default(),
+            listening: listening::ListeningPlasma::default(),
+            captions: captions::Captions::default(),
             aspect: cell_aspect(),
             started: now,
             last: now,
@@ -153,7 +164,8 @@ impl LiveEyes {
 
     /// Return the redraw interval used by the active animation.
     pub fn frame_interval(&self) -> Duration {
-        if self.expression.is_none() && self.transition.is_none() {
+        if self.expression.is_none() && self.transition.is_none() && !self.wake_meter.is_animating()
+        {
             Duration::from_millis(50)
         } else {
             Duration::from_secs_f64(1. / 60.)
@@ -200,15 +212,29 @@ impl LiveEyes {
         };
     }
 
-    /// Paint the current eye scene and any audible voice level into the terminal frame.
+    /// Paint the eye scene, wake meter, and feedback for the current input or output.
     pub fn draw(&mut self, frame: &mut ratatui::Frame, app: &App, now: Instant) {
         self.update(app, now);
-        let voice =
-            (self.expression.is_some() && app.voice_audio_active()).then_some(render::VoiceWave {
+        self.listening
+            .update(app.detections, app.capture_level(), now);
+        let audio = if self.expression.is_some() && app.voice_audio_active() {
+            Some(render::AudioOverlay::Playback(render::VoiceWave {
                 levels: &app.voice_level_history,
                 time: now.duration_since(self.started).as_secs_f64(),
-            });
-        self.renderer.draw(frame, &self.shown, self.aspect, voice);
+            }))
+        } else {
+            self.listening
+                .is_active()
+                .then_some(render::AudioOverlay::Capture(&self.listening))
+        };
+        self.renderer.draw(frame, &self.shown, self.aspect, audio);
+        if app.listening && app.model_loaded {
+            let ratio = f64::from(app.peak_wake_score(now).unwrap_or_default()) / app.threshold();
+            render::draw_wake_meter(frame, self.wake_meter.update(ratio, now));
+        } else {
+            self.wake_meter = wake_meter::WakeMeter::default();
+        }
+        self.captions.draw(frame, app, now);
         let notice = if app.microphone_recovering {
             Some(app.microphone_message.as_str())
         } else if app.listening && !app.model_loaded {
@@ -248,71 +274,4 @@ impl LiveEyes {
 }
 
 #[cfg(test)]
-mod live_tests {
-    use super::*;
-    use crate::{cli::Args, worker::WorkerEvent};
-    use clap::Parser;
-
-    /// Given idle expressive eyes,
-    /// When noise arrives or only conversation memory remains active,
-    /// Then the eyes stay closed.
-    ///
-    /// Source: https://github.com/DeividXupon/RustRecognizeVoice/blob/5d88fa0ba9d681c17b6924c17508cea378e36016/frontend/src/interaction/eyes/mod.rs#L257
-    #[test]
-    fn noise_does_not_open_the_eyes_and_memory_does_not_keep_them_open() {
-        let mut app = App::new(&Args::parse_from(["xupon", "--eyes"]));
-        let start = Instant::now();
-        app.model_loaded = true;
-        app.speech_ready = true;
-        let frame = |score| WorkerEvent::Frame {
-            level_db: -2.,
-            score: Some(score),
-            sequence: 1,
-        };
-        app.handle(frame(0.01), start);
-        assert!(live_expression(&app, start).is_none());
-        app.handle(frame(1.), start);
-        assert!(live_expression(&app, start).is_none());
-        app.handle(
-            WorkerEvent::TurnStarted {
-                id: 1,
-                trigger: "wake".into(),
-            },
-            start,
-        );
-        assert_eq!(live_expression(&app, start), Some("curious"));
-        let later = start + Duration::from_secs(4);
-        app.speech_phase = TranscriptionPhase::Done;
-        app.answer_phase = AnswerPhase::Generating;
-        assert_eq!(live_expression(&app, later), Some("thoughtful"));
-        app.answer_phase = AnswerPhase::Done;
-        app.voice_phase = VoicePhase::Playing;
-        assert_eq!(live_expression(&app, later), Some("friendly"));
-        let tagged = |id, tag| WorkerEvent::VoiceLevel {
-            id,
-            level_db: -12.0,
-            playing: true,
-            expression: Some(String::from(tag)),
-        };
-        app.handle(tagged(app.detections, "laughs"), later);
-        app.handle(tagged(app.detections - 1, "angry"), later);
-        assert_eq!(live_expression(&app, later), Some("laughs"));
-        app.handle(tagged(app.detections, "sad"), later);
-        assert_eq!(live_expression(&app, later), Some("sad"));
-        app.handle(
-            WorkerEvent::VoiceLevel {
-                id: app.detections,
-                level_db: -90.0,
-                playing: false,
-                expression: None,
-            },
-            later,
-        );
-        app.voice_phase = VoicePhase::Done;
-        app.conversation_remaining = 6;
-        assert_eq!(live_expression(&app, later), Some("curious"));
-        app.conversation_remaining = 0;
-        app.context_active = true;
-        assert!(live_expression(&app, later).is_none());
-    }
-}
+mod live_tests;

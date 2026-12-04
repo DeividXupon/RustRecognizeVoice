@@ -11,6 +11,7 @@ from typing import Literal
 
 from xupon.adapters.audio.windows_host.paths import host_available
 from xupon.bootstrap.regional import message
+from xupon.voice_interaction.wake_word.models import DEFAULT_XUPON_THRESHOLD
 
 
 class WorkerOptions(argparse.Namespace):
@@ -18,6 +19,10 @@ class WorkerOptions(argparse.Namespace):
 
     model: Path
     threshold: float
+    managed_wake_model: bool = False
+    wake_threshold_override: bool = False
+    wake_extractors: Path | None = None
+    word: str | None = None
     confirm_frames: int
     cooldown_ms: int
     device: int | None
@@ -36,10 +41,9 @@ class WorkerOptions(argparse.Namespace):
 def parse_args(argv: Sequence[str] | None = None) -> WorkerOptions:
     """Parse worker flags with typed defaults for audio, activation and provider settings."""
     parser = argparse.ArgumentParser(description="Local voice worker")
-    parser.add_argument("--model", type=Path, default=Path("models/xupon.onnx"))
-    # Xupon's recording evaluation pairs 0.999622 with one frame and a two-second cooldown.
-    # Recheck false activations on continuous negative audio before lowering this default.
-    parser.add_argument("--threshold", type=float, default=0.999622)
+    parser.add_argument("--model", type=Path)
+    parser.add_argument("--word")
+    parser.add_argument("--threshold", type=float)
     parser.add_argument("--confirm-frames", type=int, default=1)
     parser.add_argument("--cooldown-ms", type=int, default=2000)
     parser.add_argument("--device", type=int)
@@ -58,6 +62,12 @@ def parse_args(argv: Sequence[str] | None = None) -> WorkerOptions:
         "--pipeline", choices=("auto", "streaming", "legacy"), default="auto"
     )
     args = parser.parse_args(argv, namespace=WorkerOptions())
+    args.managed_wake_model = args.model is None
+    if args.model is None:
+        args.model = Path("models/xupon.onnx")
+    args.wake_threshold_override = args.threshold is not None
+    if args.threshold is None:
+        args.threshold = DEFAULT_XUPON_THRESHOLD
     if args.text_only:
         if args.no_answer or args.no_transcription or args.list_devices:
             parser.error(

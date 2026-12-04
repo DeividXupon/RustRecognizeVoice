@@ -34,10 +34,10 @@ class PersonalityTests(unittest.TestCase):
         self.addCleanup(activate, None)
         self.addCleanup(configuration.unpin)
 
-    def test_xupon_is_available_but_only_the_active_profile_reaches_writers(
+    def test_only_the_active_local_profile_reaches_writers(
         self,
     ) -> None:
-        """Given a household with the original Xupon personality and no selection,
+        """Given a fresh household with the standard style and no saved profiles,
         When it creates, activates, switches, edits and clears profiles across worker restarts,
         Then each writer uses the active text, limits voice directions to spoken replies and keeps drafts inactive.
 
@@ -46,11 +46,26 @@ class PersonalityTests(unittest.TestCase):
         neutral = GoogleAnswers("test-project").instruction
         initial = personalities.read(self.db)
         self.assertEqual(initial["active_id"], "")
-        (xupon,) = initial["profiles"]
-        self.assertEqual(xupon["name"], "Xupon")
-        self.assertIn("maior mestre do mal", xupon["text"])
-        self.assertIn("indignação fingida", xupon["voice"])
-        self.assertNotIn("mestre do mal", neutral)
+        self.assertEqual(initial["profiles"], [])
+        self.assertEqual(initial["default_id"], "builtin:pt-BR")
+        default = next(
+            item for item in initial["defaults"] if item["id"] == initial["default_id"]
+        )
+        self.assertIn(default["text"], neutral)
+        self.assertIn(default["voice"], neutral)
+        self.assertNotIn(
+            default["voice"], KiloTextWriter(voice_enabled=False).instruction
+        )
+        self.assertIn("tom calmo e cordial", neutral)
+
+        local = {
+            "action": "save",
+            "id": "",
+            "name": "Sala",
+            "text": "Responda com exemplos de música.",
+            "voice": "Fale devagar.",
+        }
+        first = personalities.change(self.db, local)
 
         def select(ident: str) -> dict[str, object]:
             """Apply a selection through the dashboard operation."""
@@ -67,21 +82,22 @@ class PersonalityTests(unittest.TestCase):
         self.assertEqual(saved["active_id"], "")
         self.assertIsNone(saved["revision"])
         self.assertEqual(GeminiTextWriter("test-project").instruction, neutral)
-        self.assertIsNotNone(select("xupon")["revision"])
+        self.assertIsNotNone(select(first["id"])["revision"])
         configuration.pin(self.db)
         for writer in (
             GoogleAnswers("test-project"),
             GeminiTextWriter("test-project"),
             KiloTextWriter(),
         ):
-            self.assertIn(xupon["text"], writer.instruction)
-            self.assertIn(xupon["voice"], writer.instruction)
+            self.assertIn(local["text"], writer.instruction)
+            self.assertIn(local["voice"], writer.instruction)
+            self.assertNotIn("tom calmo e cordial", writer.instruction)
         self.assertNotIn(
-            xupon["voice"], GoogleAnswers("test-project", False).instruction
+            local["voice"], GoogleAnswers("test-project", False).instruction
         )
 
         self.assertIsNotNone(select(saved["id"])["revision"])
-        self.assertIn(xupon["text"], KiloTextWriter().instruction)
+        self.assertIn(local["text"], KiloTextWriter().instruction)
         configuration.pin(self.db)
         self.assertIsNone(select(saved["id"])["revision"])
         for writer in (
@@ -93,7 +109,7 @@ class PersonalityTests(unittest.TestCase):
         ):
             self.assertIn(draft["text"], writer.instruction)
             self.assertNotIn(draft["voice"], writer.instruction)
-            self.assertNotIn("mestre do mal", writer.instruction)
+            self.assertNotIn(local["text"], writer.instruction)
         replacement = {**draft, "id": saved["id"], "text": "Texto revisado."}
         self.assertIsNotNone(personalities.change(self.db, replacement)["revision"])
         configuration.pin(self.db)
@@ -106,24 +122,53 @@ class PersonalityTests(unittest.TestCase):
         self.assertEqual(KiloTextWriter().instruction, neutral)
         restored = personalities.read(self.db)
         self.assertEqual(restored["active_id"], "")
-        self.assertEqual(
-            [p["name"] for p in restored["profiles"]], ["Xupon", "Oficina"]
+        self.assertEqual([p["name"] for p in restored["profiles"]], ["Sala", "Oficina"])
+
+    def test_factory_profile_selection_preserves_speech_language(self) -> None:
+        """Given a Portuguese household with both factory profiles available,
+        When the English factory profile is chosen and a worker loads the update,
+        Then the English instructions are used, speech stays in Portuguese and factory instructions stay read-only.
+
+        Source: docs/reference/configuration.md#personality-profiles
+        """
+        chosen = personalities.change(
+            self.db, {"action": "activate", "id": "builtin:en"}
         )
+        self.assertIsNotNone(chosen["revision"])
+        self.assertEqual(chosen["active_id"], "builtin:en")
+        configuration.pin(self.db)
+        english = KiloTextWriter().instruction
+        self.assertIn("Keep a calm, warm tone", english)
+        self.assertIn("Write to be heard", english)
+        self.assertIn("Responda em pt-BR", english)
+        with self.assertRaisesRegex(ValueError, "personality_read_only"):
+            personalities.change(
+                self.db,
+                {
+                    "action": "save",
+                    "id": "builtin:en",
+                    "name": "Test",
+                    "text": "",
+                    "voice": "",
+                },
+            )
+        self.assertEqual(personalities.read(self.db)["defaults"], chosen["defaults"])
 
     def test_invalid_edits_leave_the_saved_selection_and_library_intact(self) -> None:
-        """Given the original profile selected in the dashboard,
+        """Given a local profile selected in the dashboard,
         When a browser sends an unknown ID, duplicate name, oversized text or invalid field,
         Then each operation fails without changing any profile or scheduling a new revision.
 
         Source: docs/reference/configuration.md#personality-profiles
         """
-        personalities.change(self.db, {"action": "activate", "id": "xupon"})
+        entry = {"action": "save", "id": "", "name": "Fixture", "text": "", "voice": ""}
+        saved = personalities.change(self.db, entry)
+        personalities.change(self.db, {"action": "activate", "id": saved["id"]})
         original = personalities.read(self.db)
         history = configuration.revision_status(self.db)
-        entry = {"action": "save", "id": "", "name": "Fixture", "text": "", "voice": ""}
         for invalid in (
             {"action": "activate", "id": "unknown"},
-            {**entry, "name": "XUPON"},
+            {**entry, "name": "fixture"},
             {**entry, "text": "a" * 8001},
             {**entry, "voice": []},
             {**entry, "id": "missing"},
@@ -159,21 +204,33 @@ class PersonalityTests(unittest.TestCase):
         self.assertEqual(personalities.read(database)["active_id"], "")
         self.assertNotIn(entry["text"], KiloTextWriter().instruction)
 
-    def test_renaming_xupon_preserves_its_localized_instructions(self) -> None:
-        """Given the active bundled Xupon profile in Portuguese,
-        When the household renames it and switches the speech language to English,
-        Then the name persists, the wording follows the language, and renaming alone needs no restart.
+    def test_legacy_selection_uses_local_overrides_or_the_default_style(self) -> None:
+        """Given a selection that referred to a previously bundled profile,
+        When the installation opens with and without its saved overrides,
+        Then available private wording is used and a missing profile falls back to the standard style.
 
         Source: docs/reference/configuration.md#personality-profiles
         """
-        selected = personalities.change(self.db, {"action": "activate", "id": "xupon"})
-        (original,) = selected["profiles"]
-        edited = personalities.change(
-            self.db, {**original, "action": "save", "name": "Teatro"}
+        with self.db.transaction() as conn:
+            configuration.update(conn, self.db, {"personality": {"active_id": "xupon"}})
+        fallback = personalities.read(self.db)
+        self.assertEqual(fallback["active_id"], "")
+        self.assertEqual(fallback["profiles"], [])
+        self.assertIn("tom calmo e cordial", KiloTextWriter().instruction)
+
+        override = {"name": "Teatro", "text": "Use o estilo da instalação."}
+        with self.db.transaction() as conn:
+            configuration.update(
+                conn, self.db, {"personality": {"profiles": {"xupon": override}}}
+            )
+        restored = personalities.read(self.db)
+        self.assertEqual(restored["active_id"], "xupon")
+        self.assertEqual(
+            restored["profiles"], [{"id": "xupon", **override, "voice": ""}]
         )
-        self.assertIsNone(edited["revision"])
-        with patch.dict("os.environ", {"XUPON_SPEECH_LANGUAGE": "en-US"}):
-            (translated,) = personalities.read(self.db)["profiles"]
-            self.assertEqual(translated["name"], "Teatro")
-            self.assertIn("playful villain", translated["text"])
-            self.assertIn("vocal directions", translated["voice"])
+        self.assertIn(override["text"], KiloTextWriter().instruction)
+        self.assertIsNone(
+            personalities.change(
+                self.db, {"action": "save", "id": "xupon", **override, "voice": ""}
+            )["revision"]
+        )

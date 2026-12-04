@@ -14,6 +14,8 @@
 /config/regional.json
 /config/providers.json
 /config/personality.json
+/config/waiting-audio.json
+/config/waiting-audio.en.json
 
 # Local secrets, data and build artifacts.
 .env
@@ -35,6 +37,7 @@ credentials/
 id_rsa*
 id_ed25519*
 *.wav
+!/backend/xupon/assets/audio-cues/soft-research-tone.wav
 *.mp3
 *.flac
 *.ogg

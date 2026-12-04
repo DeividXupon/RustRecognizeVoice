@@ -10,24 +10,24 @@ No modo legacy, o Xupon valida o WAV completo antes de reproduzi-lo. Em ambos os
 
 ## Preparar os avisos locais
 
-Com ElevenLabs, use os WAVs da voz configurada para esperas, respostas curtas de atenção e despedidas. Uma síntese de arquivo novo ou desatualizado usa a conta ElevenLabs. O gerador reaproveita arquivos que correspondem ao roteiro e à voz. A reprodução posterior é local. Na instalação em português, consulte o [banco de roteiros](../../config/waiting-audio.json).
+Abra **Configuração → Sinais sonoros** para ouvir o perfil **Padrão do Xupon**. Ele traz falas curtas em português e inglês e um toque de pesquisa. O idioma das frases segue a configuração da voz. Use o botão de copiar ao lado do perfil para personalizar frases na sua instalação. O botão de reprodução gera falas ausentes com o TTS selecionado e reaproveita o áudio salvo. Durante a conversa, a primeira seleção também pode iniciar a geração em segundo plano. [Perfis do dashboard](../engineering/frontend-worker.md#local-web-dashboard)
+
+O aviso de espera do perfil padrão pode tocar depois de dois segundos, após a decisão de intenção. Um esclarecimento ou uma resposta rápida dispensa a espera falada. Durante uma pausa na fala, o assistente pode confirmar que está ouvindo. Quando o tempo de continuação termina, a despedida depende de o pedido ter recebido resposta. O perfil sorteia as falas de cada situação. Espaço interrompe o aviso e a voz daquele turno. [Controles e fim da captura](voice.md)
+
+Instalações que mantêm catálogos antigos podem preparar as gravações desses catálogos com os comandos abaixo.
 
 ```sh
 .venv/bin/python scripts/generate-waiting-audio.py
 .venv/bin/python scripts/generate-error-audio.py
 ```
 
-O banco de espera fica em `data/waiting-audio/` no perfil português. Os roteiros definem a categoria, os pesos de sorteio e a expressão de cada som. O streaming espera a decisão de intenção e o atraso configurado em `delay_ms` (1 s no perfil fornecido). Se o texto completo terminar em menos de 300 ms, dispensa a espera falada mesmo com a saída de voz ainda em preparação. Um esclarecimento também dispensa a espera normal. Um aviso iniciado termina antes da voz final. Espaço interrompe o aviso e a voz daquele turno. `enabled: false` desativa o banco. Áudios ainda ausentes ou incompatíveis são ignorados.
-
-Na janela de continuação, o banco `farewell` usa os grupos `answered` e `incomplete`, com dez falas em cada no perfil português. O sorteio ocorre dentro do grupo correspondente, evitando repetir a última fala. O banco `listening` fornece os sinais de atenção durante pausas. O legacy tem agendamento próprio para avisos de espera. [Controles e fim da captura](voice.md)
-
-O segundo comando prepara o aviso de falha de serviço em `data/system-audio/` para o idioma português. Usa a voz configurada ou reaproveita um aviso antigo compatível. O streaming pode tocá-lo em caso de falha de transcrição, resposta ou síntese. O painel preserva a causa técnica. Espaço, outra ativação e `--no-voice` suprimem a reprodução. O aviso e seu manifesto permanecem privados na instalação.
+O primeiro comando salva gravações no diretório do catálogo antigo. O segundo prepara o aviso de falha em `data/system-audio/` para o idioma falado. Os arquivos e manifestos permanecem na instalação. O painel registra a causa técnica de falhas de transcrição, resposta ou síntese.
 
 ## Sons durante pesquisas
 
-Uma consulta demorada pode usar uma espera normal, uma das nove falas de pesquisa, um loop de teclado com cantarolar e uma das oito confirmações de fonte encontrada do perfil português. O loop para para a confirmação e para a voz final. Uma falha, um novo chamado ou Espaço cancelam os sons pendentes. Pesquisas rápidas com fontes válidas também podem anunciar a conclusão. A opção `research_loop.enabled` controla o fundo e `research_loop.gain` seu volume.
+O perfil padrão tem falas distintas para o começo da pesquisa e para fontes encontradas. O toque de pesquisa usa duas notas suaves com uma pausa no restante do ciclo de quatro segundos. A confirmação de fonte e a resposta final têm prioridade na saída de voz. Uma falha, um novo chamado ou Espaço cancelam os sons pendentes. [Sinais do perfil padrão](../engineering/voice-interaction.md#bundled-audio-cues)
 
-Para restaurar ou refazer a mistura local, use os comandos abaixo. O primeiro script baixa o áudio de teclado e requer `soundfile`. Se necessário, instale-o com `.venv/bin/python -m pip install soundfile`. O segundo sintetiza tomadas de cantarolar ausentes ou incompatíveis com o perfil da voz. [Áudio de teclado original](https://api.elevenlabs.io/v1/shared-sound-generations/WXkdCsywkoqlYq3DC6Z0/audio)
+Para preparar a mistura de teclado e cantarolar de um catálogo antigo, use os comandos abaixo. O primeiro script baixa o áudio de teclado e requer `soundfile`. Se necessário, instale-o com `.venv/bin/python -m pip install soundfile`. O segundo sintetiza tomadas de cantarolar ausentes ou incompatíveis com o perfil da voz. [Áudio de teclado original](https://api.elevenlabs.io/v1/shared-sound-generations/WXkdCsywkoqlYq3DC6Z0/audio)
 
 ```sh
 .venv/bin/python scripts/download-research-typing.py

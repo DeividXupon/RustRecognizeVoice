@@ -24,7 +24,7 @@ Web research is optional and starts disabled on a new installation. Open-Meteo u
 
 The short microphone follow-up window and conversation memory have separate lifetimes. By default the first question starts a 15-minute conversation. Each new question while it is active guarantees at least 15 minutes from that question. Restarting Xupon can restore unexpired writing history. Say “Start a new conversation” to clear the active conversation. For a request such as “And tomorrow?”, the router can consult recent confirmed references. [Conversation settings](../reference/configuration.md)
 
-The dashboard can keep displaying text while speech is still arriving. The optional waiting sounds are prerecorded. To generate missing audio for your selected voice, run `.venv/bin/python scripts/generate-waiting-audio.py`. To prepare the service-failure announcement, run `.venv/bin/python scripts/generate-error-audio.py`. Run these utilities with the voice settings and credentials available to their process. Generation uses your ElevenLabs account. Playing locally saved audio does not require a synthesis request. [Voice and credential setup](providers.md#connect-elevenlabs)
+The dashboard can keep displaying text while speech is still arriving. Open **Setup → Audio cues** to review, generate and preview the assistant's feedback clips by situation. Playing a missing spoken cue generates it with the selected provider. Saved clips replay locally without a new synthesis request. The ElevenLabs maintenance scripts can also generate waiting and error clips from the checkout. [Voice and credential setup](providers.md#connect-elevenlabs)
 
 ## Where your data goes
 

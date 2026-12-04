@@ -1,0 +1,8 @@
+Xupon (`xupon.onnx`) is the classifier evaluated in docs/wake-word.md.
+SHA-256: 59d2a29646b86de48d9443662fe18b2be7edac1c844dcbdff7ae46d6e104ea98
+
+Hey Jarvis (`hey_jarvis_v0.1.onnx`) is an unmodified openWakeWord pretrained model by David Scripka and contributors.
+Source: https://github.com/dscripka/openWakeWord/releases/tag/v0.5.1
+SHA-256: 94a13cfe60075b132f6a472e7e462e8123ee70861bc3fb58434a73712ee0d2cb
+License: Creative Commons Attribution-NonCommercial-ShareAlike 4.0 International
+https://creativecommons.org/licenses/by-nc-sa/4.0/

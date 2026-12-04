@@ -3,6 +3,7 @@ mod activity;
 mod admin;
 mod http;
 mod net;
+mod upload;
 
 use crate::{app::App, cli::Args, worker::Worker};
 use activity::Activity;

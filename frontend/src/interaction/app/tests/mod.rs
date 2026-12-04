@@ -15,6 +15,7 @@ use clap::Parser;
 fn voice_level_event(id: u64, level_db: f32, playing: bool) -> WorkerEvent {
     WorkerEvent::VoiceLevel {
         expression: None,
+        reply_timing: None,
         id,
         level_db,
         playing,

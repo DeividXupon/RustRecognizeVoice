@@ -56,6 +56,6 @@ A previsão vai de hoje até 15 dias à frente com horários da cidade e unidade
 
 ## Personalidade das respostas
 
-Abra **Personalidade** no painel web. O **Perfil ativo** começa em **Sem personalidade**, com o texto da personalidade vazio. O perfil **Xupon** guarda a descrição original do personagem e as instruções de interpretação vocal.
+Abra **Personalidade** no painel web. **Padrão (English)** e **Padrão (Português)** trazem o mesmo estilo em dois idiomas. Uma instalação nova seleciona o perfil que corresponde à configuração de fala. Esse estilo responde com calma, clareza e cordialidade, com frases curtas e pausas naturais. O idioma das respostas segue a configuração de fala.
 
-Para criar outro perfil, escolha **Novo perfil** em **Perfil para editar**, dê um nome, escreva o texto e clique em **Salvar perfil**. As instruções para a voz são opcionais. Selecione o nome em **Perfil ativo** quando quiser usá-lo. Para desativá-lo, escolha **Sem personalidade**. Seus perfis ficam salvos, e o Xupon aplica a mudança ao terminar a interação em andamento.
+Escolha um dos perfis de fábrica em **Perfil para consultar ou editar** para ler suas instruções de resposta e voz. Para criar um perfil pessoal, escolha **Novo perfil**, dê um nome, escreva o texto e clique em **Salvar perfil**. As instruções para a voz são opcionais. Selecione o nome em **Perfil ativo** quando quiser usá-lo. Seus perfis ficam salvos na instalação, e o Xupon aplica a mudança ao terminar a interação em andamento.

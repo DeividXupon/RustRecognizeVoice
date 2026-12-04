@@ -39,13 +39,13 @@ class ApiTests(unittest.TestCase):
     ) -> None:
         """Given a Gemini reply request,
         When voice output is toggled,
-        Then spoken replies receive neutral voice directions, text-only replies omit the tags,
-        and both omit the inactive Xupon personality.
+        Then both use the standard style and spoken replies also receive voice directions.
 
         Source: docs/reference/configuration.md#personality-profiles
         """
         spoken = GoogleAnswers("test-project")
-        self.assertNotIn("mestre do mal", spoken.instruction)
+        self.assertIn("tom calmo e cordial", spoken.instruction)
+        self.assertIn("Escreva para ser ouvido", spoken.instruction)
         self.assertNotIn("ElevenLabs", spoken.instruction)
         self.assertIn("[espanto]", spoken.instruction)
         self.assertIn("são vocalizações", spoken.instruction)
@@ -53,7 +53,8 @@ class ApiTests(unittest.TestCase):
         text_only = GoogleAnswers("test-project", voice_enabled=False)
         self.assertNotIn("[espanto]", text_only.instruction)
         self.assertIn("pt-BR", text_only.instruction)
-        self.assertNotIn("mestre do mal", text_only.instruction)
+        self.assertIn("tom calmo e cordial", text_only.instruction)
+        self.assertNotIn("Escreva para ser ouvido", text_only.instruction)
 
     def test_returns_only_answer_text_and_marks_truncation(self) -> None:
         """Given a Gemini reply request,

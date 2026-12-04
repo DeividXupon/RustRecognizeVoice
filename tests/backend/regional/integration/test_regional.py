@@ -19,8 +19,10 @@ from xupon.bootstrap.regional import catalog, load_settings, message
 from xupon.features.calendar.english import event_confirmation
 from xupon.adapters.holidays.brasilapi.source import BrasilAPI
 from xupon.features.calendar.service import CalendarService
-from xupon.voice_interaction.speech_output.waiting_audio import (
-    load_settings as audio_settings,
+from xupon.voice_interaction.speech_output.cue_profiles import (
+    BUNDLED,
+    profiles,
+    settings_for,
 )
 from tests.support.household import preferences
 
@@ -94,7 +96,12 @@ class RegionalTests(unittest.TestCase):
                     for values in (english, portuguese)
                 ]
                 self.assertEqual(*formats, msg=key)
-            self.assertIn("conjuring", audio_settings()["presets"][0]["script"])
+            self.assertEqual(
+                settings_for(profiles({"audio_cue_profiles": {}})[BUNDLED])["presets"][
+                    0
+                ]["script"],
+                "Just a moment.",
+            )
 
     def test_environment_overrides_one_field_without_changing_the_local_profile(
         self,
@@ -132,7 +139,7 @@ class RegionalTests(unittest.TestCase):
         When speech and display languages differ,
         Then each uses its own catalog.
 
-        Source: https://github.com/DeividXupon/RustRecognizeVoice/blob/5d88fa0ba9d681c17b6924c17508cea378e36016/tests/backend/test_regional.py#L81-L85
+        Source: docs/engineering/voice-interaction.md#bundled-audio-cues
         """
         with preferences(
             ui_language="en", speech_language="pt-BR", timezone="Australia/Sydney"
@@ -142,7 +149,16 @@ class RegionalTests(unittest.TestCase):
                 message("weather.ask_city", spoken=True),
                 "Para qual cidade você quer a previsão?",
             )
-            self.assertIn("conjurando", audio_settings()["presets"][0]["script"])
+            self.assertIn(
+                "Mantenha um tom calmo e cordial",
+                message("personality.default.text", spoken=True),
+            )
+            self.assertEqual(
+                settings_for(profiles({"audio_cue_profiles": {}})[BUNDLED])["presets"][
+                    0
+                ]["script"],
+                "Só um instante.",
+            )
 
     def test_legacy_direct_launch_preserves_household_and_overrides(self) -> None:
         """Given an installation with configurable regional settings,

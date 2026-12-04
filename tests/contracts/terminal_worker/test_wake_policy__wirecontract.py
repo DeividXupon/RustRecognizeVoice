@@ -46,13 +46,18 @@ class WireContractTests(TestCase):
 
     def test_terminal_diagnostic_events(self) -> None:
         """Given recoverable and fatal diagnostics sent to the terminal,
-        When the worker emits the shared fixtures,
-        Then the turn association and readable message survive JSON Lines encoding.
+        When the worker emits the shared diagnostic, wake and reply fixtures,
+        Then messages, turn associations and audio time survive JSON Lines encoding.
 
         Source: contracts/terminal-worker.json
         """
         fixture = CHECKOUT / "contracts/terminal-worker.json"
-        for expected in json.loads(fixture.read_text())["diagnostic_events"]:
+        data = json.loads(fixture.read_text())
+        for expected in (
+            *data["diagnostic_events"],
+            *data["wake_events"],
+            *data["reply_events"],
+        ):
             fields = {key: value for key, value in expected.items() if key != "event"}
             output = StringIO()
             with redirect_stdout(output):

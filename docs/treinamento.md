@@ -4,9 +4,9 @@
 
 ## Modelo para a palavra Xupon
 
-O classificador avaliado reconhece **“Xupon”** e foi treinado do zero no Google Colab com GPU T4, 50.000 positivos e extratores oficiais congelados. Ele é fornecido separadamente para instalação em `models/xupon.onnx`, com entrada float32 `[batch, 16, 96]` e saída `[batch, 1]`. O setup baixa os extratores `melspectrogram.onnx` e `embedding_model.onnx` e confere seus hashes. [Instalação](pt-BR/installation.md)
+O classificador avaliado reconhece **“Xupon”** e foi treinado do zero no Google Colab com GPU T4, 50.000 positivos e extratores oficiais congelados. Ele acompanha o aplicativo, com entrada float32 `[batch, 16, 96]` e saída `[batch, 1]`. O setup baixa os extratores `melspectrogram.onnx` e `embedding_model.onnx` e confere seus hashes. [Instalação](pt-BR/installation.md)
 
-O padrão é **`0.999622`**, evento por subida do limiar, uma confirmação e intervalo mínimo de **2 segundos**. A inferência usa CPU e a API normal do openWakeWord 0.6.0. Ao abrir ou reiniciar o detector, são processados 50 blocos de silêncio sintético, cujos scores são descartados, reproduzindo o aquecimento da avaliação.
+O Xupon começa com limiar **`0.75`**, evento por subida do limiar, uma confirmação e intervalo mínimo de **2 segundos**. A inferência usa CPU e a API normal do openWakeWord 0.6.0. Ao abrir ou reiniciar o detector, são processados 50 blocos de silêncio sintético, cujos scores são descartados, reproduzindo o aquecimento da avaliação.
 
 Consulte o [relatório completo](detector-xupon.md) e as [métricas recebidas do Colab](xupon-openwakeword-metrics.json): 4.487/4.500 positivos detectados (99,71%), 0/1.988 clipes negativos com falso positivo e 0 eventos em 2,163 h de negativos contínuos. Esses números não são uma medição doméstica nova: as limitações de corpus, vozes e pronúncia estão documentadas no relatório.
 
@@ -46,15 +46,15 @@ Recomendação para este projeto: defina a pronúncia desejada, ouça as amostra
 2. Defina o nome do modelo como `xupon` e a frase alvo com a pronúncia pretendida. Ouça uma amostra dos positivos gerados antes de iniciar o treinamento completo.
 3. Para maior controle de dados e pronúncia, use o [notebook detalhado](https://github.com/dscripka/openWakeWord/blob/main/notebooks/automatic_model_training.ipynb) e a [configuração oficial de exemplo](https://github.com/dscripka/openWakeWord/blob/main/examples/custom_model.yml). Inclua diferentes vozes, velocidades, distâncias e condições de sala. Use negativos com conversa em português, televisão, música, ruído doméstico e palavras parecidas.
 4. Reserve gravações de validação que não entraram no treino. Quando houver várias pessoas, separe também falantes entre treino e avaliação.
-5. Exporte o classificador **ONNX** e salve como `models/xupon.onnx`, ao lado de `melspectrogram.onnx` e `embedding_model.onnx`.
+5. Exporte o classificador **ONNX**. No painel web, abra **Configuração → Palavra de ativação**, envie o arquivo e selecione o modelo para usá-lo.
 6. Execute `cargo run --release --locked -- --no-transcription` e teste no microfone e no cômodo onde o assistente ficará. No Linux nativo, adicione `--pipeline legacy`.
 
 O tempo e a qualidade de futuros treinamentos dependem dos dados, da pronúncia e do hardware. Para o modelo atual, os resultados do teste reservado estão no relatório; ainda falta avaliação doméstica ao vivo.
 
 ## Avaliar antes de integrar automações
 
-Faça uma sessão com chamadas explícitas em diferentes volumes/distâncias e outra com áudio em que a chamada não aparece. Conte chamadas perdidas e ativações indevidas por hora, e ajuste `--threshold`. Registre também o atraso entre a fala e a confirmação verde. O limiar padrão reproduz o recomendado pelo Colab; qualquer alteração precisa ser reavaliada.
+Faça uma sessão com chamadas explícitas em diferentes volumes/distâncias e outra com áudio em que a chamada não aparece. Conte chamadas perdidas e ativações indevidas por hora, e ajuste o limiar no painel ou com `--threshold`. Registre também o atraso entre a fala e a confirmação verde. Use `--threshold 0.999622` para reproduzir o limiar da avaliação do Colab.
 
-O teste com o modelo pronto “hey jarvis” comprova o caminho microfone → openWakeWord → interface; o desempenho desse modelo não comprova o desempenho de Xupon. Novas versões do modelo customizado podem substituir `models/xupon.onnx`; reinicie o aplicativo após a troca.
+O teste com o modelo Hey Jarvis verifica o caminho do microfone à interface. Avalie cada classificador com gravações da sua própria frase e do ruído ambiente. Adicione cada versão do classificador pelo painel web para poder selecionar a versão desejada.
 
 Os modelos distribuídos pelo openWakeWord têm condições próprias; confira a seção de licença do upstream e as licenças dos dados utilizados antes de distribuir um modelo treinado.

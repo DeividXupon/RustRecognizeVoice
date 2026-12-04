@@ -1,0 +1,202 @@
+{
+  "enabled": true,
+  "directory": "xupon/assets/audio-cues",
+  "delay_ms": 2000,
+  "presets": [
+    {
+      "id": "wait-moment",
+      "label": "Só um instante.",
+      "script": "Só um instante.",
+      "purpose": "waiting"
+    },
+    {
+      "id": "wait-preparing",
+      "label": "Já estou preparando a resposta.",
+      "script": "Já estou preparando a resposta.",
+      "purpose": "waiting"
+    },
+    {
+      "id": "wait-checking",
+      "label": "Um momento, por favor.",
+      "script": "Um momento, por favor.",
+      "purpose": "waiting"
+    },
+    {
+      "id": "wait-organizing",
+      "label": "Vou organizar a resposta.",
+      "script": "Vou organizar a resposta.",
+      "purpose": "waiting"
+    },
+    {
+      "id": "wait-thinking",
+      "label": "Deixa eu pensar um pouco.",
+      "script": "Deixa eu pensar um pouco.",
+      "purpose": "waiting"
+    },
+    {
+      "id": "wait-working",
+      "label": "Tô preparando isso pra você.",
+      "script": "Tô preparando isso pra você.",
+      "purpose": "waiting"
+    },
+    {
+      "id": "listen-ready",
+      "label": "Tô ouvindo.",
+      "script": "Tô ouvindo.",
+      "purpose": "listening"
+    },
+    {
+      "id": "listen-continue",
+      "label": "Pode continuar.",
+      "script": "Pode continuar.",
+      "purpose": "listening"
+    },
+    {
+      "id": "listen-following",
+      "label": "Tô acompanhando.",
+      "script": "Tô acompanhando.",
+      "purpose": "listening"
+    },
+    {
+      "id": "listen-go-on",
+      "label": "Pode seguir.",
+      "script": "Pode seguir.",
+      "purpose": "listening"
+    },
+    {
+      "id": "search-sources",
+      "label": "Vou conferir algumas fontes.",
+      "script": "Vou conferir algumas fontes.",
+      "purpose": "research"
+    },
+    {
+      "id": "search-web",
+      "label": "Vou buscar isso na web.",
+      "script": "Vou buscar isso na web.",
+      "purpose": "research"
+    },
+    {
+      "id": "search-look-up",
+      "label": "Deixa eu pesquisar isso.",
+      "script": "Deixa eu pesquisar isso.",
+      "purpose": "research"
+    },
+    {
+      "id": "search-what-is-available",
+      "label": "Vou ver o que encontro na web.",
+      "script": "Vou ver o que encontro na web.",
+      "purpose": "research"
+    },
+    {
+      "id": "found-source",
+      "label": "Achei uma fonte útil.",
+      "script": "Achei uma fonte útil.",
+      "purpose": "research_found"
+    },
+    {
+      "id": "found-relevant",
+      "label": "Encontrei material sobre isso.",
+      "script": "Encontrei material sobre isso.",
+      "purpose": "research_found"
+    },
+    {
+      "id": "found-reference",
+      "label": "Achei uma referência pra essa pergunta.",
+      "script": "Achei uma referência pra essa pergunta.",
+      "purpose": "research_found"
+    },
+    {
+      "id": "found-helpful",
+      "label": "Achei algo que ajuda a responder.",
+      "script": "Achei algo que ajuda a responder.",
+      "purpose": "research_found"
+    },
+    {
+      "id": "bye-for-now",
+      "label": "Até mais.",
+      "script": "Até mais.",
+      "purpose": "farewell",
+      "outcome": "answered"
+    },
+    {
+      "id": "bye-next-time",
+      "label": "Até a próxima.",
+      "script": "Até a próxima.",
+      "purpose": "farewell",
+      "outcome": "answered"
+    },
+    {
+      "id": "bye-call-again",
+      "label": "Se precisar, é só chamar.",
+      "script": "Se precisar, é só chamar.",
+      "purpose": "farewell",
+      "outcome": "answered"
+    },
+    {
+      "id": "bye-take-care",
+      "label": "Se cuida.",
+      "script": "Se cuida.",
+      "purpose": "farewell",
+      "outcome": "answered"
+    },
+    {
+      "id": "bye-pending",
+      "label": "Ficou pendente. Pode me chamar de novo.",
+      "script": "Ficou pendente. Pode me chamar de novo.",
+      "purpose": "farewell",
+      "outcome": "incomplete"
+    },
+    {
+      "id": "bye-retry",
+      "label": "Se quiser tentar de novo, é só me chamar.",
+      "script": "Se quiser tentar de novo, é só me chamar.",
+      "purpose": "farewell",
+      "outcome": "incomplete"
+    },
+    {
+      "id": "bye-pause",
+      "label": "Ficamos por aqui por enquanto. Pode me chamar de novo.",
+      "script": "Ficamos por aqui por enquanto. Pode me chamar de novo.",
+      "purpose": "farewell",
+      "outcome": "incomplete"
+    },
+    {
+      "id": "bye-without-answer",
+      "label": "Não cheguei a responder. Se quiser, me chama de novo.",
+      "script": "Não cheguei a responder. Se quiser, me chama de novo.",
+      "purpose": "farewell",
+      "outcome": "incomplete"
+    },
+    {
+      "id": "error-retry",
+      "label": "Tive um problema agora. Pode tentar de novo.",
+      "script": "Tive um problema agora. Pode tentar de novo.",
+      "purpose": "error"
+    },
+    {
+      "id": "error-unavailable",
+      "label": "Não consegui continuar. Tente mais tarde.",
+      "script": "Não consegui continuar. Tente mais tarde.",
+      "purpose": "error"
+    },
+    {
+      "id": "error-something-went-wrong",
+      "label": "Algo deu errado. Pode tentar novamente.",
+      "script": "Algo deu errado. Pode tentar novamente.",
+      "purpose": "error"
+    },
+    {
+      "id": "error-could-not-finish",
+      "label": "Não consegui concluir agora. Tente de novo daqui a pouco.",
+      "script": "Não consegui concluir agora. Tente de novo daqui a pouco.",
+      "purpose": "error"
+    }
+  ],
+  "research_loop": {
+    "enabled": true,
+    "id": "soft-research-tone",
+    "label": "Toque suave de pesquisa",
+    "file": "soft-research-tone.wav",
+    "gain": 0.45
+  }
+}

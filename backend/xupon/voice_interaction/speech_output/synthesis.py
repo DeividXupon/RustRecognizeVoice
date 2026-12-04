@@ -112,7 +112,7 @@ async def stream_to_output(
 
         if turn.found_task is not None:
             await turn.found_task
-        await output.play(turn, chunks(), started, expressions=expressions)
+        await output.play(turn, chunks(), started, expressions=expressions, reply=True)
         await producer
         turn.metrics.mark("reply_drained")
         publish("voice", id=turn.id, phase="done")

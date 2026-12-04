@@ -22,9 +22,15 @@
     {"command":"wake","after_frame":20}
   ],
   "wake_events": [
+    {"event":"wake_model","word":"Hey Jarvis"},
     {"event":"wake_settings","threshold":0.999622,"confirm_frames":1,"progress":0},
     {"event":"frame","score":1.0,"level_db":-12.5,"sequence":17},
     {"event":"turn_started","id":1,"trigger":"wake"}
+  ],
+  "reply_events": [
+    {"event":"voice_level","id":4,"playing":true,"level_db":-14.0,"reply_timing":{"played_ms":1800,"duration_ms":6300}},
+    {"event":"voice_level","id":4,"playing":true,"level_db":-18.0,"reply_timing":{"played_ms":120,"duration_ms":null}},
+    {"event":"voice_level","id":4,"playing":false,"level_db":-90.0}
   ],
   "diagnostic_events": [
     {"event":"session_reset","id":3},

@@ -1,6 +1,7 @@
 # Install openwakeword separately with --no-deps for the ONNX-only runtime.
 # Native audio needs PortAudio, and optional denoising uses SpeexDSP.
 numpy==1.26.4
+onnx==1.19.1
 onnxruntime==1.23.2
 onnx-asr==0.12.0
 huggingface-hub==1.33.0

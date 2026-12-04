@@ -18,6 +18,10 @@ Xupon opens format 6 databases and upgrades earlier formats in a transaction. Th
 
 Regional and provider preferences are scoped to the selected `XUPON_CONFIG_DIR`. The database overlays the shipped defaults. Explicit launch flags, process variables and the launcher's `.env` select overrides in that order. The voice process loads a consistent snapshot at startup. Each settings revision stores the names of changed fields and its application result. Readiness applies the revision used by the actual worker generation. Saving during a turn defers the restart until the voice interaction is idle.
 
+The wake-word selection and uploaded model names belong to the installation. Uploaded ONNX classifiers live in `data/wake-models/` under their content digests. Repeating an upload of the same bytes reuses the stored entry. Model selection uses the worker's settings revision and idle restart.
+
+Audio cue profiles store local texts by speech language in SQLite. Generated recordings live under `data/audio-cues/`. The repository ships a read-only default profile in the worker assets. A fresh installation selects that profile. A saved selection takes priority, and a previously installed audio catalog in `config/waiting-audio*.json` or the private `data/audio-cues/personal/` directory is available as the personal profile before profile settings are first saved.
+
 ElevenLabs, Kilo Gateway, Groq and OpenRouter keys are stored in private credential files or supplied through the environment. The dashboard saves the Kilo, Groq and OpenRouter keys at `data/dashboard/<provider>/api-key` with owner-only access. The dashboard saves Google ADC under `data/dashboard/google/` within the installation. An explicit `GOOGLE_APPLICATION_CREDENTIALS` can select another file. The dashboard shows only the configured status.
 
 ## Conversation and diagnostics

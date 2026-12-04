@@ -14,7 +14,8 @@ from xupon.adapters.wake_word.openwakeword.scorer import (
 from xupon.bootstrap.calendar import calendar_service
 from xupon.bootstrap.cli import WorkerOptions
 from xupon.bootstrap.protocol import WorkerCommand, emit, start_input
-from xupon.bootstrap.providers import Providers, waiting_bank
+from xupon.bootstrap.cue_voice import playback_bank
+from xupon.bootstrap.providers import Providers
 from xupon.bootstrap.regional import message as localized
 from xupon.bootstrap.reminders import notification_settings, reminder_scheduler
 from xupon.bootstrap.tools import start_research
@@ -27,7 +28,7 @@ def listen_streaming(args: WorkerOptions) -> None:
     from xupon.adapters.audio.windows_host.client import AudioHost
     from xupon.voice_interaction.turns.pipeline import Conversation
 
-    model, issue = load_model(args.model)
+    model, issue = load_model(args.model, getattr(args, "wake_extractors", None))
     commands: queue.Queue[WorkerCommand] = queue.Queue(maxsize=32)
     from xupon.features.calendar.service import CalendarBrowser
 
@@ -69,7 +70,7 @@ def listen_streaming(args: WorkerOptions) -> None:
                     api,
                     answers,
                     voice,
-                    waiting_bank(voice) if voice else None,
+                    playback_bank(voice, providers.settings) if voice else None,
                     speaker_api=providers.speaker_identifier(),
                 )
                 if answers:

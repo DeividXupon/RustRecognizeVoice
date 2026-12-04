@@ -22,13 +22,28 @@ Automatic audio uses the installed WASAPI host on Windows or WSL and the portabl
 | `--audio` | Open the dashboard with audio enabled. `make dev` supplies this option. |
 | `--list-devices`, `--device INDEX` | Inspect the WASAPI endpoints or list PortAudio inputs with the system default marked `*`. Use an index to override the input. |
 | `--pipeline MODE` | Use `auto` for system selection, `legacy` for portable audio, or `streaming` to require the WASAPI host. |
-| `--model PATH`, `--word LABEL` | Select the ONNX wake classifier and its display name. Keep shared extractors beside the classifier. |
+| `--model PATH`, `--word LABEL` | Override the saved wake classifier or its display name for this launch. An explicit classifier path uses the shared extractors beside that file. |
 | `--threshold SCORE`, `--confirm-frames COUNT`, `--cooldown-ms MS` | Set minimum score, consecutive 80 ms frames, and minimum time between activations. Use the measured settings for your classifier. [Detector evaluation](../wake-word.md) |
 | `--raw-audio`, `--denoise` | Raw audio is the default. Select optional noise reduction explicitly and evaluate the detector with the same preprocessing. |
 | `--playback-backend BACKEND` | Choose `auto`, `windows` or `pulse`. In the portable pipeline, automatic output uses the installed Windows player on WSL or the system output. |
 | `--python PATH`, `--cloud-project PROJECT_ID` | Override the worker's Python interpreter or the Google Cloud project for one invocation. |
 
 A relative path supplied with `--model` is resolved from your shell's current directory. The default model path is relative to the installation.
+
+In the `make run` eyes view, the purple bar at the top shows the highest wake-word score from the last second. The bar interpolates between the levels below and eases into each new position over 240 ms. An activation also depends on frame confirmation and cooldown. [Detector settings](../wake-word.md#reproduce-the-detector-settings)
+
+| Wake-word score as a percentage of the threshold | Bar fill |
+| --- | --- |
+| 0% | 0% |
+| 2.5% | 10% |
+| 10% | 25% |
+| 25% | 50% |
+| 50% | 75% |
+| 100% or higher | 100% |
+
+While Xupon captures a spoken request, plasma filaments with a cyan core and a saturated blue halo flow inward from both sides of the terminal. The microphone level controls their brightness, speed and curvature. Sudden increases add brief branches. A moving blue gradient lights the outer part of each eye and blends into violet toward the center. The effect fades during pauses. Voice playback has its own waveform below the eyes.
+
+During a spoken reply, the caption above the eyes reveals one word at a time at regular intervals tied to the audio. Once the window reaches fifteen words, the oldest word crumbles away to the left and the shared words slide left intact. Each new word starts assembling from particles as soon as its transition begins. The last word enters during the final word interval and the caption clears when playback ends.
 
 ## Dashboard and panels
 

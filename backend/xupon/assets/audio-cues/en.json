@@ -1,0 +1,202 @@
+{
+  "enabled": true,
+  "directory": "xupon/assets/audio-cues",
+  "delay_ms": 2000,
+  "presets": [
+    {
+      "id": "wait-moment",
+      "label": "Just a moment.",
+      "script": "Just a moment.",
+      "purpose": "waiting"
+    },
+    {
+      "id": "wait-preparing",
+      "label": "I'm putting the answer together.",
+      "script": "I'm putting the answer together.",
+      "purpose": "waiting"
+    },
+    {
+      "id": "wait-checking",
+      "label": "One moment, please.",
+      "script": "One moment, please.",
+      "purpose": "waiting"
+    },
+    {
+      "id": "wait-organizing",
+      "label": "Let me put the answer in order.",
+      "script": "Let me put the answer in order.",
+      "purpose": "waiting"
+    },
+    {
+      "id": "wait-thinking",
+      "label": "Let me think for a moment.",
+      "script": "Let me think for a moment.",
+      "purpose": "waiting"
+    },
+    {
+      "id": "wait-working",
+      "label": "I'm working on that for you.",
+      "script": "I'm working on that for you.",
+      "purpose": "waiting"
+    },
+    {
+      "id": "listen-ready",
+      "label": "I'm listening.",
+      "script": "I'm listening.",
+      "purpose": "listening"
+    },
+    {
+      "id": "listen-continue",
+      "label": "Go ahead.",
+      "script": "Go ahead.",
+      "purpose": "listening"
+    },
+    {
+      "id": "listen-following",
+      "label": "I'm still with you.",
+      "script": "I'm still with you.",
+      "purpose": "listening"
+    },
+    {
+      "id": "listen-go-on",
+      "label": "Keep going.",
+      "script": "Keep going.",
+      "purpose": "listening"
+    },
+    {
+      "id": "search-sources",
+      "label": "I'll check a few sources.",
+      "script": "I'll check a few sources.",
+      "purpose": "research"
+    },
+    {
+      "id": "search-web",
+      "label": "I'll look that up online.",
+      "script": "I'll look that up online.",
+      "purpose": "research"
+    },
+    {
+      "id": "search-look-up",
+      "label": "Let me look into that.",
+      "script": "Let me look into that.",
+      "purpose": "research"
+    },
+    {
+      "id": "search-what-is-available",
+      "label": "I'll see what I can find online.",
+      "script": "I'll see what I can find online.",
+      "purpose": "research"
+    },
+    {
+      "id": "found-source",
+      "label": "I found a useful source.",
+      "script": "I found a useful source.",
+      "purpose": "research_found"
+    },
+    {
+      "id": "found-relevant",
+      "label": "I found some relevant information.",
+      "script": "I found some relevant information.",
+      "purpose": "research_found"
+    },
+    {
+      "id": "found-reference",
+      "label": "I found a reference for that question.",
+      "script": "I found a reference for that question.",
+      "purpose": "research_found"
+    },
+    {
+      "id": "found-helpful",
+      "label": "I found something that helps answer that.",
+      "script": "I found something that helps answer that.",
+      "purpose": "research_found"
+    },
+    {
+      "id": "bye-for-now",
+      "label": "Talk to you later.",
+      "script": "Talk to you later.",
+      "purpose": "farewell",
+      "outcome": "answered"
+    },
+    {
+      "id": "bye-next-time",
+      "label": "See you next time.",
+      "script": "See you next time.",
+      "purpose": "farewell",
+      "outcome": "answered"
+    },
+    {
+      "id": "bye-call-again",
+      "label": "Call me if you need anything else.",
+      "script": "Call me if you need anything else.",
+      "purpose": "farewell",
+      "outcome": "answered"
+    },
+    {
+      "id": "bye-take-care",
+      "label": "Take care.",
+      "script": "Take care.",
+      "purpose": "farewell",
+      "outcome": "answered"
+    },
+    {
+      "id": "bye-pending",
+      "label": "That's still open. Call me again if you'd like.",
+      "script": "That's still open. Call me again if you'd like.",
+      "purpose": "farewell",
+      "outcome": "incomplete"
+    },
+    {
+      "id": "bye-retry",
+      "label": "You can call me again to try another time.",
+      "script": "You can call me again to try another time.",
+      "purpose": "farewell",
+      "outcome": "incomplete"
+    },
+    {
+      "id": "bye-pause",
+      "label": "We'll leave it here for now. You can call me again.",
+      "script": "We'll leave it here for now. You can call me again.",
+      "purpose": "farewell",
+      "outcome": "incomplete"
+    },
+    {
+      "id": "bye-without-answer",
+      "label": "I didn't get to answer. Call me again if you'd like.",
+      "script": "I didn't get to answer. Call me again if you'd like.",
+      "purpose": "farewell",
+      "outcome": "incomplete"
+    },
+    {
+      "id": "error-retry",
+      "label": "I ran into a problem. You can try again.",
+      "script": "I ran into a problem. You can try again.",
+      "purpose": "error"
+    },
+    {
+      "id": "error-unavailable",
+      "label": "I couldn't continue. Try again in a bit.",
+      "script": "I couldn't continue. Try again in a bit.",
+      "purpose": "error"
+    },
+    {
+      "id": "error-something-went-wrong",
+      "label": "Something went wrong. You can try again.",
+      "script": "Something went wrong. You can try again.",
+      "purpose": "error"
+    },
+    {
+      "id": "error-could-not-finish",
+      "label": "I couldn't finish just now. Try again in a moment.",
+      "script": "I couldn't finish just now. Try again in a moment.",
+      "purpose": "error"
+    }
+  ],
+  "research_loop": {
+    "enabled": true,
+    "id": "soft-research-tone",
+    "label": "Soft research tone",
+    "file": "soft-research-tone.wav",
+    "gain": 0.45
+  }
+}

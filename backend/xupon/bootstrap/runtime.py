@@ -9,9 +9,10 @@ from pathlib import Path
 from uuid import uuid4
 
 from xupon.bootstrap.cli import WorkerOptions, audio_pipeline, dispatch
+from xupon.bootstrap.protocol import emit
 from xupon.bootstrap.regional import regional
 from xupon.storage import activity, telemetry
-from xupon.storage.configuration import pin, unpin
+from xupon.storage.configuration import pin, profile, unpin
 from xupon.storage.database import Database, activate
 from xupon.storage.lifecycle import (
     attach_revision,
@@ -21,6 +22,7 @@ from xupon.storage.lifecycle import (
     notify,
 )
 from xupon.storage.migration import initialize
+from xupon.voice_interaction.wake_word import models
 
 
 @contextmanager
@@ -39,6 +41,16 @@ def listening_storage(args: WorkerOptions) -> Iterator[None]:
         activate(database)
         regional.cache_clear()
         attach_revision(database, run_id, pin(database))
+        if args.managed_wake_model and not args.text_only:
+            settings = profile("wake") or {}
+            catalog = models.catalog(database.root, settings)
+            classifier = catalog[models.active_id(settings, catalog)]
+            args.model = classifier.path
+            args.wake_extractors = database.root / "models"
+            if not args.wake_threshold_override:
+                args.threshold = classifier.threshold
+            if args.word is None:
+                emit("wake_model", word=classifier.name)
         runtime = telemetry.Runtime(database, run_id)
         observer = activity.Activity(
             runtime, mode, not args.no_answer, not args.no_voice, args.model.name

@@ -9,6 +9,7 @@ from xupon.voice_interaction.speech_output.output import (
     PlaybackLevels,
     pcm_chunks,
 )
+from xupon.voice_interaction.speech_output.reactions import ExpressionTrack
 from tests.support.turns import FakeHost
 
 
@@ -78,6 +79,7 @@ class OutputLevelTests(unittest.IsolatedAsyncioTestCase):
         (first,) = await self.report(output_id, "started", 480)
         self.assertEqual(first["id"], 1)
         self.assertTrue(first["playing"])
+        self.assertNotIn("reply_timing", first)
         self.assertAlmostEqual(first["level_db"], -6.02, places=2)
         (silent,) = await self.report(output_id, "progress", 2880)
         self.assertEqual(silent["level_db"], -90)
@@ -93,6 +95,43 @@ class OutputLevelTests(unittest.IsolatedAsyncioTestCase):
         )
         self.assertEqual(sum(not event["playing"] for event in self.events), 1)
         self.assertEqual(await self.report(output_id, "progress", 7200), [])
+
+    async def test_reply_clock_uses_the_device_and_adds_duration_when_ready(
+        self,
+    ) -> None:
+        """Given streaming reply PCM submitted to a clocked device,
+        When the device starts and more audio becomes available,
+        Then captions get audible progress and the measured duration once known.
+
+        Source: docs/engineering/frontend-worker.md#terminal-and-worker
+        """
+        turn = Turn(1, "", [], Metrics(1, "/dev/null"))
+        track = ExpressionTrack()
+        task = asyncio.create_task(
+            self.output.play(
+                turn,
+                pcm_chunks(bytes(48000)),
+                lambda: None,
+                expressions=track,
+                reply=True,
+            )
+        )
+        self.tasks.append(task)
+        await self.until(lambda: bool(self.host.finishes))
+        output = self.host.finishes[0]
+        (started,) = await self.report(output, "started", 2400)
+        self.assertEqual(
+            started["reply_timing"], {"played_ms": 100, "duration_ms": None}
+        )
+        track.duration = 1.0
+        (progress,) = await self.report(output, "progress", 12000)
+        self.assertEqual(
+            progress["reply_timing"], {"played_ms": 500, "duration_ms": 1000}
+        )
+        await self.report(output, "drained", 24000)
+        self.assertTrue(await task)
+        self.assertFalse(self.events[-1]["playing"])
+        self.assertNotIn("reply_timing", self.events[-1])
 
     async def test_cancel_clears_meter_and_old_progress_cannot_change_new_output(
         self,

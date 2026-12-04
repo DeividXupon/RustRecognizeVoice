@@ -76,7 +76,9 @@ def reset_model(model: WakeModel) -> None:
     model.reset()
 
 
-def load_model(path: Path) -> tuple[WakeModel | None, str | None]:
+def load_model(
+    path: Path, shared: Path | None = None
+) -> tuple[WakeModel | None, str | None]:
     """Validate the binary classifier and its companion models. Return a displayable error on failure."""
     if not path.is_file():
         return None, localized(
@@ -84,7 +86,7 @@ def load_model(path: Path) -> tuple[WakeModel | None, str | None]:
         )
     if path.suffix.lower() != ".onnx":
         return None, localized("scorer.select_an_openwakeword_model_in_onnx")
-    shared = path.parent
+    shared = shared or path.parent
     missing = [
         name
         for name in ("melspectrogram.onnx", "embedding_model.onnx")
