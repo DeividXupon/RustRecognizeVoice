@@ -4,6 +4,8 @@ import { currentPage, Navigation } from './navigation'
 import { Overview } from './overview'
 import { Agenda, ConversationView, People } from './household'
 import { Personalities } from './personalities'
+import { WakeModels } from './wake-models'
+import { AudioCues } from './audio-cues'
 import { Sessions } from './sessions'
 import { Timeline, TurnView } from './timeline'
 import { Main } from './ui/main'
@@ -105,6 +107,8 @@ function App() {
         {page === 'sessions' && <Sessions t={t} zone={zone} />}
         {page === 'agenda' && <Agenda t={t} zone={zone} />}
         {page === 'personality' && <Personalities t={t} />}
+        {page === 'wake' && <WakeModels t={t} />}
+        {page === 'audioCues' && <AudioCues t={t} />}
         {page === 'people' && <People t={t} zone={zone} />}
         {setup && (failed || !settings ? (
           <Card><CardContent><p>{failed ? t.load_failed : t.loading}</p>

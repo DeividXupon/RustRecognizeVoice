@@ -56,7 +56,7 @@ Para usar a saída do Windows no modo legacy, execute `python3 scripts/setup-win
 3. Use `bash scripts/run.sh --no-transcription` para separar o teste de ativação dos serviços de rede. Na tela, observe o score e o limiar enquanto diz a palavra. O score é uma saída do classificador, em uma escala própria.
 4. Ajuste `+` (ou `=`) para elevar o limiar, ou `-` para baixá-lo em passos de 0,01. Anote tanto falhas de detecção quanto ativações por conversa, ruído e TV. A mudança não reescreve o ONNX.
 
-Para restaurar os parâmetros do classificador Xupon avaliado, reinicie ou use `bash scripts/run.sh --threshold 0.999622 --confirm-frames 1 --cooldown-ms 2000`. O detector avalia blocos de 80 ms. Com uma confirmação, só a subida do limiar aciona o chamado. É preciso cair abaixo do limiar e respeitar o intervalo mínimo de 2 s para acionar outra vez. `--confirm-frames` aceita 1 a 25. Reiniciar o detector aquece a inferência com 50 blocos de silêncio sintético sem emitir ativações. [Métricas e limitações da avaliação](../wake-word.md)
+Para reproduzir os parâmetros da avaliação do Xupon, use `bash scripts/run.sh --threshold 0.999622 --confirm-frames 1 --cooldown-ms 2000` com o modelo Xupon selecionado. O detector avalia blocos de 80 ms. Com uma confirmação, só a subida do limiar aciona o chamado. É preciso cair abaixo do limiar e respeitar o intervalo mínimo de 2 s para acionar outra vez. `--confirm-frames` aceita 1 a 25. Reiniciar o detector aquece a inferência com 50 blocos de silêncio sintético sem emitir ativações. [Métricas e limitações da avaliação](../wake-word.md)
 
 ## Medir a demora até a resposta
 

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Download and verify the shared models. Supply the trained Xupon classifier separately."""
+"""Download and verify the shared audio models and optional detection fixture."""
 
 import argparse
 import hashlib
@@ -84,9 +84,7 @@ def main() -> None:
             temporary.replace(target)
         finally:
             temporary.unlink(missing_ok=True)
-    print(
-        "Shared audio models are ready. Supply the trained Xupon classifier separately."
-    )
+    print("Shared audio models are ready.")
 
 
 if __name__ == "__main__":

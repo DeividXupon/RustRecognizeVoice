@@ -258,9 +258,6 @@ class VoiceWorker:
             try:
                 if not self._play(clip["path"], request, clip):
                     continue
-                research = self.waiting_bank.research_clip()
-                if research is None:
-                    continue
                 # Research selection may arrive after the first preset. Final text, cancellation or
                 # shutdown ends the wait.
                 while (
@@ -283,7 +280,10 @@ class VoiceWorker:
                     continue
                 if request.ready.wait(0.4):
                     continue
-                if self._play(research["path"], request, research):
+                research = self.waiting_bank.research_clip()
+                if research is not None and self._play(
+                    research["path"], request, research
+                ):
                     self._play_research_loop(request, stop_on_found=True)
             except Exception:
                 # A preset is optional. Keep the final reply available if it fails.

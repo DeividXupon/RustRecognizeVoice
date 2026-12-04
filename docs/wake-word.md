@@ -1,12 +1,14 @@
 # Wake-word model and training
 
-The evaluated Xupon classifier takes float32 embeddings of shape `[batch, 16, 96]` and returns one score per example. Supply `models/xupon.onnx` separately. Setup downloads the two shared openWakeWord extractors, `melspectrogram.onnx` and `embedding_model.onnx`. The classifier determines the phrase it recognizes. The `--word` option sets its display label.
+The evaluated Xupon classifier takes float32 embeddings of shape `[batch, 16, 96]` and returns one score per example. The terminal distribution includes Xupon and Hey Jarvis. Setup downloads the shared openWakeWord extractors, `melspectrogram.onnx` and `embedding_model.onnx`, into `models/`. A file named `models/xupon.onnx` or `models/hey_jarvis_v0.1.onnx` takes precedence over its bundled counterpart. Hey Jarvis is the pretrained openWakeWord model distributed under CC BY-NC-SA 4.0. [openWakeWord model license](https://github.com/dscripka/openWakeWord#license)
+
+In **Setup → Wake word**, upload a self-contained openWakeWord classifier as an `.onnx` file up to 8 MiB. The browser sends the file to the Xupon host, which checks for a compatible embedding input and single probability output before storing it under `data/wake-models/`. Select a model to apply it after the current interaction. Xupon starts at 0.75 with one confirming frame and a two-second cooldown. Hey Jarvis and uploaded classifiers start at 0.5. The classifier determines the recognized phrase. The name entered with the upload and the `--word` flag are display labels.
 
 ## Reproduce the detector settings
 
 With openWakeWord 0.6.0, the backend feeds mono PCM16 at 16 kHz in blocks of 1,280 samples. At startup it feeds 50 silent blocks and discards their scores. Live resets after activation, playback or device changes restore a copy of this warmed state. This keeps prior speech out of the next prediction and lets the microphone continue delivering 20 ms blocks. The adapter snapshots the temporal buffers of the pinned ONNX implementation. On an openWakeWord upgrade, verify that successive resets still reproduce the original per-frame scores. [Reset regression](../tests/backend/wake/integration/test_detector_reset.py)
 
-The evaluated policy accepts the first rising edge at **0.999622** with one confirming frame and a **2-second cooldown**. A crossing inside the cooldown is discarded. The score must drop below threshold and rise again to trigger another event.
+The evaluation used a threshold of **0.999622**, one confirming frame and a **2-second cooldown**. To use those settings in the terminal, pass `--threshold 0.999622 --confirm-frames 1 --cooldown-ms 2000`. A crossing inside the cooldown is discarded. The score must drop below threshold and rise again to trigger another event.
 
 The expected SHA-256 of the evaluated classifier is `59d2a29646b86de48d9443662fe18b2be7edac1c844dcbdff7ae46d6e104ea98`. From the repository root, check a local mono WAV against the reference implementation:
 
@@ -29,7 +31,7 @@ The positive test represents eight voices and 90 original recordings. Augmentati
 
 ## Change the activation policy
 
-The Python worker owns the threshold crossing and publishes each accepted wake. Both voice modes use that decision. The Rust CLI supplies the defaults and the terminal displays the reported settings. Update the shared frame sequences when intentionally changing the policy. [Worker policy](../backend/xupon/voice_interaction/wake_word/policy.py) · [CLI defaults](../frontend/src/cli.rs) · [Frame fixtures](../contracts/wake-policy.json)
+The Python worker owns the threshold crossing and publishes each accepted wake. Both voice modes use that decision. The worker uses the selected classifier's threshold unless the invocation supplies `--threshold`. The terminal displays the reported settings. Update the shared frame sequences when intentionally changing the policy. [Worker policy](../backend/xupon/voice_interaction/wake_word/policy.py) · [CLI defaults](../frontend/src/cli.rs) · [Frame fixtures](../contracts/wake-policy.json)
 
 ```sh
 .venv/bin/python scripts/test-backend.py test_wake_policy

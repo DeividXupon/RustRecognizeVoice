@@ -36,6 +36,7 @@ MODEL_DEFAULTS = PROVIDER_DEFAULTS | SEARCH_DEFAULTS
 
 FIELDS = {
     "audio": ("windows_output_device", "windows_output_name"),
+    "audio_cues": ("audio_cue_profile", "audio_cue_profiles"),
     "cloud": ("project_id",),
     "personality": ("active_id", "profiles"),
     "pipeline": (
@@ -77,6 +78,7 @@ FIELDS = {
         *SEARCH_DEFAULTS,
     ),
     "speakers": ("enabled", "model"),
+    "wake": ("wake_model_id", "models", "wake_thresholds"),
     "tts": (
         "provider",
         "voice_id",

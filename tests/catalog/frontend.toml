@@ -9,4 +9,6 @@
 "tests/e2e/test_packaging.py" = "frontend/src/backend_client/launcher.rs"
 "tests/e2e/test_request_payloads.py" = "frontend/src/dashboard/http.rs"
 "tests/e2e/test_web_dashboard.py" = "frontend/src/dashboard"
+"tests/e2e/test_wake_models.py" = "frontend/src/dashboard"
+"tests/e2e/test_audio_cues.py" = "frontend/src/dashboard"
 "frontend/src/dashboard/net.rs" = "frontend/src/dashboard"

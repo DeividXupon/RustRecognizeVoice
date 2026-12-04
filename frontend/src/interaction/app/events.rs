@@ -69,6 +69,7 @@ impl App {
                 self.barge_in = barge_in;
                 self.output_device = output_device;
             }
+            WorkerEvent::WakeModel { word } => self.word = word,
             WorkerEvent::WakeSettings {
                 threshold,
                 confirm_frames,

@@ -11,6 +11,7 @@ from unittest.mock import Mock, patch
 from tests.support.playback import mock_audio, wav
 from xupon.adapters.tts.elevenlabs.voice import ElevenLabsVoice, load_voice_config
 from xupon.voice_interaction.speech_output.ports import VoiceError
+from xupon.voice_interaction.speech_output.cue_cache import CueGenerator, render_once
 from xupon.adapters.tts.elevenlabs.voice import waiting_bank as load_bank
 from xupon.voice_interaction.speech_output.waiting_audio import (
     WaitingAudioBank,
@@ -21,6 +22,37 @@ from xupon.voice_interaction.speech_output.waiting_audio import (
 
 
 class BankTests(unittest.TestCase):
+    def test_first_selection_generates_a_missing_cue_once(self) -> None:
+        """Given an uncached feedback cue and a background synthesizer,
+        When the assistant selects the cue before and after its WAV is published,
+        Then the first selection continues immediately and later selections reuse one recording.
+
+        Source: docs/engineering/voice-interaction.md#stream-a-spoken-reply
+        """
+        with tempfile.TemporaryDirectory() as root:
+            path = Path(root) / "cue.wav"
+            clip = dict(id="waiting", label="Wait", script="One moment.", path=path)
+            published = threading.Event()
+            synthesize = Mock(return_value=wav())
+
+            def render_then_notify(destination, text, synth):
+                try:
+                    return render_once(destination, text, synth)
+                finally:
+                    published.set()
+
+            with patch(
+                "xupon.voice_interaction.speech_output.cue_cache.render_once",
+                side_effect=render_then_notify,
+            ):
+                bank = WaitingAudioBank([clip])
+                bank.request_generation = CueGenerator(synthesize).request
+                self.assertIsNone(bank.choose())
+                self.assertTrue(published.wait(2))
+                self.assertEqual(bank.choose(), clip)
+                self.assertEqual(bank.choose(), clip)
+                synthesize.assert_called_once_with("One moment.")
+
     def test_farewell_groups_do_not_mix_and_keep_separate_repeat_history(self) -> None:
         """Given a bank of local voice presets,
         When farewells are selected for different outcomes,

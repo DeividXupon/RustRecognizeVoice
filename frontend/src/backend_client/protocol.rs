@@ -141,6 +141,9 @@ pub enum WorkerEvent {
         barge_in: bool,
         output_device: String,
     },
+    WakeModel {
+        word: String,
+    },
     WakeSettings {
         threshold: f64,
         confirm_frames: u8,

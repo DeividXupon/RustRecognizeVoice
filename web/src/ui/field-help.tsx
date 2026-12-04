@@ -3,14 +3,14 @@ import * as Tooltip from '@radix-ui/react-tooltip'
 import { PickerContainer } from './picker-container'
 import { CircleHelp, Info } from 'lucide-react'
 
-export function FieldHelp({ label, notes, children, side = 'bottom' }: { label: string; notes: string[]; children?: ReactNode; side?: 'top' | 'bottom' }) {
+export function FieldHelp({ label, notes, children, side = 'bottom', triggerClassName }: { label: string; notes: string[]; children?: ReactNode; side?: 'top' | 'bottom'; triggerClassName?: string }) {
   const container = useContext(PickerContainer)
   const [open, setOpen] = useState(false)
   if (!notes.length) return null
   return <Tooltip.Provider delayDuration={200}>
     <Tooltip.Root open={open} onOpenChange={setOpen}>
       <Tooltip.Trigger asChild>
-        <button type="button" className={children ? 'cascade-title-help' : 'field-help'} aria-label={label} onClick={event => {
+        <button type="button" className={triggerClassName ?? (children ? 'cascade-title-help' : 'field-help')} aria-label={label} onClick={event => {
           event.preventDefault()
           setOpen(true)
         }}>

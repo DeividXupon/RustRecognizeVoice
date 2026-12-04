@@ -24,6 +24,10 @@ impl Admin {
         if let Some(project) = &args.cloud_project {
             command.env("XUPON_DASHBOARD_PROJECT", project);
         }
+        command.env(
+            "XUPON_DASHBOARD_WAKE_LOCKED",
+            if args.explicit_model { "1" } else { "0" },
+        );
         let mut child = command
             .args(["-u", "-m", "xupon.bootstrap.dashboard"])
             .stdin(Stdio::piped())

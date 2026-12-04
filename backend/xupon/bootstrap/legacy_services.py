@@ -8,7 +8,8 @@ from typing import TYPE_CHECKING
 
 from xupon.adapters.weather.open_meteo.forecast import OpenMeteo
 from xupon.bootstrap.cli import WorkerOptions
-from xupon.bootstrap.providers import Providers, waiting_bank
+from xupon.bootstrap.cue_voice import playback_bank
+from xupon.bootstrap.providers import Providers
 from xupon.conversation.legacy_memory import LegacyConversationMemory
 from xupon.conversation.ports import InputSource
 from xupon.conversation.tools import Research
@@ -113,7 +114,10 @@ def prepare_voice(
 
     synth = providers.synthesizer(streaming=False, lifecycle=lifecycle, emit=emit)
     return VoiceWorker(
-        synth, emit, args.playback_backend, waiting_bank=waiting_bank(synth)
+        synth,
+        emit,
+        args.playback_backend,
+        waiting_bank=playback_bank(synth, providers.settings),
     )
 
 

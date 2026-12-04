@@ -1,6 +1,7 @@
 """Behavior tests for waiting audio."""
 
 import threading
+from types import SimpleNamespace
 from unittest.mock import Mock
 
 from tests.support.playback import FakePlayer, wait_until, wav
@@ -17,10 +18,42 @@ class WaitingFlowTests(WaitingFlowFixture):
         def completed() -> bool:
             """Read the end of the public event sequence."""
             worker.poll()
-            return bool(events) and events[-1]["phase"] == "done"
+            return bool(events) and events[-1].get("phase") == "done"
 
         self.assertTrue(wait_until(completed), events)
         self.assertFalse(worker.output_active.is_set())
+
+    def test_only_batch_reply_reports_caption_clock(self) -> None:
+        """Given a local filler and a synthesized reply with known duration,
+        When each is played by the batch worker,
+        Then only the reply publishes its audible position and duration for captions.
+
+        Source: docs/engineering/frontend-worker.md#terminal-and-worker
+        """
+        filler, reply = FakePlayer(), FakePlayer()
+        for player in (filler, reply):
+            player.voice_level = -16.0
+            player.position_seconds = 0.25
+            player.envelope = SimpleNamespace(duration=1.0)
+        factory = Mock(side_effect=[filler, reply])
+        worker, events, _, _ = self.create(factory=factory)
+        self.assertTrue(worker.begin(1))
+
+        def latest_playback() -> dict[str, object] | None:
+            """Poll the worker for the most recent audible output meter."""
+            worker.poll()
+            return next((e for e in reversed(events) if e.get("playing")), None)
+
+        self.assertTrue(wait_until(lambda: latest_playback() is not None))
+        self.assertNotIn("reply_timing", latest_playback())
+        self.assertTrue(worker.start(1, "Uma resposta falada."))
+        filler.active = False
+        self.assertTrue(wait_until(lambda: "reply_timing" in (latest_playback() or {})))
+        self.assertEqual(
+            latest_playback()["reply_timing"], {"played_ms": 250, "duration_ms": 1000}
+        )
+        reply.active = False
+        self.assert_reply_done(worker, events)
 
     def test_research_notice_is_once_after_initial_filler_and_does_not_overlap_final(
         self,

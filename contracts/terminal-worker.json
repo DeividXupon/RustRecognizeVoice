@@ -22,6 +22,7 @@
     {"command":"wake","after_frame":20}
   ],
   "wake_events": [
+    {"event":"wake_model","word":"Hey Jarvis"},
     {"event":"wake_settings","threshold":0.999622,"confirm_frames":1,"progress":0},
     {"event":"frame","score":1.0,"level_db":-12.5,"sequence":17},
     {"event":"turn_started","id":1,"trigger":"wake"}

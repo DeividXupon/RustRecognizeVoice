@@ -56,7 +56,8 @@ def _listen_legacy(args: WorkerOptions, lifecycle: contextlib.ExitStack) -> None
     from xupon.adapters.audio.portaudio.microphone import Microphone
     from xupon.voice_interaction.speech_output.reactions import prepare_speech
 
-    model, issue = (None, None) if args.text_only else load_model(args.model)
+    shared = getattr(args, "wake_extractors", None)
+    model, issue = (None, None) if args.text_only else load_model(args.model, shared)
     transcriber: CommandTranscriber | None = None
     speech_ready = False
     api: SpeechRecognizer | None = None

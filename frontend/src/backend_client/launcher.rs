@@ -111,13 +111,19 @@ pub(super) fn apply_worker_options(args: &Args, command: &mut Command) {
     command
         .arg("--playback-backend")
         .arg(&args.playback_backend)
-        .arg("--model")
-        .arg(&args.model)
         .arg("--pipeline")
         .arg(&args.pipeline)
-        .args(["--threshold", &args.threshold.to_string()])
         .args(["--confirm-frames", &args.confirm_frames.to_string()])
         .args(["--cooldown-ms", &args.cooldown_ms.to_string()]);
+    if args.explicit_model {
+        command.arg("--model").arg(&args.model);
+    }
+    if args.explicit_word {
+        command.args(["--word", &args.word]);
+    }
+    if args.explicit_threshold {
+        command.args(["--threshold", &args.threshold.to_string()]);
+    }
     if args.no_transcription {
         command.arg("--no-transcription");
     }

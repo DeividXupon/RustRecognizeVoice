@@ -32,15 +32,15 @@ O bootstrap reaproveita Python 3.11 ou 3.12 e Rust a partir da versão 1.88. Se 
 
 Para desenvolver, rode `make setup` com os pré-requisitos locais instalados. Ele instala as ferramentas de desenvolvimento e ativa as verificações de commit neste clone. [Comandos de desenvolvimento](../../AGENTS.md#verify-a-change)
 
-**Forneça o classificador da palavra de ativação separadamente.** Para reconhecer “Xupon”, coloque `xupon.onnx` em `models/`, junto de `melspectrogram.onnx` e `embedding_model.onnx`. A ausência do classificador deixa o detector aguardando o modelo. Confira a procedência do pacote recebido e a [avaliação do detector](../wake-word.md).
+Xupon é a palavra de ativação padrão. Abra **Configuração → Palavra de ativação** no painel web para selecionar o modelo Hey Jarvis ou enviar um classificador `.onnx` pelo navegador. O setup instala os extratores compartilhados em `models/`. [Avaliação do detector](../wake-word.md)
 
 ### Experimentar outro classificador
 
-Se você ainda não tem o classificador Xupon, pode verificar o reconhecimento com o modelo público “hey jarvis”.
+Para verificar o reconhecimento com o modelo público Hey Jarvis por linha de comando, rode:
 
 ```sh
 .venv/bin/python scripts/download-models.py --test-model
-make dev ARGS='--no-transcription --model models/hey_jarvis_v0.1.onnx --word "hey jarvis"'
+make dev ARGS='--no-transcription --model models/hey_jarvis_v0.1.onnx --word "Hey Jarvis" --threshold 0.5'
 ```
 
 Diga a frase para a qual o classificador foi treinado. `--word` altera o rótulo da interface. Ajuste o limiar ao seu classificador e ao ambiente. Para preparar os extratores em outra pasta, use `python3 scripts/download-models.py --output /pasta/dos/modelos`.

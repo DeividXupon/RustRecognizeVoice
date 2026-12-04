@@ -44,7 +44,11 @@ fn enrollment_and_identity_challenge_show_the_current_spoken_prompt() {
 fn calibrated_threshold_and_score_keep_six_decimals() {
     crate::i18n::use_portuguese_for_test();
     for (width, height) in [(36, 16), (66, 16), (100, 28)] {
-        let mut app = App::new(&crate::cli::Args::parse_from(["xupon"]));
+        let mut app = App::new(&crate::cli::Args::parse_from([
+            "xupon",
+            "--threshold",
+            "0.999622",
+        ]));
         app.score = Some(0.9997);
         let mut terminal = crate::test_screen::TestScreen::new(width, height);
         terminal
@@ -92,6 +96,7 @@ fn spoken_output_uses_purple_real_levels_then_returns_to_cyan_microphone() {
             app.handle(
                 WorkerEvent::VoiceLevel {
                     expression: None,
+                    reply_timing: None,
                     id: 0,
                     level_db: -12.0,
                     playing: true,
@@ -182,6 +187,7 @@ fn spoken_output_uses_purple_real_levels_then_returns_to_cyan_microphone() {
             app.handle(
                 WorkerEvent::VoiceLevel {
                     expression: None,
+                    reply_timing: None,
                     id: 0,
                     level_db: -90.0,
                     playing: false,

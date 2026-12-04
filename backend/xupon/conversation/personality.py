@@ -3,17 +3,36 @@
 from pathlib import Path
 from typing import TypedDict
 
-from xupon.bootstrap.regional import RegionalSettings, catalog, message, regional
+from xupon.bootstrap.regional import Language, catalog, message, regional
 from xupon.storage.configuration import Profile, profile, read_object
 from xupon.voice_interaction.speech_output.reactions import REACTION_INSTRUCTION
 
+DEFAULT_LANGUAGES: dict[str, Language] = {
+    "builtin:en": "en",
+    "builtin:pt-BR": "pt-BR",
+}
 
-class Personality(TypedDict):
-    """Editable wording for all replies and optional additional directions for spoken replies."""
 
-    name: str
+class Instructions(TypedDict):
+    """Wording for all replies and additional directions for spoken replies."""
+
     text: str
     voice: str
+
+
+class Personality(Instructions):
+    """A named, editable set of reply instructions."""
+
+    name: str
+
+
+def default_instructions(language: Language) -> Instructions:
+    """Give the worker and dashboard the same built-in wording for the speech catalog."""
+    messages = catalog(language)
+    return {
+        "text": messages["personality.default.text"],
+        "voice": messages["personality.default.voice"],
+    }
 
 
 def parse_personality(body: dict[str, object]) -> Personality:
@@ -32,18 +51,9 @@ def parse_personality(body: dict[str, object]) -> Personality:
     return {"name": name.strip(), "text": text, "voice": voice}
 
 
-def profiles(settings: Profile, prefs: RegionalSettings) -> dict[str, Personality]:
-    """Resolve saved profiles and the bundled Xupon text in the household speech language."""
-    messages = catalog(prefs.speech_catalog)
-    result: dict[str, Personality] = {
-        "xupon": {
-            "name": "Xupon",
-            "text": messages["personality.xupon.text"].format(
-                language=prefs.speech_language
-            ),
-            "voice": messages["personality.xupon.voice"].strip(),
-        }
-    }
+def profiles(settings: Profile) -> dict[str, Personality]:
+    """Read profiles from the installation, including partial legacy overrides."""
+    result: dict[str, Personality] = {}
     saved = settings.get("profiles", {})
     if not isinstance(saved, dict):
         raise ValueError("Invalid personality profiles")
@@ -51,9 +61,17 @@ def profiles(settings: Profile, prefs: RegionalSettings) -> dict[str, Personalit
         if not isinstance(entry, dict) or not isinstance(key, str):
             raise ValueError("Invalid personality profile")
         if key == "xupon":
-            entry = {**result["xupon"], **entry}
+            entry = {"name": "Xupon", "text": "", "voice": "", **entry}
         result[key] = parse_personality(entry)
     return result
+
+
+def active_profile_id(settings: Profile, library: dict[str, Personality]) -> str:
+    """Fall back to the standard style if a saved selection has no local profile."""
+    active = settings.get("active_id", "")
+    if not isinstance(active, str):
+        raise ValueError("Expected a personality profile ID")
+    return active if active in library or active in DEFAULT_LANGUAGES else ""
 
 
 def reply_instruction(voice_enabled: bool) -> str:
@@ -64,16 +82,17 @@ def reply_instruction(voice_enabled: bool) -> str:
     settings = profile("personality")
     if settings is None:
         settings = read_object(Path("config/personality.json"), optional=True)
-    active = settings.get("active_id", "")
-    if not isinstance(active, str):
-        raise ValueError("Expected a personality profile ID")
-    if active:
-        selected = profiles(settings, prefs).get(active)
-        if selected is None:
-            raise ValueError("Unknown active personality profile")
-        parts.append(selected["text"])
-        if voice_enabled:
-            parts.append(selected["voice"])
+    library = profiles(settings)
+    active = active_profile_id(settings, library)
+    selected = library.get(active) if active else None
+    instructions = selected or default_instructions(
+        DEFAULT_LANGUAGES.get(active, prefs.speech_catalog)
+    )
+    parts.append(instructions["text"])
     if voice_enabled:
-        parts.append(REACTION_INSTRUCTION.strip())
+        reactions = REACTION_INSTRUCTION.strip()
+        if selected is not None:
+            parts.extend((instructions["voice"], reactions))
+        else:
+            parts.extend((reactions, instructions["voice"]))
     return "\n\n".join(part for part in parts if part)

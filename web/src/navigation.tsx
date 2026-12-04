@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import {
   Activity,
+  AudioWaveform,
+  Volume2,
   AudioLines,
   CalendarDays,
   Users,
@@ -30,6 +32,8 @@ const entries = [
   { id: 'sessions', label: 'sessions', icon: History },
   { id: 'agenda', label: 'agenda', icon: CalendarDays },
   { id: 'people', label: 'people', icon: Users },
+  { id: 'wake', label: 'wake', icon: AudioWaveform },
+  { id: 'audioCues', label: 'audioCues', icon: Volume2 },
   { id: 'services', label: 'services', icon: Speech },
   { id: 'personality', label: 'personality', icon: Drama },
   { id: 'google', label: 'google', icon: Cloud },

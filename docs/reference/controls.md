@@ -22,7 +22,7 @@ Automatic audio uses the installed WASAPI host on Windows or WSL and the portabl
 | `--audio` | Open the dashboard with audio enabled. `make dev` supplies this option. |
 | `--list-devices`, `--device INDEX` | Inspect the WASAPI endpoints or list PortAudio inputs with the system default marked `*`. Use an index to override the input. |
 | `--pipeline MODE` | Use `auto` for system selection, `legacy` for portable audio, or `streaming` to require the WASAPI host. |
-| `--model PATH`, `--word LABEL` | Select the ONNX wake classifier and its display name. Keep shared extractors beside the classifier. |
+| `--model PATH`, `--word LABEL` | Override the saved wake classifier or its display name for this launch. An explicit classifier path uses the shared extractors beside that file. |
 | `--threshold SCORE`, `--confirm-frames COUNT`, `--cooldown-ms MS` | Set minimum score, consecutive 80 ms frames, and minimum time between activations. Use the measured settings for your classifier. [Detector evaluation](../wake-word.md) |
 | `--raw-audio`, `--denoise` | Raw audio is the default. Select optional noise reduction explicitly and evaluate the detector with the same preprocessing. |
 | `--playback-backend BACKEND` | Choose `auto`, `windows` or `pulse`. In the portable pipeline, automatic output uses the installed Windows player on WSL or the system output. |

@@ -118,11 +118,16 @@ class ResponseRuntime:
 
     async def _error_notice(self, turn: Turn) -> None:
         """Play a local error clip when the current turn still owns output."""
-        if not self.voice or not self.error_clip or turn.cancelled or turn.suppressed:
+        if not self.voice or turn.cancelled or turn.suppressed:
             return
-        clip = self.error_clip
+        if self.bank and self.bank.generated_error:
+            path = self.bank.generated_error()
+        else:
+            path = self.error_clip["path"] if self.error_clip else None
+        if path is None:
+            return
         try:
-            with wave.open(str(clip["path"]), "rb") as reader:
+            with wave.open(str(path), "rb") as reader:
                 pcm = reader.readframes(reader.getnframes())
 
             def started() -> None:

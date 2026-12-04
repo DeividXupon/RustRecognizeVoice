@@ -1,6 +1,7 @@
 """Handle private JSON-lines administration requests from the Rust HTTP server."""
 
 import json
+import os
 import sqlite3
 import sys
 from pathlib import Path
@@ -19,8 +20,10 @@ from xupon.adapters.llm.claude import catalog as claude_catalog
 from xupon.adapters.llm.gemini import catalog as gemini_catalog
 from xupon.adapters.llm.kilo import catalog as kilo_catalog
 from xupon.adapters.llm.openai import catalog as openai_catalog
+from xupon.adapters.wake_word.openwakeword.metrics import inspect_model
+from xupon.adapters.wake_word.openwakeword.validate import verify as verify_wake_model
 from xupon.features.calendar.events import CalendarError
-from xupon.features.dashboard import personalities
+from xupon.features.dashboard import personalities, wake_models
 from xupon.features.dashboard.activity import (
     activity,
     overview,
@@ -102,8 +105,36 @@ def dispatch(
         }
     if route == "personalities":
         return personalities.read(database)
+    if route in ("audio_cues", "change_audio_cues", "play_audio_cue"):
+        from xupon.bootstrap.dashboard_audio import handle
+
+        return handle(database, route, body)
     if route == "change_personality":
         return personalities.change(database, body)
+    if route == "wake_models":
+        return {
+            **wake_models.read(database, inspect_model),
+            "locked": os.getenv("XUPON_DASHBOARD_WAKE_LOCKED") == "1",
+        }
+    if route == "select_wake_model":
+        if os.getenv("XUPON_DASHBOARD_WAKE_LOCKED") == "1":
+            raise InputError("wake_model_locked")
+        if "threshold" in body:
+            return wake_models.edit_threshold(database, body, inspect_model)
+        return wake_models.select(database, body, inspect_model)
+    if route == "upload_wake_model":
+        fields = query(body)
+        source = body.get("staged_file")
+        if not isinstance(source, str):
+            raise InputError("wake_invalid_model")
+        return wake_models.upload(
+            database,
+            Path(source),
+            fields.get("name", ""),
+            fields.get("filename", ""),
+            verify_wake_model,
+            inspect_model,
+        )
     if route == "models":
         return model_catalog(query(body))
     if route == "save":

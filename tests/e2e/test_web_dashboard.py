@@ -141,8 +141,16 @@ class DashboardJourney(TerminalJourney):
             personality_path = "/api/personalities"
             status, raw = request(personality_path)
             self.assertEqual(status, 200, raw)
-            self.assertEqual(json.loads(raw)["active_id"], "")
-            self.assertEqual(json.loads(raw)["profiles"][0]["name"], "Xupon")
+            standard = json.loads(raw)
+            self.assertEqual(standard["active_id"], "")
+            self.assertEqual(standard["profiles"], [])
+            self.assertEqual(standard["default_id"], "builtin:en")
+            defaults = {entry["language"]: entry for entry in standard["defaults"]}
+            self.assertEqual(set(defaults), {"en", "pt-BR"})
+            self.assertIn("calm, warm tone", defaults["en"]["text"])
+            self.assertIn("Write to be heard", defaults["en"]["voice"])
+            self.assertIn("tom calmo e cordial", defaults["pt-BR"]["text"])
+            self.assertIn("Escreva para ser ouvido", defaults["pt-BR"]["voice"])
             status, raw = request(
                 personality_path,
                 {

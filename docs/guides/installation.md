@@ -34,11 +34,11 @@ For development, run `make setup` with the local prerequisites in place to insta
 
 ## Choose a wake word
 
-**Supply the Xupon classifier separately** as `models/xupon.onnx`. Setup downloads its shared feature extractors, Silero VAD and Smart Turn. Keep the classifier alongside `melspectrogram.onnx` and `embedding_model.onnx`. The detector report includes the checksum of the evaluated classifier and instructions for verifying its scores. [Wake-word model and training](../wake-word.md)
+Xupon is the default wake word. Open **Setup → Wake word** in the web dashboard to select the bundled Hey Jarvis model or add a compatible `.onnx` classifier from your browser. Setup downloads the shared feature extractors, Silero VAD and Smart Turn. [Wake-word model and training](../wake-word.md)
 
 If GitHub returns an expired link for an openWakeWord release asset, setup requests a fresh download link once. It verifies each downloaded file against its pinned SHA-256 digest before installing it.
 
-If you do not have the Xupon classifier, you can test detection with the public “hey jarvis” classifier. The model determines the phrase. The `--word` option changes its display name. Use 0.5 as a starting threshold for this local test of the public model.
+To test the public Hey Jarvis model through an explicit command-line override, run the commands below. The `--word` option selects its display name.
 
 ```sh
 .venv/bin/python scripts/download-models.py --test-model
@@ -49,7 +49,7 @@ make dev ARGS='--model models/hey_jarvis_v0.1.onnx --word "hey jarvis" --thresho
 
 Use `make dev ARGS=--list-devices` to see which input the system selected. The WASAPI host prints the two default endpoints. PortAudio marks the default input with `*` and names the default output. Configure a physical microphone as the default input if the operating system has selected a virtual device.
 
-With the Xupon classifier in place, run `make dev ARGS=--no-transcription` and speak the wake word. The dashboard shows the opened input's name, microphone level, detector score and activation. If the detector is waiting for a model or the input stays silent, see the [audio diagnostics](troubleshooting.md).
+Run `make dev ARGS=--no-transcription` and speak the selected wake word. The dashboard shows the opened input's name, microphone level, detector score and activation. If the detector is waiting for a model or the input stays silent, see the [audio diagnostics](troubleshooting.md).
 
 ## Have a conversation
 

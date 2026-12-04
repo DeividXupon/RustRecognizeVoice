@@ -13,12 +13,21 @@ pub struct Args {
     /// openWakeWord ONNX classifier trained for the requested wake word
     #[arg(help = crate::tr!("openWakeWord ONNX classifier trained for the requested wake word", "Modelo openWakeWord ONNX treinado para a palavra desejada"), long, default_value = "models/xupon.onnx")]
     pub model: PathBuf,
+    /// The invocation explicitly overrides the installed wake model.
+    #[arg(skip)]
+    pub explicit_model: bool,
     /// Display name for the wake word. The classifier determines which word is recognized
     #[arg(help = crate::tr!("Display name for the wake word. The classifier determines which word is recognized", "Nome exibido na tela; não altera o que o modelo reconhece"), long, default_value = "Xupon")]
     pub word: String,
+    /// The invocation explicitly overrides the worker's wake-word label.
+    #[arg(skip)]
+    pub explicit_word: bool,
     /// Minimum confidence score in (0, 1]. Lower values increase sensitivity
-    #[arg(help = crate::tr!("Minimum confidence score in (0, 1]. Lower values increase sensitivity", "Limiar do score (0 < valor <= 1); menor = mais sensível"), long, default_value = "0.999622", value_parser = threshold)]
+    #[arg(help = crate::tr!("Minimum confidence score in (0, 1]. Lower values increase sensitivity", "Limiar do score (0 < valor <= 1); menor = mais sensível"), long, default_value = "0.75", value_parser = threshold)]
     pub threshold: f64,
+    /// The invocation explicitly overrides the selected model's threshold.
+    #[arg(skip)]
+    pub explicit_threshold: bool,
     /// Consecutive 80 ms frames at or above the threshold needed for activation
     #[arg(help = crate::tr!("Consecutive 80 ms frames at or above the threshold needed for activation", "Blocos consecutivos com score >= limiar para confirmar (cada bloco tem 80 ms)"), long, default_value = "1", value_parser = clap::value_parser!(u8).range(1..=25))]
     pub confirm_frames: u8,
@@ -100,7 +109,11 @@ impl Args {
                 .any(|id| matches.value_source(id) == Some(ValueSource::CommandLine));
         // The worker changes directory to the installation. Only built-in defaults
         // are installation-relative. Paths explicitly supplied belong to the caller.
-        if matches.value_source("model") == Some(ValueSource::CommandLine) {
+        args.explicit_model = matches.value_source("model") == Some(ValueSource::CommandLine);
+        args.explicit_word = matches.value_source("word") == Some(ValueSource::CommandLine);
+        args.explicit_threshold =
+            matches.value_source("threshold") == Some(ValueSource::CommandLine);
+        if args.explicit_model {
             args.model = directory.join(args.model);
         }
         Ok(args)
@@ -168,14 +181,14 @@ mod tests {
 
     /// Given a terminal invocation,
     /// When no calibration flags are supplied,
-    /// Then the shipped classifier settings are selected.
+    /// Then Xupon starts at a 0.75 threshold with one frame and a two-second cooldown.
     ///
-    /// Source: https://github.com/DeividXupon/RustRecognizeVoice/blob/5d88fa0ba9d681c17b6924c17508cea378e36016/frontend/src/cli.rs#L136
+    /// Source: docs/wake-word.md
     #[test]
-    fn defaults_match_the_colab_classifier() {
+    fn defaults_use_the_xupon_wake_model() {
         let args = Args::try_parse_from(["xupon"]).unwrap();
         assert_eq!(args.word, "Xupon");
-        assert_eq!(args.threshold, 0.999622);
+        assert_eq!(args.threshold, 0.75);
         assert_eq!(args.confirm_frames, 1);
         assert_eq!(args.cooldown_ms, 2000);
     }

@@ -519,6 +519,9 @@ export function SettingsHistory({ settings, t, zone, collapsible }: { settings: 
             llm_fallbacks: t.replyService + ' · ' + t.fallbackOrder,
             router_fallbacks: t.intentService + ' · ' + t.fallbackOrder,
             active_id: t.activePersonality, profiles: t.personalityProfiles,
+            wake_model_id: t.activeWakeModel,
+            wake_thresholds: t.wakeThreshold,
+            audio_cue_profile: t.audioCueProfile, audio_cue_profiles: t.audioCues,
             model: t.tts_model, enabled: t.research_enabled, engines: t.websearch + ' · ' + t.fallbackOrder,
           }
           const value = t[field as keyof Labels]

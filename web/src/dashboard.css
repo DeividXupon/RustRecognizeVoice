@@ -107,10 +107,28 @@
   background: color-mix(in srgb, #21ad70 16%, transparent);
   color: light-dark(#176343, #74dfa7);
 }
+.status-pill.warning {
+  background: color-mix(in srgb, #e5ad18 25%, transparent);
+  color: light-dark(#714d04, #f5d375);
+}
+.status-pill.cue-status-help { display: inline-flex; align-items: center; gap: .3rem; }
 .status-pill.danger {
   background: color-mix(in srgb, var(--destructive) 13%, transparent);
   color: var(--destructive);
 }
+.audio-cue-dialog {
+  margin: auto;
+  width: min(30rem, calc(100% - 2rem));
+  max-height: calc(100dvh - 2rem);
+  overflow: auto;
+  padding: 1.5rem;
+  border: 1px solid var(--border);
+  border-radius: .85rem;
+  background: var(--card);
+  color: var(--card-foreground);
+  box-shadow: 0 1.5rem 5rem #0003;
+}
+body:has(.audio-cue-dialog[open]) { overflow: hidden; }
 .paging, .turn-summary, .run-summary, .message-meta {
   display: flex;
   flex-wrap: wrap;

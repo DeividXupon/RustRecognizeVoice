@@ -1,5 +1,5 @@
 //! Serve bundled browser assets, same-origin settings and live activity snapshots.
-use super::{admin::Admin, net::Network};
+use super::{admin::Admin, net::Network, upload::Upload};
 use crate::cli::Args;
 use anyhow::Result;
 use include_dir::{Dir, include_dir};
@@ -85,6 +85,7 @@ fn handle(
     mut request: Request,
     feed: &Feed,
     admin: &Mutex<Option<Admin>>,
+    audio_admin: &Mutex<Option<Admin>>,
     args: &Args,
     local_peer: bool,
 ) {
@@ -98,6 +99,12 @@ fn handle(
         }
         (&Method::Get, "/api/personalities") => "personalities",
         (&Method::Post, "/api/personalities") => "change_personality",
+        (&Method::Get, "/api/audio-cues") => "audio_cues",
+        (&Method::Post, "/api/audio-cues") => "change_audio_cues",
+        (&Method::Post, "/api/audio-cues/play") => "play_audio_cue",
+        (&Method::Get, "/api/wake-models") => "wake_models",
+        (&Method::Post, "/api/wake-models") => "select_wake_model",
+        (&Method::Post, "/api/wake-models/upload") => "upload_wake_model",
         (&Method::Get, "/api/settings") => "read",
         (&Method::Get, "/api/models" | "/api/intent-models") => "models",
         (&Method::Get, "/api/overview") => "overview",
@@ -169,7 +176,34 @@ fn handle(
         };
         body["event_id"] = json!(id);
     }
-    if request.method() == &Method::Post {
+    let upload = if route == "upload_wake_model" {
+        match Upload::receive(&mut request) {
+            Ok(file) => Some(file),
+            Err((status, error)) => {
+                reply(
+                    request,
+                    status,
+                    "application/json",
+                    json!({"error": error}).to_string().into_bytes(),
+                );
+                return;
+            }
+        }
+    } else {
+        None
+    };
+    if let Some(file) = &upload {
+        let Some(path) = file.path().to_str() else {
+            reply(
+                request,
+                503,
+                "application/json",
+                br#"{"error":"storage_unavailable"}"#.to_vec(),
+            );
+            return;
+        };
+        body["staged_file"] = json!(path);
+    } else if request.method() == &Method::Post {
         let mut bytes = Vec::new();
         let json_type = request.headers().iter().any(|h| {
             h.field.equiv("Content-Type")
@@ -210,6 +244,11 @@ fn handle(
             }
         }
     }
+    let admin = if route == "play_audio_cue" {
+        audio_admin
+    } else {
+        admin
+    };
     let mut response = (|| -> Result<Value> {
         let mut slot = admin.lock().unwrap();
         anyhow::ensure!(!feed.closed.load(Ordering::Acquire), "Dashboard is closing");
@@ -255,6 +294,7 @@ pub(super) fn serve(feed: Arc<Feed>, args: Args) -> Result<(String, thread::Join
     let url = network.url();
     let server_thread = thread::spawn(move || {
         let admin = Arc::new(Mutex::new(None));
+        let audio_admin = Arc::new(Mutex::new(None));
         let args = Arc::new(args);
         let clients = Arc::new(AtomicUsize::new(0));
         while !feed.closed.load(Ordering::Acquire) {
@@ -274,9 +314,10 @@ pub(super) fn serve(feed: Arc<Feed>, args: Args) -> Result<(String, thread::Join
                 .remote_addr()
                 .is_some_and(|peer| network.is_local_peer(peer.ip()));
             let (feed, admin, clients) = (feed.clone(), admin.clone(), clients.clone());
+            let audio_admin = audio_admin.clone();
             let args = args.clone();
             thread::spawn(move || {
-                handle(req, &feed, &admin, &args, local_peer);
+                handle(req, &feed, &admin, &audio_admin, &args, local_peer);
                 clients.fetch_sub(1, Ordering::AcqRel);
             });
         }
